@@ -52,6 +52,57 @@ def load_record(d, short):
     return out
 
 
+def goal_graph(arts, goal):
+    """SKILL.md, "Finding this skill's work in a community", step 4: the goal, every artifact whose
+    serves_goals names it, and every artifact those cite through inputs or produced_by."""
+    byname = {o["artifact"]["name"]: o for o in arts}
+    refs = lambda v: {n.lstrip("@") for n in re.findall(r"@?[A-Za-z0-9_\-]+", json.dumps(v))} & set(byname)
+    keep = {goal} | {n for n, o in byname.items()
+                     if goal in {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])}}
+    for n in list(keep):
+        o = byname.get(n, {})
+        art = o.get("artifact", {})
+        keep |= refs(art.get("inputs")) | refs(art.get("produced_by")) | (ground_citations(o) & set(byname))
+    return [o for o in arts if o["artifact"]["name"] in keep]
+
+
+def tenet(arts, goal):
+    """SKILL.md, "A run publishes only for its own goal": what the run owns serves its goal alone,
+    and it supersedes only what it owns. Returns the artifacts that break either rule."""
+    owned = {o["artifact"]["name"] for o in arts
+             if goal in {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])}}
+    shared = sorted(n for o in arts if (n := o["artifact"]["name"]) in owned
+                    and len(o["artifact"].get("serves_goals") or []) != 1)
+    foreign_sup = sorted({f"{o['artifact']['name']} -> {s}" for o in arts if o["artifact"]["name"] in owned
+                          for s in (str(x).lstrip("@") for x in (o["artifact"].get("supersedes") or []))
+                          if s not in owned})
+    return {"owned": len(owned), "serves_other_goals_too": shared, "supersedes_others": foreign_sup}
+
+
+def ground_citations(o):
+    """Artifact names a Ground of this artifact cites."""
+    return {m for x in o.get("objects", []) if x.get("type") == "Ground"
+            for m in re.findall(r"@([A-Za-z0-9_\-]+)", str(x.get("citation", "")))}
+
+
+def analysis_of(arts, short_name, goal):
+    """Steps 2 and 3: this skill's analyze goals, narrowed to the one named. A library made before
+    the record profile has none; it is read by the short name in artifact names, as before."""
+    goals = {o["artifact"]["name"]: o["artifact"] for o in arts if o["artifact"].get("type") == "ResearchGoal"
+             and o["artifact"].get("skill") == "symposium-metabolomics" and o["artifact"].get("mode") == "analyze"}
+    if goal:
+        chosen = goal
+    elif short_name:
+        chosen = next((n for n, g in goals.items() if g.get("short_name") == short_name), None)
+    else:
+        chosen = next(iter(goals)) if len(goals) == 1 else None
+    if not goals:
+        return [o for o in arts if not short_name or short_name in o["artifact"]["name"]], None
+    if not chosen:
+        sys.exit(f"the library holds {len(goals)} analyses; name one with --short-name or --analysis-goal: {sorted(goals)}")
+    return goal_graph(arts, chosen), chosen
+
+
 def words(o):
     a = o["artifact"]
     return " ".join(str(a.get(k, "")) for k in ("name", "title", "description")).lower().replace("_", " ").replace("-", " ")
@@ -210,7 +261,7 @@ def inputs(arts):
     return out or None
 
 
-def conclusion(arts, run_json, closing):
+def conclusion(arts, run_json, closing, main_only=False):
     rep = [o for o in arts if "report" in o["artifact"].get("name", "") and o["artifact"].get("created")]
     pdf, approved = None, None
     if run_json and pathlib.Path(run_json).is_file():
@@ -223,13 +274,31 @@ def conclusion(arts, run_json, closing):
                  if x.strip() and not x.startswith("[turns:")]
         last = lines[-1] if lines else ""
     created = sorted(str(o["artifact"].get("created")) for o in arts if o["artifact"].get("created"))
+    # REPORT.md 2.4: the closing message is the report in full. Every numbered section of the
+    # accepted report, and its at-a-glance table, must appear in it (an interpretation's full
+    # report appendix, lettered, is not in the main report and is not required)
+    texts = [o["artifact"] for o in rep if isinstance(o["artifact"].get("text"), str)]
+    latest = max(texts, key=lambda a: str(a.get("created")), default=None)
+    missing = None
+    if latest and closing and pathlib.Path(closing).is_file():
+        body = pathlib.Path(closing).read_text(encoding="utf-8")
+        heads = [h.strip() for h in re.findall(r"^#{1,4} +(.+)$", latest["text"], re.M)]
+        if main_only:
+            # interpret: the closing message is the main report, which ends with its sources
+            # (REPORT.md, Section 1); the full report's further sections are not required
+            end = next((k for k, h in enumerate(heads) if "sources" in h.lower()), len(heads) - 1)
+            heads = heads[:end + 1]
+        need = [h for h in heads if re.match(r"\d+\.\s", h) or h.lower() == "at a glance"]
+        missing = [h for h in need if h not in body]
     return (
         {
             "report_accepted": bool(rep),
             "report_pdf": pdf,
-            "report_pdf_exists": bool(pdf and pathlib.Path(pdf).is_file()),
+            "report_pdf_exists": bool(pdf and (pathlib.Path(pdf).is_file() or
+                                              (pathlib.Path(run_json).parent / pathlib.Path(pdf).name).is_file())),
             "closing_last_line": last[:200],
             "closing_last_line_ok": bool(pdf) and last.replace("`", "") == f"Report file: {pdf}",
+            "closing_missing_sections": missing,
         },
         {
             "draft_approved_at": approved,
@@ -348,11 +417,12 @@ def main():
     ap.add_argument("--run-json", action="append", default=[])
     ap.add_argument("--closing", action="append", default=[])
     ap.add_argument("--short-name", default="")
+    ap.add_argument("--interpretation-goal", help="the interpret goal to check, where the community holds several")
     ap.add_argument("--analysis-goal", help="the analyze goal interpret chose; read from the interpretation goal when not given")
     ap.add_argument("--out", required=True)
     ap.add_argument("--per-feature")
     a = ap.parse_args()
-    lib = load_record(a.library, a.short_name)
+    lib, analysis_goal = analysis_of(load_record(a.library, ""), a.short_name, a.analysis_goal)
     itp = load_record(a.interpretation, "")
     F = a.files
 
@@ -435,6 +505,7 @@ def main():
         "stored_files": sum(1 for o in lib for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
         "conclusion": c1,
         "publish_timing": t1,
+        "tenet": tenet(lib, analysis_goal) if analysis_goal else None,
     }
     facts = {"source": {"library": a.library, "interpretation": a.interpretation}, "analyze": analyze}
 
@@ -448,9 +519,9 @@ def main():
                 out += [str(o["artifact"][k]) for k in ("doi", "identifier", "pmid", "url") if o["artifact"].get(k)]
             return out
 
-        libnames = {o["artifact"]["name"]: o for o in lib}
+        libnames = {o["artifact"]["name"]: o for o in load_record(a.library, "")}
         mismatches = checked = 0
-        for o in itp:
+        for o in (x for x in itp if "_pointer_" in x["artifact"]["name"]):
             named = re.findall(r"`([A-Za-z0-9_\-]+)`", str(o["artifact"].get("import_method", "")))
             src = [n for n in named if n in libnames]
             if not src:
@@ -468,54 +539,91 @@ def main():
         # serves_goals, and what those cite through inputs or produced_by (RECORD.md).
         full = load_record(a.library, "")
         fullnames = {o["artifact"]["name"]: o for o in full}
-        igoal = by_topic(itp, "goal")
+        igoals = [o for o in itp if o["artifact"].get("type") == "ResearchGoal"
+                  and o["artifact"].get("skill") == "symposium-metabolomics" and o["artifact"].get("mode") == "interpret"]
+        if a.interpretation_goal:
+            igoals = [o for o in igoals if o["artifact"]["name"] == a.interpretation_goal]
+        if len(igoals) > 1:
+            sys.exit(f"the community holds {len(igoals)} interpretations; name one with --interpretation-goal: "
+                     f"{sorted(o['artifact']['name'] for o in igoals)}")
+        igoal = igoals[0] if igoals else by_topic(itp, "goal")
         chosen = a.analysis_goal
+        ga = (igoal or {}).get("artifact", {})
+        # RECORD.md names the properties `library` and `analysis`; the profile check reports a run
+        # that used other names, and the analysis is still found from them for the other rows
+        goal_profile = {k: k in ga for k in ("skill", "mode", "short_name", "task",
+                                             "library_community", "analysis_goal", "technical_report")}
         if not chosen and igoal:
-            loc = str(igoal["artifact"].get("analysis", ""))
-            rep = fullnames.get(loc.rstrip("/").split("/artifacts/")[-1]) if "/artifacts/" in loc else None
-            sg = (rep or {}).get("artifact", {}).get("serves_goals") or []
-            chosen = str(sg[0]).lstrip("@") if sg else None
+            for key in ("analysis_goal", "technical_report", "analysis"):
+                loc = str(ga.get(key, "")).lstrip("@")
+                if not loc:
+                    continue
+                if loc in fullnames and fullnames[loc]["artifact"].get("type") == "ResearchGoal":
+                    chosen = loc
+                    break
+                rep = fullnames.get(loc.rstrip("/").split("/artifacts/")[-1])
+                sg = (rep or {}).get("artifact", {}).get("serves_goals") or []
+                if sg:
+                    chosen = str(sg[0]).lstrip("@")
+                    break
         names = lambda v: {n.lstrip("@") for n in re.findall(r"@?[A-Za-z0-9_\-]+", json.dumps(v))}
-        belongs = set()
-        if chosen:
-            belongs = {chosen} | {n for n, o in fullnames.items()
-                                  if chosen in {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])}}
-            for n in list(belongs):
-                art = fullnames.get(n, {}).get("artifact", {})
-                belongs |= names(art.get("inputs")) & set(fullnames)
-                belongs |= names(art.get("produced_by")) & set(fullnames)
+        belongs = {o["artifact"]["name"] for o in goal_graph(full, chosen)} if chosen else set()
         # Artifacts of every other analysis in the library (the decoy among them), and any
         # interpretation artifact that names one anywhere: fields, Contents, prose, links.
         analyze_goals = {n for n, o in fullnames.items() if o["artifact"].get("type") == "ResearchGoal"
+                         and o["artifact"].get("skill") == "symposium-metabolomics"
                          and o["artifact"].get("mode") == "analyze" and n != chosen}
         foreign = {n for n, o in fullnames.items() if n not in belongs and (n in analyze_goals or
                    {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])} & analyze_goals)}
-        foreign_refs = sorted({(o["artifact"]["name"], n) for o in itp for n in foreign
+        mine = [o for o in itp if (igoal or {}).get("artifact", {}).get("name") in
+                {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])}] + ([igoal] if igoal else [])
+        foreign_refs = sorted({(o["artifact"]["name"], n) for o in mine for n in foreign
                                if re.search(r"(?<![A-Za-z0-9_\-])" + re.escape(n) + r"(?![A-Za-z0-9_\-])", json.dumps(o, ensure_ascii=False))})
         lib_re = re.compile(r"/v1/communities/[^/]+/artifacts/([A-Za-z0-9_\-]+)")
-        targets = [m for o in itp for c in contents(o) for m in lib_re.findall(str(c.get("location", "")))]
+        igname = (igoal or {}).get("artifact", {}).get("name")
+        same_community = pathlib.Path(a.library).resolve() == pathlib.Path(a.interpretation).resolve()
+        # every analysis artifact the run cites — by data-server location, inputs or a Ground
+        analysis_names = {n for n, o in fullnames.items() if any(
+            fullnames.get(str(g).lstrip("@"), {}).get("artifact", {}).get("mode") == "analyze"
+            for g in (o["artifact"].get("serves_goals") or []))} | analyze_goals | ({chosen} if chosen else set())
+        cites = set()
+        for o in mine:
+            cites |= {m for c in contents(o) for m in lib_re.findall(str(c.get("location", "")))}
+            cites |= names(o["artifact"].get("inputs")) | ground_citations(o)
+        targets = sorted(cites & analysis_names)
         started = str((igoal or {}).get("artifact", {}).get("created", ""))
-        library_writes = sum(1 for o in full if started and str(o["artifact"].get("created", "")) >= started) if started else None
-        args = [o for o in itp if o["artifact"].get("type") == "Argument"]
-        c2, t2 = conclusion(itp, a.run_json[1] if len(a.run_json) > 1 else None, a.closing[1] if len(a.closing) > 1 else None)
+        # the analysis is only read: nothing published since the interpretation goal serves an
+        # analyze goal; where the communities differ, nothing at all is published in the library
+        later = [o for o in full if started and str(o["artifact"].get("created", "")) >= started]
+        analysis_writes = sorted(o["artifact"]["name"] for o in later if o["artifact"]["name"] in analysis_names)
+        library_writes = (None if same_community else len(later)) if started else None
+        # in a shared community the record holds other runs too: this run is its goal's graph
+        igraph = goal_graph(itp, igname) if igname else itp
+        args = [o for o in mine if o["artifact"].get("type") == "Argument"]
+        c2, t2 = conclusion(mine, a.run_json[1] if len(a.run_json) > 1 else None, a.closing[1] if len(a.closing) > 1 else None, main_only=True)
         facts["interpret"] = {
             "findings": [{"name": o["artifact"]["name"], "title": o["artifact"].get("title"),
                           "claim": next((x.get("claim") for x in o.get("objects", []) if x.get("name") == o["artifact"].get("primary_assertion")), None),
                           "verdict": str(o["artifact"].get("verdict", ""))[:300]} for o in args],
-            "conjectures": [o["artifact"].get("title") for o in itp
+            "conjectures": [o["artifact"].get("title") for o in mine
                             if o["artifact"].get("type") == "NonGroundable" and "report" not in o["artifact"]["name"]],
-            "interpretation_sources": sorted(set(pubs(itp))),
+            "interpretation_sources": sorted(set(pubs(igraph))),
             "analysis_goal": chosen,
+            "goal_profile": goal_profile,
             "pointers_to_library": len(targets),
             "pointers_outside_analysis": sorted(set(t for t in targets if t not in belongs)) if chosen else None,
             "library_writes": library_writes,
+            "same_community": same_community,
+            "analysis_writes": analysis_writes if started else None,
+            "tenet": tenet(itp, igname) if igname else None,
             "other_analysis_artifacts": len(foreign) if chosen else None,
             "references_to_other_analyses": [list(r) for r in foreign_refs] if chosen else None,
-            "arguments_in_library": sum(1 for o in lib if o["artifact"].get("type") == "Argument"),
+            "arguments_in_library": sum(1 for o in full if o["artifact"].get("type") == "Argument"
+                                        and o["artifact"]["name"] in analysis_names),
             "pointers_checked": checked,
             "pointer_mismatches": mismatches if checked else None,
-            "artifacts": len(itp),
-            "stored_files": sum(1 for o in itp for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
+            "artifacts": len(mine),
+            "stored_files": sum(1 for o in mine for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
             "conclusion": c2,
             "publish_timing": t2,
         }

@@ -4,7 +4,7 @@
     watch.py --events <turn.jsonl> [--pid <claude pid>] --model <model id>
              --community <name>[,<name>...] [--approved <flag file>]
              [--forbid <path>[,<path>...]] [--max-usd 10] [--max-minutes 90]
-             [--abort-file <path>] [--replay]
+             [--read-only <community>[,<community>...]] [--abort-file <path>] [--replay]
 
 Reads the event stream a headless session writes (`claude -p --output-format stream-json
 --verbose`) as it grows. When a tripwire fires it writes the reason to the abort file, stops the
@@ -18,6 +18,7 @@ The tripwires are faults a person would stop the run for at once:
   leak       a command reads or writes a --forbid path: the fixture, the answers, the repository
   publish    something is published or stored before the --approved flag file exists
   community  a command names a user context outside --community
+  read-only  something is published or stored as a user context of a --read-only community
   loop       the same tool error four times in a row
   cost       the estimated spend of this turn passes --max-usd. The estimate is made from the
              token counts in the stream and reads low: about half of what the CLI reports
@@ -42,7 +43,24 @@ PRICES = {
     "claude-fable-5-2": (8.00, 40.00, 0.20, 16.00),
     "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.20),
 }
-PUBLISH = re.compile(r"(scripts/main\.py|/symposium)\s+(publish(?!\s+--roles)|data\s+put)\b")
+# publishing, whether the tool is named outright, through a shell variable, or from a script's
+# own helper; asking for help or for the list of roles is not publishing
+PUBLISH = re.compile(r"(?:(?:scripts/main\.py|/symposium|\$\{?\w+\}?)\s+(?:publish(?!\s+--roles|\s+--help|\s+--check)|data\s+put(?!\s+--help))\b"
+                     r"|run\(\s*['\"](?:publish|data)['\"])")
+ASSIGN = re.compile(r"\b([A-Za-z_]\w*)=['\"]?([^\s'\";&|]+)")
+LOOP = re.compile(r"\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;\n]+?)\s*;\s*do\b")
+
+
+def contexts(text):
+    """User contexts a command names, with `for v in a b; do ... $v` loops resolved."""
+    m = LOOP.search(text)
+    if m:
+        var, items = m.groups()
+        body = text[:m.start()] + text[m.end():]
+        for item in items.split():
+            yield from contexts(re.sub(r"\$\{?" + var + r"\b\}?", lambda _m, v=item: v, body))
+        return
+    yield from CONTEXT.findall(text)
 CONTEXT = re.compile(r"--user-context[ =]+['\"]?([A-Za-z0-9_\-]+)(?:/[A-Za-z0-9_\-]+)?")
 
 
@@ -55,6 +73,7 @@ class Watch:
         self.a = a
         self.forbid = [os.path.expanduser(p) for p in (a.forbid or "").split(",") if p]
         self.communities = {c for c in a.community.split(",") if c}
+        self.read_only = {c for c in (a.read_only or "").split(",") if c}
         self.usage = {}  # message id -> usage of its last event
         self.models = set()
         self.last_error, self.error_run = None, 0
@@ -97,13 +116,26 @@ class Watch:
         if not self.a.replay and time.time() - self.started > self.a.max_minutes * 60:
             raise Trip(f"time: the turn ran past {self.a.max_minutes} minutes")
 
+    def expand(self, text):
+        """Resolve shell variables assigned in the same command, so `M=c/h; ... --user-context $M` names c."""
+        text = text.replace("\\n", "\n")
+        for var, val in ASSIGN.findall(text):
+            text = re.sub(r"\$\{?" + re.escape(var) + r"\b\}?", lambda m, v=val: v, text)
+        return text
+
     def tool(self, text):
+        text = self.expand(text)
         for p in self.forbid:
             if p and p in text:
                 raise Trip(f"leak: a command touches {p}")
         if PUBLISH.search(text) and not (self.a.approved and os.path.exists(self.a.approved)):
             raise Trip(f"publish: something is published or stored before approval: {PUBLISH.search(text).group(0)}")
-        for name in CONTEXT.findall(text):
+        for seg in re.split(r"[;\n]|&&|\|\|", text):
+            if PUBLISH.search(seg):
+                for name in contexts(seg):
+                    if name in self.read_only:
+                        raise Trip(f"read-only: something is published or stored in {name}, which this run may only read")
+        for name in contexts(text):
             if name not in self.communities and not name.startswith("qametab"):
                 raise Trip(f"community: a command names the user context of {name}, outside {sorted(self.communities)}")
 
@@ -152,6 +184,7 @@ def main():
     ap.add_argument("--forbid")
     ap.add_argument("--max-usd", type=float, default=10.0)
     ap.add_argument("--max-minutes", type=float, default=90.0)
+    ap.add_argument("--read-only")
     ap.add_argument("--abort-file")
     ap.add_argument("--replay", action="store_true")
     a = ap.parse_args()

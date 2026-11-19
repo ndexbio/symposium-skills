@@ -16,12 +16,14 @@ What each artifact type is, and how it is built, is Symposium's to say.
 ```
 
 - `<account>` and `<role>`: the publishing member and the publishing role, as Symposium sets out.
-- `<short name>`: the run's. Where an artifact name the run would publish is already in the
-  community, the short name takes the lowest numeric suffix that frees every name of the run:
-  `ibd_surgery_metabolome_2`. Decide it before publishing anything, and record it.
+- `<short name>`: the run's, unique in the community: no artifact name the run would publish
+  may already be there. Where one is, the short name is taken; the user gives or accepts
+  another ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist already"). It is
+  never changed without them. Decide it before publishing anything, and record it.
 - `<topic>`: fixed below for every artifact. Where a topic carries a `<key>`, the key is lowercase
   words joined by underscores.
-- `_v<N>`: `_v1`, then a correction as `_v2` that supersedes it.
+- `_v<N>`: `_v1`, then a correction as `_v2` that supersedes it. A run supersedes only artifacts
+  it published itself.
 
 Within an artifact, a table held in a property is reached through a Content named
 `<property>_csv`; a file through a Content named `<name>_download`; a figure through
@@ -38,34 +40,16 @@ question word for word, it carries these properties:
 | `mode` | `analyze` | `interpret` |
 | `short_name` | the run's short name | the run's short name |
 | `task` | the GNPS2 task ID and host | the task of the analysis it interprets |
-| `library` | — | the library community and its data server |
-| `analysis` | — | the data-server location of the library's `technical_report` it starts from |
+| `library_community` | — | the library community and its data server |
+| `analysis_goal` | — | the address, in the library, of the `analyze` goal it interprets |
+| `technical_report` | — | the data-server location of that analysis's `technical_report` |
 
-Every other artifact of the run names the goal in `serves_goals`.
+Every other artifact of the run names the goal in `serves_goals`, and that goal alone
+([SKILL.md](../SKILL.md), "A run publishes only for its own goal").
 
-The runs a community holds are listed from its goals: every analysis in it is every ResearchGoal
-whose `skill` is `symposium-metabolomics` and `mode` is `analyze`; every interpretation, `mode`
-`interpret`.
-
-### Which analysis an artifact belongs to
-
-Read from the record, never from an artifact's name or content:
-
-1. **An analysis artifact** is one whose `serves_goals` names a ResearchGoal with `mode`
-   `analyze`.
-2. **It belongs to a given analysis** when its `serves_goals` names that analysis's goal, or
-   when an artifact that names that goal cites it through `inputs` or `produced_by`: an artifact
-   an earlier analysis published and this one reused.
-
-Interpret uses, as analysis data, only artifacts that belong to the analysis chosen at intake.
-
-A run's artifacts are then found two ways:
-
-- **What the run published**: every artifact whose `serves_goals` names its goal.
-- **What the run rests on**: those, and everything they cite, followed through `inputs`,
-  `produced_by`, Grounds and links in prose, and for interpret through each pointer's `download`
-  location into the library and on from there. It includes what another run published and this
-  run reused.
+These properties are how a run is found again. How a community's runs are listed, and which
+artifacts belong to a goal, is set out once in [SKILL.md](../SKILL.md), "Finding this skill's
+work in a community".
 
 ## Analyze
 
@@ -139,12 +123,19 @@ for conjectures, `scout` for the report.
 | Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it |
 | Report | `report` | the full report; the overview schematic as `overview_figure_download` |
 
-Every pointer carries a `download` Content, not groundable, whose `location` is the library
-artifact on its data server, `<server>/v1/communities/<library>/artifacts/<artifact name>`, with
-an `access_method` saying a reader with read access to the library fetches it there; and an
-`import_method` naming that artifact and which rows were taken. Interpret publishes nothing in
-the library. A Ground cites the
-pointer's reproduced content. The run compares the copy with the library's before submitting.
+A pointer names the table it copies from in two ways, by where the analysis is:
+
+- **The same community**: the table's artifact in `inputs`, and an `import_method` naming it and
+  the rows taken. Where the analysis embeds a table, a Ground cites it directly and no pointer
+  is needed.
+- **Another community**: a `download` Content, not groundable, whose `location` is the library
+  artifact on its data server, `<server>/v1/communities/<library>/artifacts/<artifact name>`,
+  with an `access_method` saying a reader with read access to the library fetches it there; and
+  an `import_method` naming that artifact and the rows taken. Nothing is published in the
+  library.
+
+A Ground cites the pointer's reproduced content. The run compares the copy with the source
+before submitting.
 
 `<key>` for a finding, conjecture or pointer is a few words of what it is about: `finding_bile_acid_split`,
 `pointer_data_statistics`, `source_hall_2024_bilirubin_reductase`.

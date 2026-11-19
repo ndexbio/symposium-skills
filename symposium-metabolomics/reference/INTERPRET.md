@@ -248,11 +248,11 @@ The skill should therefore maintain an explicit iterative investigation loop.
 
 # 3\. Inputs
 
-**Use only the chosen analysis.** The analysis is the ResearchGoal chosen at intake, in the library community chosen with it. Every table, number, procedure and file this run uses as analysis data belongs to that goal, as [RECORD.md](RECORD.md), "Which analysis an artifact belongs to", decides it: its `serves_goals` names the goal, or an artifact that names the goal cites it through `inputs` or `produced_by`. Decide it from those fields, never from a name or a description. Filter the library to those artifacts before reading anything in it, and use no other analysis artifact in the community: not another analysis of the same task, not a stage another run published, not a table whose name looks right. Where something the interpretation needs does not belong to the chosen analysis, say so to the user; do not look for it elsewhere in the library.
+**Use only the chosen analysis.** The analysis is the goal chosen at intake, in the library community chosen with it. Every table, number, procedure and file this run uses as analysis data is in that goal's graph, found as [SKILL.md](../SKILL.md), "Finding this skill's work in a community", sets out. Use no other analysis artifact in the community: not another analysis of the same task, not a stage another run published, not a table whose name looks right. Where something the interpretation needs is not in the graph, say so to the user; do not look for it elsewhere in the library.
 
-**The library is read-only.** Nothing is published there. Literature, data the run fetches, its own analyses, findings and the report go into the interpretation community.
+**The analysis is only read.** Nothing this run publishes serves it, and where the interpretation community is not the library, nothing is published in the library at all ([SKILL.md](../SKILL.md), "A run publishes only for its own goal"). Literature, data the run fetches, its own analyses, findings and the report go into the interpretation community.
 
-Read everything that belongs to the chosen analysis, and work from its own tables, each found by the name [RECORD.md](RECORD.md) gives it. A table the chosen analysis holds as a file is fetched into the run's folder; nothing is recomputed that the analysis already computed.
+Read everything in the chosen analysis's graph, and work from its own tables, each found by the name [RECORD.md](RECORD.md) gives it. A table the chosen analysis holds as a file is fetched into the run's folder; nothing is recomputed that the analysis already computed.
 
 Required inputs include:
 
@@ -342,7 +342,7 @@ If the user changes a default, update the working file. If the user parks or def
 
 # 4\. Reading the Analysis
 
-Before interpreting biology, read what the analysis published: only what belongs to the chosen analysis (Section 3).
+Before interpreting biology, read what the analysis published: only its graph (Section 3).
 
 Determine:
 
@@ -508,7 +508,7 @@ After the list, and if the user approved this default at intake, answer the thre
 * No formal report and no formal reference list. Brief inline source names and years for literature claims are fine. Key figures are shown inline (Section 24B); the formal, numbered report figures come later.  
 * No additional analyses are run until the user selects which patterns to pursue.
 
-**The overlap table.** Where the interpretation community already holds findings that rest on this analysis (Section 4, item 19), show each pattern of this run beside the earlier finding it matches — the same features or families, the same direction — marked *already there, agrees*, *already there, more to say*, or *new*. A pattern that agrees with a finding already there is not argued again; one with more to say builds on, revises or contests it; a new one is argued. The user approves or changes the table, and it is recorded in the working file.
+**The overlap table.** Where the interpretation community already holds findings that rest on this analysis (Section 4, item 19), show each pattern of this run beside the earlier finding it matches — the same features or families, the same direction — marked *already there, agrees*, *already there, more to say*, or *new*. A pattern that agrees with a finding already there is not argued again; one with more to say is a finding of this run's own that builds on or contests it, citing it, never a supersession of it; a new one is argued. The user approves or changes the table, and it is recorded in the working file.
 
 End with "Things I need from you": which of the evaluated patterns to pursue (a recommendation based on the evidence tiers, with the reason), and any questions that would change the interpretation. Do not ask whether they want more or fewer patterns; all were evaluated.
 
@@ -829,6 +829,8 @@ The skill must not upgrade an exploratory hypothesis to plausible or established
 ---
 
 # 11\. Literature Interrogation
+
+**Search first for the study's own publications**: the papers that report this dataset or its cohort, found from the dataset's accession (the MassIVE ID the task names), the cohort and the study's title. Where they exist, cite them wherever a finding compares with what they report.
 
 For each important hypothesis, search relevant peer-reviewed literature.
 
@@ -1837,7 +1839,7 @@ The names, topics and shapes are fixed in [RECORD.md](RECORD.md); the table belo
 | Published | Content |
 | :---- | :---- |
 | The question | The user's request for interpretation, verbatim, linked to the question the analysis served |
-| Pointers | The rows of each table of the chosen analysis a finding rests on, exactly, each linking back to the library |
+| Pointers | The rows of each table of the chosen analysis a finding rests on, exactly, each linking to its table (by address in the same community, by location in another); embedded tables in the same community are cited directly |
 | Literature | Each source a finding cites, published here |
 | Additional analyses | Each approved analysis with its method, parameters and code, and the tables it produced |
 | Findings | One per pursued pattern or hypothesis that the overlap table marks to be published, carrying the evidence trail of Section 23 |

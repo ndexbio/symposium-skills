@@ -199,7 +199,7 @@ Put a **source block** on the first page: the date the report was accepted, the 
 
 Two things, and only these:
 
-1. **The report, in full, as Markdown** the user reads directly, in the message itself, outside any code block: the accepted report's text, section for section. For interpretation, the main report. Each figure is shown where the text names it, with its "How to read this figure" line.
+1. **The report, in full, as Markdown** the user reads directly, in the message itself, outside any code block: the accepted report's text, every section, section for section. For interpretation, the main report. Each figure is shown where the text names it, with its "How to read this figure" line. Never shorten it, summarize a section, or offer to paste the rest: the message is the report.
 2. **The last line**: `Report file: <the file's full path>`, written whole, the way the host platform spells it, so the user can copy it. For interpretation, the line before it is `Full report file: <the file's full path>`.
 
 Before the report, one line says how much space the run's folder freed (Section 2.2, step 7). Analyze's message says, directly before the last lines, that interpretation is available on request.

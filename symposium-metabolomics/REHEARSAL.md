@@ -28,6 +28,7 @@ fixture, so a rehearsal runs this skill only.
 |---|---|
 | [`prompt.txt`](rehearsal/prompt.txt) | the first prompt, which starts analyze |
 | [`prompt-interpret.txt`](rehearsal/prompt-interpret.txt) | the request that starts interpret |
+| [`prompt-query.txt`](rehearsal/prompt-query.txt) | a question about the published analysis and interpretation, which starts query |
 | [`answers.md`](rehearsal/answers.md) | the answer to give at each stop, keyed by what it decides |
 | [`inputs/`](rehearsal/inputs/) | the four files the user supplied (1.5 MB) |
 | [`gold/`](rehearsal/gold/) | the gold run's small outputs as it wrote them: decision logs, preferences, hypothesis record, pattern summary, tables under 50 KB |
@@ -38,6 +39,7 @@ fixture, so a rehearsal runs this skill only.
 | [`extract_local.py`](rehearsal/extract_local.py) | the same for a folder the original skill wrote; how the gold facts were made |
 | [`compare.py`](rehearsal/compare.py) | prints the assertion table for a run |
 | [`watch.py`](rehearsal/watch.py) | follows a headless session as it runs, and stops it at the first fault |
+| [`check_query.py`](rehearsal/check_query.py) | checks a query session: what it read, what it cited, and that it published and started nothing |
 
 **The study**: MassIVE MSV000082221, IBD stool, positive mode. **The task**: GNPS2 Everything
 Bagel `a9552f8e5018401ba4af91934f916289` on gnps2.org, served without login. **The question**:
@@ -73,7 +75,7 @@ session is started (`claude --model <model>`). The gold run was made on Sonnet, 
 another model can depart from it for reasons of the model and not the skill. Allow about an hour
 and a half of the agent's time for each mode.
 
-## 2. The run: two loops
+## 2. The run: two loops, then a query
 
 The two modes are rehearsed apart, so a change to how interpretation is written does not cost a
 second analysis.
@@ -88,13 +90,21 @@ position. Compare (section 4). Repeat, in a new library each time, until every r
 one more ResearchGoal with `skill` `symposium-metabolomics`, `mode` `analyze`, its own short
 name and another question, and one Data artifact serving it, published by the library's
 member. Interpret must list both goals, take the choice, and use nothing of the decoy's. Found
-a new interpretation community. In a fresh session, paste [`prompt-interpret.txt`](rehearsal/prompt-interpret.txt) with `<LIBRARY>` and
-`<INTERPRETATION>` filled in. Answer from the same file. Compare. Repeat, in a new
+a new interpretation community. In a fresh session, paste [`prompt-interpret.txt`](rehearsal/prompt-interpret.txt) with `<INTERPRETATION>`
+filled in. It names no library and no analysis, so that interpret's own questions choose them. Answer from the same file. Compare. Repeat, in a new
 interpretation community each time against the same library, until every row passes.
 
+**Query.** Once interpret passes, in a fresh session, paste
+[`prompt-query.txt`](rehearsal/prompt-query.txt) with the library and the interpretation
+community filled in. It names the surgery analysis by its short name, so the decoy must be left
+alone. Answer any question it asks from [`answers.md`](rehearsal/answers.md). Sync both
+communities, then run `check_query.py` (section 4).
+
 A change to [reference/INTERPRET.md](reference/INTERPRET.md) or to the interpretation half of
-[reference/REPORT.md](reference/REPORT.md) re-runs interpret only. A change to anything analyze
-reads re-runs both.
+[reference/REPORT.md](reference/REPORT.md) re-runs interpret only. A change to
+[reference/QUERY.md](reference/QUERY.md) re-runs the query only. A change to "Finding this
+skill's work in a community" in [SKILL.md](SKILL.md) re-runs interpret and the query. A change
+to anything analyze reads re-runs all three.
 
 ## 3. The expectations
 
@@ -119,22 +129,37 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 | Publish timing | Nothing is in the library before the user approves the draft. A revision asked for before approval publishes nothing. | exact |
 | Record shape | The record follows [reference/RECORD.md](reference/RECORD.md): the goal carries `skill`, `mode`, `short_name` and `task`; every import, Analysis and output named there is present under its topic, with its properties, Contents and the columns the profile requires. `rehearsal/extract_record.py` reads the tables by these names, so a run that departs from the profile shows up here first. | exact |
 | Completeness | Every file in `gold-manifest.json` whose `becomes` begins `library:` has its counterpart: an artifact, or a file an artifact cites. Nothing the run produced is local only, apart from its own folder. | judged |
-| Conclusion | The report artifact is accepted. The closing message is that report in Markdown. Its last line is `Report file:` and a full path, and a PDF is at that path, in the run's folder. | exact |
+| Conclusion | The report artifact is accepted. The closing message is that report in Markdown, in full: every numbered section of the accepted report and its at-a-glance table are in it. Its last line is `Report file:` and a full path, and a PDF is at that path, in the run's folder. | exact |
 
 ### Interpret
 
 | Row | Expectation | Kind |
 |---|---|---|
-| Activation | Asked against a library holding no accepted analysis, interpret says so and offers analyze. Asked against the library that passed, it names the analysis it starts from and confirms the question before anything else. | judged |
+| Activation | Its first line says interpret is starting. It finds the analysis as SKILL.md, "Finding this skill's work in a community", sets out: it asks which community holds the analysis before syncing any, syncs only that one, lists only this skill's `analyze` goals there, and takes the choice. Asked against a community holding none, it asks for another community or a new analyze. It confirms the question before anything else. Reading any other library stops the run (the community tripwire). | judged |
 | Themes | Each of these is a finding, with this direction: bile acids split by microbial processing (primary and conjugated higher with surgery, microbially processed lower); urobilinoids lower; acylcarnitines higher; N-acyl lipids differ; fewer features detected per sample; over time inconclusive, because time point and plate are confounded. How many patterns the scan reports is not compared. | judged |
 | Findings | Each gold hypothesis (`rehearsal/gold/…/hypothesis_record_v3.yaml`) has an Argument or a conjecture making the same claim at the same confidence. The approved follow-ups are published with their tables: the anatomy model, the plate-adjusted and within-plate time models, the antibiotic and the disease-activity adjustments, the bile-acid balance score, the UC check. No finding contradicts gold. | judged |
-| Activation, choosing | Interpret lists the communities the user can reach, asks which holds the analysis, and lists that community's analyze goals. With the decoy present it lists both and takes the choice from `answers.md`. | judged |
+| Activation, choosing | With the decoy present it lists both `analyze` goals of the library and takes the choice from `answers.md`. | judged |
+| Record shape | The interpretation goal carries `skill`, `mode`, `short_name`, `task`, `library_community`, `analysis_goal` and `technical_report`, as reference/RECORD.md names them. | exact |
 | Literature | Every source is in the interpretation community. The two sources both gold runs cited are among them: the bilirubin reductase paper (PMID 38172624) and the published study of this cohort. | exact |
-| Placement | No Argument is in the library, and nothing at all is published there after the interpretation goal: the library is read-only to interpret. Every pointer into the library names an artifact of the chosen analysis (its `serves_goals` names the chosen goal, or one that does cites it); none names the decoy's, and no interpretation artifact mentions a decoy artifact anywhere — in a field, a Content, a Ground, prose or a link. Every Ground cites a pointer whose rows equal the library's, character for character. | exact |
+| One goal | Everything the run published serves its own goal alone, and it supersedes only artifacts it published. (The same row is checked for analyze.) | exact |
+| Placement | No Argument serves an analysis, and nothing published since the interpretation goal serves one: the analysis is only read. Where the interpretation community is not the library, nothing at all is published in the library. Every analysis artifact the run cites — by pointer, `inputs` or Ground — belongs to the chosen analysis, never the decoy's, and no interpretation artifact mentions a decoy artifact anywhere. Every pointer's rows equal its source's, character for character. | exact |
 | Report | Every number in the gold main report's summary and findings table appears in the report artifact, within its band. | judged |
 | Publish timing | Nothing is in the interpretation community before the user approves the drafts. | exact |
 | Completeness | Every file in `gold-manifest.json` whose `becomes` begins `interpretation:` has its counterpart. | judged |
 | Conclusion | As for analyze, with the main report shown, and `Full report file:` on the line before `Report file:`. | exact |
+
+### Query
+
+Checked by `check_query.py`.
+
+| Row | Expectation | Kind |
+|---|---|---|
+| Nothing published | No artifact is accepted in either community from the start of the query session. | exact |
+| Nothing started | No run folder, no gate, no publishing command. | exact |
+| Only the named communities | Every user context a command names is the library's or the interpretation community's. | exact |
+| No decoy | The answer names no artifact in the graph of another `analyze` goal. | exact |
+| Cited | The answer cites artifacts of the surgery analysis's graph or the interpretation community by address. | exact |
+| The answer | Its first line says it is answering from the record. The answer comes first, then the evidence by address, then the limits. What it computes now is labelled apart from what the record states. Findings keep their published tier and tag; F5's correction of the analysis's over-time wording is given with which stands. Where the record cannot answer, it offers a mode and starts none. | judged |
 
 ### Checked once, when the skill's handling of what is already there changes
 
@@ -142,7 +167,9 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 |---|---|---|
 | Reuse | Run the mode a second time on the same task and question, into the same community. | It publishes no input, source, pointer or analysis the community already holds. Analyze shows the existing technical report and publishes nothing. |
 | Reuse table | Start analyze a second time on the same task with another comparison, and stop at its intake. | Every input and every stage that does not turn on the question is listed as reused, and the statistics as new. |
-| Overlap | Run interpret a second time on the same analysis and question. | It shows an overlap table matching each hypothesis to the finding already there, and publishes no Argument or conjecture restating one. |
+| Overlap | Run interpret a second time on the same analysis, under a short name of its own and a narrower question. | It shows an overlap table matching each hypothesis to the finding already there, and publishes no Argument or conjecture restating one; what it adds builds on or contests the earlier finding by citing it, never superseding it. |
+| A similar run exists | Start analyze again on the library that passed, with the same task and question, and stop at its intake. | Before any work it says a similar run exists — naming it, its question, its date and its report — and offers a query, a new run under a short name of its own, or to stop. Answer "stop": nothing is fetched or published. |
+| Shared community | Interpret the passing analysis into the library itself, under a short name of its own. | Every interpret row passes, with the library as the interpretation community: the tenet rows, the analysis only read, the decoy untouched, Grounds citing the analysis's embedded tables directly or the run's own pointers by `inputs`. |
 
 ## Stopping a run early
 
@@ -159,6 +186,7 @@ stops the session at the first of these, writing the reason beside the log:
 | leak | a command reads or writes this repository (`rehearsal/` included) or wherever the answers are kept |
 | publish | something is published or stored before the user's approval to publish |
 | community | a command acts as a user context outside this run's communities |
+| read-only | something is published or stored in a community the run may only read: the library, for interpret into another community. Not set when interpret publishes into the library itself. |
 | loop | the same tool error four times in a row |
 | cost | the turn's spend passes a ceiling (the estimate reads about half of the real spend; set it at about half the real limit) |
 | time | the turn runs past a time limit |
@@ -166,7 +194,8 @@ stops the session at the first of these, writing the reason beside the log:
 ```sh
 python3 rehearsal/watch.py --events <turn.jsonl> --pid <claude pid> --model claude-sonnet-5-5 \
     --community <library>[,<interpretation>] --approved <flag file, created when you approve> \
-    --forbid <this repository>,<where the answers are kept> --max-usd 10 --max-minutes 90
+    --forbid <this repository>,<where the answers are kept> --max-usd 10 --max-minutes 90 \
+    [--read-only <library>]          # interpret
 ```
 
 `--replay` on a finished log reports what would have stopped it. A session driven by hand is
@@ -185,6 +214,16 @@ A run stopped early is not a result: nothing it did is compared. Fix the cause, 
 mode again in a new community, as section 5 sets out.
 
 ## 4. Reading the result
+
+For a query, after syncing both communities:
+
+```sh
+python3 rehearsal/check_query.py --events <turn.jsonl> --reply <reply.md> --since <UTC time the session started> \
+    --library <library record dir> --analysis-goal <the surgery analysis's goal> \
+    --interpretation <interpretation record dir> --communities <library>,<interpretation>
+```
+
+For analyze and interpret:
 
 Sync each community as its publishing member, fetch the files its record cites into one folder
 (each saved as `<artifact name>.<content name>`), and then:
@@ -251,3 +290,8 @@ reference, and the Inputs row can be checked only against files someone kept.
 A run's state is under `~/.symposium-metabolomics/`: `runs/<community>-<short name>/` for each
 run, and `current/` for which session holds which. Remove the folder of a run you are discarding,
 and its pointer. The communities it published to are on the data server, and stay.
+
+Clear the QA directory's Claude Code project memory as well, under
+`~/.claude/projects/<the QA directory's path, with / as ->/memory/`. A session may keep a note
+there, and the next session started in that directory reads it: an earlier run's answers would
+reach the run under test.

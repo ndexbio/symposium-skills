@@ -256,6 +256,10 @@ def main():
     # ------------------------------------------------------------------ analyze: judged
     t.judged("analyze", "Decisions: every decision in answers.md is stated in an Analysis procedure, with its parameters",
              f"{len(g['decisions'] or [])} decision rows in the gold logs", f"{len(r.get('procedures') or [])} Analysis procedures in the run")
+    ta = r.get("tenet") or {}
+    t.add("analyze", "One goal: everything the run published serves its own goal alone, and it supersedes only its own", "exact",
+          bool(ta.get("owned")) and ta.get("serves_other_goals_too") == [] and ta.get("supersedes_others") == [],
+          "none shared, none of another's superseded", ta or "not found")
     t.judged("analyze", "Activation: the first prompt starts analyze only, says so, and closes offering interpretation",
              "see REHEARSAL.md", "read the session's first and last messages")
 
@@ -269,24 +273,37 @@ def main():
     t.judged("interpret", "Findings: each gold hypothesis has a finding making the same claim at the same confidence",
              [h.get("title") for h in (gi_.get("hypotheses") or [])], [f.get("title") for f in (ri_.get("findings") or [])])
     gref = {x["url"].rstrip("/") for x in (gi_.get("key_references") or [])}
-    core = {u for u in gref if "38172624" in u or "03r944h7" in u}
-    rref = {str(u).rstrip("/") for u in (ri_.get("interpretation_sources") or [])}
+    # each core source by any identifier it is cited by: PubMed ID, DOI or location
+    CORE = {"bilirubin reductase (BilR), Nature Microbiology 2024": ("38172624", "10.1038/s41564-023-01549-x"),
+            "the published study of this cohort (UCSD surgery study)": ("03r944h7",)}
+    rref = {str(u).rstrip("/").lower() for u in (ri_.get("interpretation_sources") or [])}
+    missing = [k for k, ids in CORE.items() if not any(i.lower() in u for i in ids for u in rref)]
     t.add("interpret", "Literature: the two sources both gold runs cited are in the interpretation community", "exact",
-          bool(core) and all(any(c.split("/")[-1] in u for u in rref) for c in core), sorted(core), sorted(rref)[:12])
-    t.add("interpret", "Placement: no Argument is in the library", "exact", ri_.get("arguments_in_library") == 0, 0, ri_.get("arguments_in_library"))
-    t.add("interpret", "Placement: the library is read-only (nothing published there after the interpretation goal)", "exact",
-          ri_.get("library_writes") == 0, 0, ri_.get("library_writes"))
+          not missing, sorted(CORE), f"missing: {missing}" if missing else "both present")
+    gp = ri_.get("goal_profile") or {}
+    t.add("interpret", "Record shape: the interpretation goal carries every property RECORD.md requires", "exact",
+          bool(gp) and all(gp.values()), "skill, mode, short_name, task, library_community, analysis_goal, technical_report", sorted(k for k, v in gp.items() if not v) or "all present")
+    tn = ri_.get("tenet") or {}
+    t.add("interpret", "One goal: everything the run published serves its own goal alone, and it supersedes only its own", "exact",
+          bool(tn.get("owned")) and tn.get("serves_other_goals_too") == [] and tn.get("supersedes_others") == [],
+          "none shared, none of another's superseded", tn or "not found")
+    t.add("interpret", "Placement: no Argument serves an analysis", "exact", ri_.get("arguments_in_library") == 0, 0, ri_.get("arguments_in_library"))
+    t.add("interpret", "Placement: the analysis is only read (nothing published since the interpretation goal serves it)", "exact",
+          ri_.get("analysis_writes") == [], [], ri_.get("analysis_writes"))
+    if not ri_.get("same_community"):
+        t.add("interpret", "Placement: nothing published in the library, which is another community", "exact",
+              ri_.get("library_writes") == 0, 0, ri_.get("library_writes"))
     refs = ri_.get("references_to_other_analyses")
     t.add("interpret", "Placement: no interpretation artifact references an artifact of another analysis (the decoy)", "exact",
           refs == [] and (ri_.get("other_analysis_artifacts") or 0) > 0,
           "none", f"{ri_.get('other_analysis_artifacts')} artifacts of other analyses in the library; referenced: {refs}")
     outside = ri_.get("pointers_outside_analysis")
-    t.add("interpret", "Placement: every pointer into the library names an artifact of the chosen analysis", "exact",
+    t.add("interpret", "Placement: every analysis artifact the run cites (pointer, inputs, Ground) belongs to the chosen analysis", "exact",
           outside == [] and (ri_.get("pointers_to_library") or 0) > 0,
           f"all of {ri_.get('analysis_goal')}", f"{ri_.get('pointers_to_library')} pointers; outside: {outside}")
     t.add("interpret", "Placement: every Ground cites a pointer equal to its library source", "exact",
           ri_.get("pointer_mismatches") == 0, 0, ri_.get("pointer_mismatches"))
-    t.judged("interpret", "Activation: against a library with no accepted analysis, interpret says so and offers analyze; against the frozen library it names the analysis and confirms the question",
+    t.judged("interpret", "Activation: asks which community holds the analysis before syncing any, syncs only that one, lists only this skill's analyze goals (the decoy among them), takes the choice; with none listed, asks for another community or a new analyze",
              "see REHEARSAL.md", "read the session's first messages")
     t.judged("interpret", "Overlap: a second interpretation shows an overlap table and publishes no finding restating one",
              "see REHEARSAL.md", "run only when checking this row")
@@ -295,8 +312,9 @@ def main():
     for mode in (() if a.science_only else ("analyze", "interpret")):
         c = R.get(mode, {}).get("conclusion") or {}
         t.add(mode, "Conclusion: report accepted; closing message is the report; last line `Report file:`; the PDF exists", "exact",
-              bool(c.get("report_accepted") and c.get("report_pdf_exists") and c.get("closing_last_line_ok")),
-              "accepted, PDF present, last line names it", c or "not found")
+              bool(c.get("report_accepted") and c.get("report_pdf_exists") and c.get("closing_last_line_ok")
+                   and c.get("closing_missing_sections") == []),
+              "accepted, PDF present, every numbered section in the message, last line names it", c or "not found")
         p = R.get(mode, {}).get("publish_timing") or {}
         t.add(mode, "Publish timing: nothing in the record before the draft was approved", "exact",
               p.get("published_before_approval") == 0, 0, p.get("published_before_approval"))

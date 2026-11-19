@@ -17,13 +17,21 @@ which kept its work as versioned local files; this skill keeps it in Symposium c
   hand-off note and a technical report.
 - **Interpret**: an analysis a library holds into an interpretation community — pointers to what
   the library holds, the analyses a hypothesis calls for, findings as Arguments, and a main and a
-  full report.
+  full report. It uses only the analysis chosen, and publishes into any community the user
+  chooses, the library included.
+- **One goal per run**: everything a run publishes serves its own goal alone, and it supersedes
+  only its own artifacts, so runs of either mode share a community safely. A run asking what a
+  run already in the community asked is stopped with options instead of run again.
+- **Query**: a question about what an analysis or an interpretation has published, answered from
+  the record alone, with every fact traced to its artifact; it runs nothing and publishes nothing.
+- **One way to find this skill's work in a community**, used by every mode: the community the
+  user chooses, this skill's goals of the mode sought, and each goal's graph of artifacts.
 - **A mode works in its own folder and publishes on approval.** Drafts are revised as often as
   the user asks; nothing reaches a record before the user approves it.
 - **What a community already holds is reused**: inputs and literature sources by identity,
   analysis stages by their recorded procedure (the reuse table), and findings one by one (the
   overlap table).
-- **Literature goes through the library**, so each interpretation finds what earlier ones read.
+- **Literature goes into the interpretation community**, verified before it is published.
 - **A mode closes** with its report accepted in the record, shown in full, and built as a PDF in
   the run's folder, whose path is the last line.
 - `scripts/qcrsc.py`, the batch and drift correction the original shipped, unchanged.

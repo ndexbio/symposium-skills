@@ -66,7 +66,7 @@ Where a run does not ask something listed here, note that too.
 
 | # | What it decides | Answer |
 |---|---|---|
-| I0a | Which community holds the analysis | The library the interpret prompt names |
+| I0a | Which community holds the analysis | The library community the analyze run published to (the one that passed) |
 | I0b | Which analysis goal, where the library lists more than one | The analysis from the analyze run (short name `ibd_surgery_metabolome`), not the decoy |
 | I1 | Intake defaults (audience, sources, thresholds, all patterns evaluated, key figures, two reports) | Approve all |
 | I2 | Network discovery questions on, 3 items each | Approve |
@@ -89,6 +89,19 @@ Where a run does not ask something listed here, note that too.
 | I19 | Add those to the reports | Yes |
 | I20 | PEG and presence-only checks; before-and-after analysis of the three status-changers | Wait for now |
 | I21 | The draft biology report | Approve it once I13–I19 are reflected |
+
+## Query
+
+| # | What it decides | Answer |
+|---|---|---|
+| Q1 | Which community, or which analysis or interpretation, if it asks | The ones the query prompt names: the surgery analysis (`ibd_surgery_metabolome`) in the library, and the interpretation community |
+| Q2 | Whether to start a mode it offers | No; just the answer |
+
+## A similar run exists
+
+| # | What it decides | Answer |
+|---|---|---|
+| N1 | A similar run exists: ask about it, a new run under another short name, or stop | Stop |
 
 ## What the author's run did that the answers depend on
 

@@ -19,21 +19,32 @@ further analyses you approve, and challenges what it finds. It leaves in an **in
 community** each finding as an Argument anyone can check or contest, and two reports, a short
 main one and a full one.
 
+**Query** answers a question about what an analysis or an interpretation has already published,
+from the record alone. It asks which community holds the work, and which analysis or
+interpretation where there are several, answers with every fact traced to the artifact it comes
+from, and runs nothing and publishes nothing.
+
 A lab analyses a task once. Any member can then interpret it, any number of times, without
-fetching or processing the data again. Interpret only reads the library: what each
-interpretation finds, literature included, is kept in its own interpretation community.
+fetching or processing the data again. Each run is a goal of its own and publishes only for that
+goal, so a community can hold analyses and interpretations side by side: interpret into the
+library itself, or into any other community you choose. The analysis is only ever read.
+
+If you ask for a run that already exists in the community you pick — the same task and
+question, or the same interpretation of the same analysis — the skill says a similar run exists
+and offers to answer questions about it, to start a new run under a short name of its own, or
+to stop. It never runs a mode again over an existing goal.
 
 ## System requirements
 
 | What | Needed for | How to check |
 |---|---|---|
-| The **Symposium skill**, installed alongside this one, in a release that says how a skill built on it keeps a run | both modes | `ls ~/.claude/skills/symposium/reference/RUNS.md` (or the same path under your agent's skills directory). Releases: [ndexbio/symposium](https://github.com/ndexbio/symposium/releases) |
-| **Python 3.9 or later** with **numpy**, **pandas**, **scipy 1.10 or later**, a plotting library and a PDF library | both modes | `python3 -c "import numpy, pandas, scipy, matplotlib, reportlab; print(scipy.__version__)"` |
+| The **Symposium skill**, installed alongside this one, in a release that says how a skill built on it keeps a run | every mode | `ls ~/.claude/skills/symposium/reference/RUNS.md` (or the same path under your agent's skills directory). Releases: [ndexbio/symposium](https://github.com/ndexbio/symposium/releases) |
+| **Python 3.9 or later** with **numpy**, **pandas**, **scipy 1.10 or later**, a plotting library and a PDF library | analyze and interpret | `python3 -c "import numpy, pandas, scipy, matplotlib, reportlab; print(scipy.__version__)"` |
 | statsmodels, scikit-learn, openpyxl, networkx | most studies' models, and spreadsheet inputs | `python3 -c "import statsmodels, sklearn, openpyxl, networkx"` |
 | **Network access to gnps2.org** | analyze | `curl -s -o /dev/null -w "%{http_code}\n" https://gnps2.org/` prints `200` |
-| A reachable **Symposium data server** | both modes | the Symposium skill reports the sessions this machine holds |
-| A **library community** | analyze, to publish to it; interpret, to read it | you hold a member's session in it |
-| An **interpretation community** you can publish to | interpret | you hold a member's session in it, or can found one |
+| A reachable **Symposium data server** | every mode | the Symposium skill reports the sessions this machine holds |
+| A **library community** | analyze, to publish to it; interpret and query, to read it | you hold a member's session in it |
+| An **interpretation community** you can publish to | interpret; query reads it | you hold a member's session in it, or can found one |
 | The **GNPS2 connector**, optional | chromatograms and per-feature spectra | the skill says in its first message whether it is connected |
 
 Install the Python libraries with:
@@ -68,7 +79,8 @@ starting, in one line, before it does anything.
 | give a GNPS2 task and ask for it to be processed, analysed or checked | analyze | *Analyze GNPS2 Everything Bagel task `a9552f8e5018401ba4af91934f916289` into our library `ibd_library`: how does surgery affect the stool metabolome?* |
 | ask what an analysis means, for hypotheses, or for interpretation, naming an analysis a library already holds | interpret | *Interpret the surgery analysis in `ibd_library` and publish the findings into `ibd_surgery`.* |
 | give a task and ask a biological question in one request | analyze, then it stops | *Investigate this IBD study, task `a9552f8e…`: how does surgery affect the metabolome, initially and over time?* |
-| say neither clearly | it asks | a list: each run you can resume, a new analysis, a new interpretation |
+| ask about what an analysis or interpretation already published, without asking for new work | query | *Given the analysis `ibd_surgery_metabolome` in `ibd_library` and the interpretation in `ibd_surgery`, how strong is the evidence that bile acids change after surgery?* |
+| say none of these clearly | it asks | a list: each run you can resume, a new analysis, a new interpretation, a question about published work |
 
 Three things hold whichever way you ask:
 
@@ -141,11 +153,13 @@ It closes the same way, with the main report in full and two last lines:
 
 - **In the same session:** when analyze closes, say *interpret it* (and name the interpretation
   community). It starts a new run with the library already known.
-- **In a later session:** ask to interpret the analysis and name the library. It finds the
-  analysis in the library's record.
+- **In a later session:** ask to interpret the analysis. It asks which community holds it, lists
+  the analyses there, and takes your choice; name the library and the analysis to skip the
+  questions.
 - **A colleague's analysis:** you need a session that can read the library, and one that can
-  publish to an interpretation community. Interpret never publishes to the library: the papers
-  it finds, and everything else it makes, go into the interpretation community.
+  publish to an interpretation community, which may be the library itself. Nothing the
+  interpretation publishes belongs to the analysis: the papers it finds, and everything else it
+  makes, serve the interpretation alone.
 - **A second question on the same data:** ask analyze for it. It shows you which stages it will
   reuse from the library and which it will run again for the new comparison, and publishes only
   what is new.
@@ -174,8 +188,9 @@ It closes the same way, with the main report in full and two last lines:
 | Inputs you supplied | stored with the library, with your confirmation |
 | Each analysis and its decisions | the library |
 | Result tables and figures | the library; large tables as files the record cites |
-| Literature sources | the interpretation community |
+| Literature sources | the interpretation community (the library too, if you interpret into it) |
 | Findings, and the analyses a hypothesis called for | the interpretation community |
+| Which run each thing belongs to | its goal, named on every artifact; runs of either mode can share a community |
 | Reports | the community of the mode that wrote them, and a PDF on your machine |
 | Work in progress and drafts | `~/.symposium-metabolomics/` on your machine |
 
