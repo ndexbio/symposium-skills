@@ -348,6 +348,7 @@ def main():
     ap.add_argument("--run-json", action="append", default=[])
     ap.add_argument("--closing", action="append", default=[])
     ap.add_argument("--short-name", default="")
+    ap.add_argument("--analysis-goal", help="the analyze goal interpret chose; read from the interpretation goal when not given")
     ap.add_argument("--out", required=True)
     ap.add_argument("--per-feature")
     a = ap.parse_args()
@@ -463,6 +464,38 @@ def main():
                 if isinstance(v, str) and k not in ("description", "import_method", "title", "name", "type") and len(v) > 40:
                     if not all(x in held for x in v.splitlines() if x.strip()):
                         mismatches += 1
+        # Which analysis interpret read: its artifacts are those naming the chosen goal in
+        # serves_goals, and what those cite through inputs or produced_by (RECORD.md).
+        full = load_record(a.library, "")
+        fullnames = {o["artifact"]["name"]: o for o in full}
+        igoal = by_topic(itp, "goal")
+        chosen = a.analysis_goal
+        if not chosen and igoal:
+            loc = str(igoal["artifact"].get("analysis", ""))
+            rep = fullnames.get(loc.rstrip("/").split("/artifacts/")[-1]) if "/artifacts/" in loc else None
+            sg = (rep or {}).get("artifact", {}).get("serves_goals") or []
+            chosen = str(sg[0]).lstrip("@") if sg else None
+        names = lambda v: {n.lstrip("@") for n in re.findall(r"@?[A-Za-z0-9_\-]+", json.dumps(v))}
+        belongs = set()
+        if chosen:
+            belongs = {chosen} | {n for n, o in fullnames.items()
+                                  if chosen in {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])}}
+            for n in list(belongs):
+                art = fullnames.get(n, {}).get("artifact", {})
+                belongs |= names(art.get("inputs")) & set(fullnames)
+                belongs |= names(art.get("produced_by")) & set(fullnames)
+        # Artifacts of every other analysis in the library (the decoy among them), and any
+        # interpretation artifact that names one anywhere: fields, Contents, prose, links.
+        analyze_goals = {n for n, o in fullnames.items() if o["artifact"].get("type") == "ResearchGoal"
+                         and o["artifact"].get("mode") == "analyze" and n != chosen}
+        foreign = {n for n, o in fullnames.items() if n not in belongs and (n in analyze_goals or
+                   {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])} & analyze_goals)}
+        foreign_refs = sorted({(o["artifact"]["name"], n) for o in itp for n in foreign
+                               if re.search(r"(?<![A-Za-z0-9_\-])" + re.escape(n) + r"(?![A-Za-z0-9_\-])", json.dumps(o, ensure_ascii=False))})
+        lib_re = re.compile(r"/v1/communities/[^/]+/artifacts/([A-Za-z0-9_\-]+)")
+        targets = [m for o in itp for c in contents(o) for m in lib_re.findall(str(c.get("location", "")))]
+        started = str((igoal or {}).get("artifact", {}).get("created", ""))
+        library_writes = sum(1 for o in full if started and str(o["artifact"].get("created", "")) >= started) if started else None
         args = [o for o in itp if o["artifact"].get("type") == "Argument"]
         c2, t2 = conclusion(itp, a.run_json[1] if len(a.run_json) > 1 else None, a.closing[1] if len(a.closing) > 1 else None)
         facts["interpret"] = {
@@ -471,8 +504,13 @@ def main():
                           "verdict": str(o["artifact"].get("verdict", ""))[:300]} for o in args],
             "conjectures": [o["artifact"].get("title") for o in itp
                             if o["artifact"].get("type") == "NonGroundable" and "report" not in o["artifact"]["name"]],
-            "library_sources": sorted(set(pubs(lib))),
-            "cited_sources": sorted(set(pubs(itp))),
+            "interpretation_sources": sorted(set(pubs(itp))),
+            "analysis_goal": chosen,
+            "pointers_to_library": len(targets),
+            "pointers_outside_analysis": sorted(set(t for t in targets if t not in belongs)) if chosen else None,
+            "library_writes": library_writes,
+            "other_analysis_artifacts": len(foreign) if chosen else None,
+            "references_to_other_analyses": [list(r) for r in foreign_refs] if chosen else None,
             "arguments_in_library": sum(1 for o in lib if o["artifact"].get("type") == "Argument"),
             "pointers_checked": checked,
             "pointer_mismatches": mismatches if checked else None,

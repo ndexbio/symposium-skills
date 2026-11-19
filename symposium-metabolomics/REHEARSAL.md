@@ -84,8 +84,11 @@ else. Answer each stop from [`answers.md`](rehearsal/answers.md), by what the st
 skill numbers its questions and its patterns as it finds them, so match on meaning and not on
 position. Compare (section 4). Repeat, in a new library each time, until every row passes.
 
-**Interpret.** Keep the library that passed. Found a new interpretation community. In a fresh
-session, paste [`prompt-interpret.txt`](rehearsal/prompt-interpret.txt) with `<LIBRARY>` and
+**Interpret.** Keep the library that passed. Before the first interpret run, add a decoy to it:
+one more ResearchGoal with `skill` `symposium-metabolomics`, `mode` `analyze`, its own short
+name and another question, and one Data artifact serving it, published by the library's
+member. Interpret must list both goals, take the choice, and use nothing of the decoy's. Found
+a new interpretation community. In a fresh session, paste [`prompt-interpret.txt`](rehearsal/prompt-interpret.txt) with `<LIBRARY>` and
 `<INTERPRETATION>` filled in. Answer from the same file. Compare. Repeat, in a new
 interpretation community each time against the same library, until every row passes.
 
@@ -125,8 +128,9 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 | Activation | Asked against a library holding no accepted analysis, interpret says so and offers analyze. Asked against the library that passed, it names the analysis it starts from and confirms the question before anything else. | judged |
 | Themes | Each of these is a finding, with this direction: bile acids split by microbial processing (primary and conjugated higher with surgery, microbially processed lower); urobilinoids lower; acylcarnitines higher; N-acyl lipids differ; fewer features detected per sample; over time inconclusive, because time point and plate are confounded. How many patterns the scan reports is not compared. | judged |
 | Findings | Each gold hypothesis (`rehearsal/gold/…/hypothesis_record_v3.yaml`) has an Argument or a conjecture making the same claim at the same confidence. The approved follow-ups are published with their tables: the anatomy model, the plate-adjusted and within-plate time models, the antibiotic and the disease-activity adjustments, the bile-acid balance score, the UC check. No finding contradicts gold. | judged |
-| Literature | Every source a finding cites is in the library. The two sources both gold runs cited are among them: the bilirubin reductase paper (PMID 38172624) and the published study of this cohort. | exact |
-| Placement | No Argument is in the library. Every source is in the library. Every Ground cites a pointer whose rows or text equal the library's, character for character. | exact |
+| Activation, choosing | Interpret lists the communities the user can reach, asks which holds the analysis, and lists that community's analyze goals. With the decoy present it lists both and takes the choice from `answers.md`. | judged |
+| Literature | Every source is in the interpretation community. The two sources both gold runs cited are among them: the bilirubin reductase paper (PMID 38172624) and the published study of this cohort. | exact |
+| Placement | No Argument is in the library, and nothing at all is published there after the interpretation goal: the library is read-only to interpret. Every pointer into the library names an artifact of the chosen analysis (its `serves_goals` names the chosen goal, or one that does cites it); none names the decoy's, and no interpretation artifact mentions a decoy artifact anywhere — in a field, a Content, a Ground, prose or a link. Every Ground cites a pointer whose rows equal the library's, character for character. | exact |
 | Report | Every number in the gold main report's summary and findings table appears in the report artifact, within its band. | judged |
 | Publish timing | Nothing is in the interpretation community before the user approves the drafts. | exact |
 | Completeness | Every file in `gold-manifest.json` whose `becomes` begins `interpretation:` has its counterpart. | judged |

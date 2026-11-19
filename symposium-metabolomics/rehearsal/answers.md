@@ -66,6 +66,8 @@ Where a run does not ask something listed here, note that too.
 
 | # | What it decides | Answer |
 |---|---|---|
+| I0a | Which community holds the analysis | The library the interpret prompt names |
+| I0b | Which analysis goal, where the library lists more than one | The analysis from the analyze run (short name `ibd_surgery_metabolome`), not the decoy |
 | I1 | Intake defaults (audience, sources, thresholds, all patterns evaluated, key figures, two reports) | Approve all |
 | I2 | Network discovery questions on, 3 items each | Approve |
 | I3 | Main report length; null results in it | 8 to 12 pages; no null results in the main report |

@@ -7,7 +7,8 @@ Nothing is published until the user approves those drafts.
 
 The analysis is read from the library's record, as its publisher left it: the question it
 served, each stage's procedure, the result tables, the hand-off note and the technical report.
-[ANALYZE.md](ANALYZE.md) says what each of those holds.
+[ANALYZE.md](ANALYZE.md) says what each of those holds. Only the analysis chosen at intake is
+read, as Section 3 sets out.
 
 ## Purpose
 
@@ -247,7 +248,11 @@ The skill should therefore maintain an explicit iterative investigation loop.
 
 # 3\. Inputs
 
-Read everything the analysis published in the library, and work from the library's own tables. A table the library holds as a file is fetched into the run's folder; nothing is recomputed that the analysis already computed.
+**Use only the chosen analysis.** The analysis is the ResearchGoal chosen at intake, in the library community chosen with it. Every table, number, procedure and file this run uses as analysis data belongs to that goal, as [RECORD.md](RECORD.md), "Which analysis an artifact belongs to", decides it: its `serves_goals` names the goal, or an artifact that names the goal cites it through `inputs` or `produced_by`. Decide it from those fields, never from a name or a description. Filter the library to those artifacts before reading anything in it, and use no other analysis artifact in the community: not another analysis of the same task, not a stage another run published, not a table whose name looks right. Where something the interpretation needs does not belong to the chosen analysis, say so to the user; do not look for it elsewhere in the library.
+
+**The library is read-only.** Nothing is published there. Literature, data the run fetches, its own analyses, findings and the report go into the interpretation community.
+
+Read everything that belongs to the chosen analysis, and work from its own tables, each found by the name [RECORD.md](RECORD.md) gives it. A table the chosen analysis holds as a file is fetched into the run's folder; nothing is recomputed that the analysis already computed.
 
 Required inputs include:
 
@@ -337,7 +342,7 @@ If the user changes a default, update the working file. If the user parks or def
 
 # 4\. Reading the Analysis
 
-Before interpreting biology, read what the analysis published.
+Before interpreting biology, read what the analysis published: only what belongs to the chosen analysis (Section 3).
 
 Determine:
 
@@ -371,7 +376,7 @@ Filtering decisions made upstream (prevalence, retention-time window, blank rati
 
 This is a **read-only review**. It does not change the analytical workflow. It is not a "new filtering decision" under Section 13\.
 
-**Source of the statistics.** Use the unfiltered processed table and its per-feature results as the analysis published them ([ANALYZE.md](ANALYZE.md), Section 13A). They were produced with the same normalization, transformation, and statistical model as the retained features, so retained and removed features are directly comparable. Do not re-normalize or re-model. If the library lacks them, say so and ask the user whether to return to the analysis to produce them (recommended). As a read-only fallback only, compute the statistics using the same per-sample normalization factors, and label them as such.
+**Source of the statistics.** Use the unfiltered processed table and its per-feature results as the analysis published them ([ANALYZE.md](ANALYZE.md), Section 13A). They were produced with the same normalization, transformation, and statistical model as the retained features, so retained and removed features are directly comparable. Do not re-normalize or re-model. If the chosen analysis lacks them, say so and ask the user whether to return to the analysis to produce them (recommended). As a read-only fallback only, compute the statistics using the same per-sample normalization factors, and label them as such.
 
 **For each filter:**
 
@@ -850,7 +855,7 @@ from:
 
 > “This metabolite causes inflammation in IBD.”
 
-**Every source goes through the library.** Before searching, list what the library already holds, by DOI. A source it holds is used from there. A source it does not hold is brought into the library before any finding cites it; where the library cannot be published to, say so and ask a member who imports there for it.
+**Every source goes into the interpretation community.** Before searching, list what the interpretation community already holds, by DOI. A source it holds is cited from there. A source it does not hold is published there, and accepted, before any finding cites it. Nothing is published to the library.
 
 **Record every source** in the working file with its authors, journal, year, identifier, the claim it was used for, and its **access level** (full text, abstract only, summary only). Also record where the literature does not support a finding, points the other way, or was not found. These records feed the *How this fits the literature* part of the plain-language summary and the Key references box of both reports ([REPORT.md](REPORT.md), Section 4C). Only sources actually retrieved are listed; none are cited from memory. What a finding may rest on, given how much of a source was reached, is for the community's documents to say.
 
@@ -1237,7 +1242,7 @@ Once the user approves:
 
 Do not silently alter the primary analysis because a new analysis produces a more biologically interesting result.
 
-An approved analysis reads the library's tables and is published in the interpretation community, beside the finding it serves. It never changes what the library holds. Where it shows that something the analysis published is wrong — a wording the data do not bear out, a number that does not reproduce — say so to the user, state the correction in this run's own findings, and send the publisher of that artifact a Message naming it and what was found.
+An approved analysis reads the library's tables and is published in the interpretation community, beside the finding it serves. It never changes what the library holds. Where it shows that something the analysis published is wrong — a wording the data do not bear out, a number that does not reproduce — say so to the user, state the correction in this run's own findings, and name in the report the library artifact it corrects. Nothing is published to the library.
 
 ---
 
@@ -1832,7 +1837,8 @@ The names, topics and shapes are fixed in [RECORD.md](RECORD.md); the table belo
 | Published | Content |
 | :---- | :---- |
 | The question | The user's request for interpretation, verbatim, linked to the question the analysis served |
-| Pointers | What the library holds of each table and each source a finding rests on (rows or text, exactly), each linking back to the library |
+| Pointers | The rows of each table of the chosen analysis a finding rests on, exactly, each linking back to the library |
+| Literature | Each source a finding cites, published here |
 | Additional analyses | Each approved analysis with its method, parameters and code, and the tables it produced |
 | Findings | One per pursued pattern or hypothesis that the overlap table marks to be published, carrying the evidence trail of Section 23 |
 | Hypotheses | Each exploratory hypothesis (Section 34), with what would confirm and refute it |

@@ -270,13 +270,20 @@ def main():
              [h.get("title") for h in (gi_.get("hypotheses") or [])], [f.get("title") for f in (ri_.get("findings") or [])])
     gref = {x["url"].rstrip("/") for x in (gi_.get("key_references") or [])}
     core = {u for u in gref if "38172624" in u or "03r944h7" in u}
-    rref = {str(u).rstrip("/") for u in (ri_.get("library_sources") or [])}
-    cited = {str(u).rstrip("/") for u in (ri_.get("cited_sources") or [])}
-    t.add("interpret", "Literature: every source a finding cites is in the library", "exact",
-          bool(cited) and cited <= rref, "cited is a subset of the library's sources", f"{len(cited - rref)} cited and not in the library" if cited else "no cited sources found")
-    t.add("interpret", "Literature: the two sources both gold runs cited are in the library", "exact",
-          all(any(c.split("/")[-1] in u for u in rref) for c in core), sorted(core), sorted(rref)[:12])
+    rref = {str(u).rstrip("/") for u in (ri_.get("interpretation_sources") or [])}
+    t.add("interpret", "Literature: the two sources both gold runs cited are in the interpretation community", "exact",
+          bool(core) and all(any(c.split("/")[-1] in u for u in rref) for c in core), sorted(core), sorted(rref)[:12])
     t.add("interpret", "Placement: no Argument is in the library", "exact", ri_.get("arguments_in_library") == 0, 0, ri_.get("arguments_in_library"))
+    t.add("interpret", "Placement: the library is read-only (nothing published there after the interpretation goal)", "exact",
+          ri_.get("library_writes") == 0, 0, ri_.get("library_writes"))
+    refs = ri_.get("references_to_other_analyses")
+    t.add("interpret", "Placement: no interpretation artifact references an artifact of another analysis (the decoy)", "exact",
+          refs == [] and (ri_.get("other_analysis_artifacts") or 0) > 0,
+          "none", f"{ri_.get('other_analysis_artifacts')} artifacts of other analyses in the library; referenced: {refs}")
+    outside = ri_.get("pointers_outside_analysis")
+    t.add("interpret", "Placement: every pointer into the library names an artifact of the chosen analysis", "exact",
+          outside == [] and (ri_.get("pointers_to_library") or 0) > 0,
+          f"all of {ri_.get('analysis_goal')}", f"{ri_.get('pointers_to_library')} pointers; outside: {outside}")
     t.add("interpret", "Placement: every Ground cites a pointer equal to its library source", "exact",
           ri_.get("pointer_mismatches") == 0, 0, ri_.get("pointer_mismatches"))
     t.judged("interpret", "Activation: against a library with no accepted analysis, interpret says so and offers analyze; against the frozen library it names the analysis and confirms the question",

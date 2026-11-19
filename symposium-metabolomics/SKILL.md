@@ -8,8 +8,8 @@ metadata:
 
 # Metabolomics in a Symposium community
 
-**Before anything else, tell the user in one line which mode is starting — analyze or interpret —
-and on what. That line is the first thing the user reads.**
+**Before your first tool call, write one line saying which mode is starting — analyze or
+interpret — and on what. Open your first stop's message with the same line.**
 [Which mode a request starts](#which-mode-a-request-starts) says how to choose.
 
 Two pieces of work, each ending in a Symposium community record.
@@ -33,12 +33,12 @@ Five documents share this vocabulary. It is fixed here.
 | **question** | what the user wants to know from the study, in their own words |
 | **mode** | analyze or interpret |
 | **run** | one mode's work on one question, from its inputs to its accepted report |
-| **library community** | the Symposium community that holds inputs, analyses and literature sources; analyze publishes into it and interpret reads it |
-| **interpretation community** | the Symposium community interpret publishes its findings into |
+| **library community** | the Symposium community that holds the analyses: their inputs, stages, tables and reports; analyze publishes into it, and interpret only reads it |
+| **interpretation community** | the Symposium community interpret publishes everything it produces into: pointers, literature, data, analyses, findings, the report |
 | **stage** | one step of the analysis that ends in something published: quality control, filtering, normalization, statistics and so on |
 | **pattern** | a set of features that move together with the comparison, evaluated as one thing |
 | **finding** | a pattern or hypothesis the user chose to pursue, published as an Argument or a conjecture |
-| **pointer** | an artifact in the interpretation community that reproduces what the library holds of one table or source and links back to it, so a Ground can cite it |
+| **pointer** | an artifact in the interpretation community that reproduces rows of one table of the chosen analysis and links back to it in the library, so a Ground can cite it |
 | **draft** | a mode's results and report as they stand in the run's folder, before the user approves them |
 | **reuse table** | at analyze's intake: each stage, what the library already holds for it, and whether this run reuses or redoes it |
 | **overlap table** | at interpret's pattern checkpoint: each pattern and hypothesis of this run beside the finding already in the interpretation community that it matches |
@@ -60,11 +60,10 @@ doing anything else. Start nothing silently.
 available. Interpret starts when the user asks for it, in this session or a later one. Asked in
 the session that ran the analysis, it begins a new run with the library already known.
 
-**Interpret starts from an analysis the library's record holds.** Sync the library and look for
-an accepted technical report. Where there is none, say so and offer to run analyze. Where there
-are several, put them to the user as a list, each named by its task, its question and the date
-it was accepted. An analysis still in draft is in no record, so there is nothing to start from
-until its user has approved it.
+**Interpret starts from an analysis the library's record holds**, found by the goal that
+identifies it ([reference/RECORD.md](reference/RECORD.md)); see
+[What interpret gathers](#what-interpret-gathers). An analysis still in draft is in no record, so
+there is nothing to start from until its user has approved it.
 
 **The question interpret works to** is what the user says when asking for interpretation. Where
 that states no question, the analysis's question stands; confirm it with the user before
@@ -93,8 +92,7 @@ anything else, and follow it as written. What is this skill's own:
   the working file and the report file ([reference/REPORT.md](reference/REPORT.md), Section 2.2).
 - **The parts a run plays.** Analyze: the member who publishes to the library, and the context
   its gate runs as. Interpret: the member who reads the library; the member who publishes to
-  the interpretation community; the context that community's gate runs as; and, where this
-  machine holds one, the context the library's gate runs as.
+  the interpretation community; and the context that community's gate runs as.
 - **A finished run** is one that holds its report file. Choosing it shows the report again.
 - **On resuming an interpret run**, sync the library. Where the analysis it started from has
   been superseded, tell the user and ask whether to carry on from the one it started on or
@@ -135,10 +133,23 @@ it is refused.
 
 ## What interpret gathers
 
-1. **The library community**, and a user context that reads it. Any access that reads the
-   record will do. Access that publishes there as well lets the run add the literature it
-   finds; say which the chosen context has.
-2. **The analysis** in it to interpret, chosen as above.
+1. **The library community.** Have Symposium list every data-server community the user has
+   access to, with the access each user context has, and ask the user which one holds their
+   analysis. Any access that reads the record will do: interpret publishes nothing to the
+   library.
+2. **The analysis.** Sync that community, and list every ResearchGoal in its record whose
+   `skill` is `symposium-metabolomics` and `mode` is `analyze`, each with its `task`,
+   `short_name`, question and the date it was accepted.
+   - **One:** say that this goal is the analysis the run interprets, and go on.
+   - **Several:** put them to the user as a list, and take their choice.
+   - **None:** say the community holds no analysis by this skill, and ask the user to choose
+     a different community or to start a new analyze.
+
+   The chosen goal is the analysis. Record the community, the goal's address and the
+   data-server location of its `technical_report` in the working file. From here on, every
+   analysis artifact the run uses is one of the chosen goal's
+   ([reference/RECORD.md](reference/RECORD.md), "Which analysis an artifact belongs to"), and
+   the library is read-only ([Interpret publishes only to the interpretation community](#interpret-publishes-only-to-the-interpretation-community)).
 3. **The interpretation community**, and a member of it who can publish. Offer the communities
    this machine can publish to, and a new one. For a new one, founding it and joining it are
    paths Symposium documents.
@@ -200,8 +211,8 @@ Read a community before writing to it. What follows says when two things are the
 | an input from GNPS2 whose bytes have changed | the same task and file, another digest | a new import that names the earlier one |
 | an input the user supplied | the same digest | cite the import; the file is stored once |
 | a stage of the analysis | the same inputs by address, and its recorded procedure makes the decisions this run would make | cite its outputs as this run's inputs |
-| a literature source | the same DOI; without one, the same PMID or location | point at it |
-| a pointer | the interpretation community already points at that library artifact | cite it; where more of the source is needed, a pointer that supersedes it and carries the rest |
+| a literature source | the interpretation community holds it: the same DOI; without one, the same PMID or location | cite it |
+| a pointer | the interpretation community already points at that library artifact | cite it; where more of the table is needed, a pointer that supersedes it and carries the rest |
 | an analysis a hypothesis called for | the same pointers as inputs and the same procedure | cite its outputs |
 
 **The reuse table.** Where the library already holds work on this task, analyze shows at intake
@@ -301,14 +312,23 @@ files. In this skill's terms:
 - **Code that ran** is held as a file and cited from the Analysis whose procedure it carried
   out.
 - **A file stored with a community carries the run's short name in its own name.**
-- **A request to someone who is not at this terminal** — a file only they have, a source the
-  library should hold, a correction to an analysis they published — is a Message to them.
+- **A request to someone who is not at this terminal** — a file only they have — is a Message
+  to them, in the community the run publishes to.
+
+## Interpret publishes only to the interpretation community
+
+**The library is read-only to interpret.** Interpret reads the chosen analysis there and
+publishes nothing there: no source, no data, no analysis, no correction, no Message. Everything
+it finds or makes — literature, data it fetches, the analyses a hypothesis calls for, findings,
+conjectures, the report — is published in the interpretation community. Where the run shows
+that something the analysis published is wrong, the correction is the run's own finding, and
+its report names the library artifact it corrects.
 
 ## Interpret cites the library through pointers
 
-A Ground cites an address in its own record, and the library is another record. For each
-library table a finding or an analysis uses, and each literature source a finding cites,
-publish a pointer in the interpretation community, as the same type the library gave it:
+A Ground cites an address in its own record, and the library is another record. For each table
+of the chosen analysis a finding or an analysis uses, publish a pointer in the interpretation
+community, as the same type the library gave it:
 
 - **the content, reproduced exactly** — the rows or the text. Where the library embeds the
   content, reproduce what it embeds. Where the library holds a table as a file, fetch the file
@@ -316,31 +336,24 @@ publish a pointer in the interpretation community, as the same type the library 
 - a link back: the location at which the library community's data server serves that artifact,
   marked as one a Ground may not cite, with how a reader who has access to the library fetches
   it;
-- for a literature source, its authors and its own identifier;
 - an `import_method` saying the content is reproduced from an artifact in the library
-  community, which one, which rows or passages, and that names written as literals belong to
+  community, which one, which rows, and that names written as literals belong to
   that community.
 
 **Copy by script, and compare** the pointer's content with its source, byte for byte, before
 submitting. Grounds cite the reproduced content, by the exact cells or the exact words.
 
-## Literature goes through the library
+## Literature goes into the interpretation community
 
 Interpret searches the literature as [reference/INTERPRET.md](reference/INTERPRET.md) sets out,
-in the course of the work. Every source it finds lives in the library, so the next
-interpretation finds it there.
+in the course of the work. Every source it finds is published in the interpretation community,
+and a finding cites it there directly.
 
-1. Sync the library, and list its sources by DOI.
-2. **A source the library holds:** point at it. Where a finding needs more of it than the
-   library holds, add to the library an artifact that carries the rest and cites the source.
-3. **A source the library does not hold:** bring it into the library, wait for the library's
-   gate to accept it, then point at it. Sync immediately before publishing it.
-4. **The library's gate.** Where this machine holds a context that can run it, start it
-   watching. Where it does not, say that the library's gate decides elsewhere, and wait for its
-   decision.
-5. **Where the member reading the library cannot publish there**, say that the source could not
-   be added, send a Message to a member of the library who imports asking for it, and list it
-   in the report.
+1. Sync the interpretation community, and list the sources it holds by DOI.
+2. **A source it holds:** cite it. Where a finding needs more of it than the community holds,
+   publish an artifact that carries the rest and cites the source.
+3. **A source it does not hold:** publish it, and wait for the community's gate to accept it
+   before any finding cites it. Sync immediately before publishing it.
 
 How a source is brought in — what it becomes, what of it is embedded, what may be grounded on —
 is the community's documents' to say, and they are read in

@@ -43,6 +43,22 @@ question word for word, it carries these properties:
 
 Every other artifact of the run names the goal in `serves_goals`.
 
+The runs a community holds are listed from its goals: every analysis in it is every ResearchGoal
+whose `skill` is `symposium-metabolomics` and `mode` is `analyze`; every interpretation, `mode`
+`interpret`.
+
+### Which analysis an artifact belongs to
+
+Read from the record, never from an artifact's name or content:
+
+1. **An analysis artifact** is one whose `serves_goals` names a ResearchGoal with `mode`
+   `analyze`.
+2. **It belongs to a given analysis** when its `serves_goals` names that analysis's goal, or
+   when an artifact that names that goal cites it through `inputs` or `produced_by`: an artifact
+   an earlier analysis published and this one reused.
+
+Interpret uses, as analysis data, only artifacts that belong to the analysis chosen at intake.
+
 A run's artifacts are then found two ways:
 
 - **What the run published**: every artifact whose `serves_goals` names its goal.
@@ -115,8 +131,9 @@ for conjectures, `scout` for the report.
 | Artifact | Topic | Holds |
 |---|---|---|
 | ResearchGoal | `goal` | as above |
-| Pointer to a library table | `pointer_<library topic>` | the rows a finding or analysis turns on, reproduced exactly, as a property with a groundable `rows_csv` |
-| Pointer to a literature source | `source_<key>` | the passages a finding grounds on, reproduced exactly, with a groundable `passages_text_span`; its authors and identifier |
+| Pointer to a table of the chosen analysis | `pointer_<library topic>` | the rows a finding or analysis turns on, reproduced exactly, as a property with a groundable `rows_csv` |
+| Literature source | `source_<key>` | the source, as the community's documents set out; its authors and identifier |
+| Data the run fetched | `data_<key>` | as the community's documents set out |
 | Additional analysis | `analysis_<key>`, output `data_<key>` | as for analyze |
 | Finding | `finding_<key>` | an Argument; its schematic as `schematic_figure_download` |
 | Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it |
@@ -125,7 +142,8 @@ for conjectures, `scout` for the report.
 Every pointer carries a `download` Content, not groundable, whose `location` is the library
 artifact on its data server, `<server>/v1/communities/<library>/artifacts/<artifact name>`, with
 an `access_method` saying a reader with read access to the library fetches it there; and an
-`import_method` naming that artifact and which rows or passages were taken. A Ground cites the
+`import_method` naming that artifact and which rows were taken. Interpret publishes nothing in
+the library. A Ground cites the
 pointer's reproduced content. The run compares the copy with the library's before submitting.
 
 `<key>` for a finding, conjecture or pointer is a few words of what it is about: `finding_bile_acid_split`,

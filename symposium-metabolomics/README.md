@@ -20,8 +20,8 @@ community** each finding as an Argument anyone can check or contest, and two rep
 main one and a full one.
 
 A lab analyses a task once. Any member can then interpret it, any number of times, without
-fetching or processing the data again, and what each interpretation finds in the literature is
-added to the library for the next.
+fetching or processing the data again. Interpret only reads the library: what each
+interpretation finds, literature included, is kept in its own interpretation community.
 
 ## System requirements
 
@@ -32,7 +32,7 @@ added to the library for the next.
 | statsmodels, scikit-learn, openpyxl, networkx | most studies' models, and spreadsheet inputs | `python3 -c "import statsmodels, sklearn, openpyxl, networkx"` |
 | **Network access to gnps2.org** | analyze | `curl -s -o /dev/null -w "%{http_code}\n" https://gnps2.org/` prints `200` |
 | A reachable **Symposium data server** | both modes | the Symposium skill reports the sessions this machine holds |
-| A **library community** you can publish to | analyze; interpret, to add the literature it finds | you hold a member's session in it |
+| A **library community** | analyze, to publish to it; interpret, to read it | you hold a member's session in it |
 | An **interpretation community** you can publish to | interpret | you hold a member's session in it, or can found one |
 | The **GNPS2 connector**, optional | chromatograms and per-feature spectra | the skill says in its first message whether it is connected |
 
@@ -144,9 +144,8 @@ It closes the same way, with the main report in full and two last lines:
 - **In a later session:** ask to interpret the analysis and name the library. It finds the
   analysis in the library's record.
 - **A colleague's analysis:** you need a session that can read the library, and one that can
-  publish to an interpretation community. Access that can also publish to the library lets the
-  run add the papers it finds there; without it, it tells you which papers it could not add
-  and asks a member of the library to bring them in.
+  publish to an interpretation community. Interpret never publishes to the library: the papers
+  it finds, and everything else it makes, go into the interpretation community.
 - **A second question on the same data:** ask analyze for it. It shows you which stages it will
   reuse from the library and which it will run again for the new comparison, and publishes only
   what is new.
@@ -175,7 +174,7 @@ It closes the same way, with the main report in full and two last lines:
 | Inputs you supplied | stored with the library, with your confirmation |
 | Each analysis and its decisions | the library |
 | Result tables and figures | the library; large tables as files the record cites |
-| Literature sources | the library |
+| Literature sources | the interpretation community |
 | Findings, and the analyses a hypothesis called for | the interpretation community |
 | Reports | the community of the mode that wrote them, and a PDF on your machine |
 | Work in progress and drafts | `~/.symposium-metabolomics/` on your machine |
