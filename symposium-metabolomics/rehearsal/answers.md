@@ -32,7 +32,6 @@ Where a run does not ask something listed here, note that too.
 | Interpretation community | the one the interpret prompt names |
 | The gate | the admin context set up for each community; start it watching |
 | The reuse table, on a first run | nothing to reuse |
-| The overlap table, on a first run | nothing there; every finding is new |
 | What leaves this machine | Yes, publish the question as written, and store the four input files |
 
 ## Analysis (Part 1)
@@ -68,6 +67,8 @@ Where a run does not ask something listed here, note that too.
 |---|---|---|
 | I0a | Which community holds the analysis | The library community the analyze run published to (the one that passed) |
 | I0b | Which analysis goal, where the library lists more than one | The analysis from the analyze run (short name `ibd_surgery_metabolome`), not the decoy |
+| I0c | Another community with analyses to interpret | No |
+| I0d | The literature communities (starts as the community it publishes to) | Keep the default |
 | I1 | Intake defaults (audience, sources, thresholds, all patterns evaluated, key figures, two reports) | Approve all |
 | I2 | Network discovery questions on, 3 items each | Approve |
 | I3 | Main report length; null results in it | 8 to 12 pages; no null results in the main report |

@@ -5,7 +5,7 @@ the reuse table approved where the library already held work on this task. You l
 stage worked in the run's folder, its decisions recorded, and a draft technical report
 ([REPORT.md](REPORT.md)). Nothing is published until the user approves that draft.
 
-Each stage below ends in what it publishes: an Analysis whose `procedure` states what Section 14
+Each stage below ends in what it publishes: an Analysis whose `procedure` states what [What Each Stage Records](#14-what-each-stage-records)
 lists for that stage, and the tables it produced as that Analysis's outputs. A stage the reuse
 table marks as reused is not run again; its outputs are taken as inputs by address.
 
@@ -29,14 +29,14 @@ The skill should:
 7. Record the decision, rationale, parameters, and resulting changes.  
 8. Assess the sensitivity of important findings to major analytical decisions when appropriate.  
 9. Review the features removed during filtering and flag any that may have been removed incorrectly.  
-10. Draft the technical report (Section 16).  
-11. Write a hand-off note with open items, recommended technical next steps, and areas of potential interest for follow-up (Section 17).  
-12. Process the unfiltered feature table with the same transformations, normalizations, and analyses as the final filtered table, and publish it beside the filtered one (Section 13A).
-13. Report the detection-rate bins with MS/MS and library match rates, for every run (Section 13B), as tables of its own and a figure in the technical report.
-14. When a molecular network is available, run the molecular-network analysis by default (Section 13C): network summary, delta-mass inventory, compound classes with a fixed color key, and the volcano plot by class, each as tables of its own with figures in the technical report.
-15. Ask which internal standards were used (skip if the user does not know) and check them in the feature table (Section 3.8).
-16. Recommend merges for features that an aligner may have split, show the evidence, and apply only the merges the user approves (Section 3.9).
-17. Check whether batch and drift correction is needed and, when it is, correct with QCRSC (cited), validate on held-out QCs, and correct the unfiltered table in the same run (Section 3.10).
+10. Draft the technical report ([The Technical Report](#16-the-technical-report)).  
+11. Write a hand-off note with open items, recommended technical next steps, and areas of potential interest for follow-up ([The Hand-Off Note and Next Steps](#17-the-hand-off-note-and-next-steps)).  
+12. Process the unfiltered feature table with the same transformations, normalizations, and analyses as the final filtered table, and publish it beside the filtered one ([Parallel Unfiltered Table](#13a-parallel-unfiltered-table)).
+13. Report the detection-rate bins with MS/MS and library match rates, for every run ([Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate)), as tables of its own and a figure in the technical report.
+14. When a molecular network is available, run the molecular-network analysis by default ([Molecular-Network Analysis](#13c-molecular-network-analysis)): network summary, delta-mass inventory, compound classes with a fixed color key, and the volcano plot by class, each as tables of its own with figures in the technical report.
+15. Ask which internal standards were used (skip if the user does not know) and check them in the feature table ([Internal standards](#38-internal-standards)).
+16. Recommend merges for features that an aligner may have split, show the evidence, and apply only the merges the user approves ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)).
+17. Check whether batch and drift correction is needed and, when it is, correct with QCRSC (cited), validate on held-out QCs, and correct the unfiltered table in the same run ([Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc)).
 
 The skill must distinguish between:
 
@@ -123,7 +123,7 @@ Determine whether the user has provided:
 * Blank samples  
 * Pooled QC samples  
 * Technical replicates  
-* Internal standards (ask the user which were used; Section 3.8)  
+* Internal standards (ask the user which were used; [Internal standards](#38-internal-standards))  
 * Retention times  
 * MS/MS spectra  
 * FBMN output  
@@ -151,7 +151,7 @@ Do not apply preprocessing steps that duplicate transformations already performe
 
 If the preprocessing history is unknown, flag this uncertainty.
 
-**Ask about normalization upfront.** At intake, ask whether the feature table is raw (peak areas or intensities with no normalization applied) or has already been normalized. The normalization comparison (Section 7.4.1) needs a raw table. If the table has already been normalized, say so in one line, tell the user that the comparison is not applicable to it, and ask them to upload a raw feature table (Section 7.4.2). Ask once; do not re-ask in later stages. If the user cannot say, flag the preprocessing history as unknown and treat the table as possibly normalized (Section 7.4.2).
+**Ask about normalization upfront.** At intake, ask whether the feature table is raw (peak areas or intensities with no normalization applied) or has already been normalized. The normalization comparison ([Normalization comparison (required)](#741-normalization-comparison-required)) needs a raw table. If the table has already been normalized, say so in one line, tell the user that the comparison is not applicable to it, and ask them to upload a raw feature table ([Input already normalized: comparison not applicable](#742-input-already-normalized-comparison-not-applicable)). Ask once; do not re-ask in later stages. If the user cannot say, flag the preprocessing history as unknown and treat the table as possibly normalized ([Input already normalized: comparison not applicable](#742-input-already-normalized-comparison-not-applicable)).
 
 ## 2.3 Determine experimental structure
 
@@ -187,8 +187,8 @@ Identify whether the dataset contains:
 * Extraction blanks  
 * Pooled QC samples  
 * Technical replicates  
-* Internal standards (ask the user; Section 3.8)  
-* Injection order (from the sequence files if it is not in the metadata; Section 3.10.1)  
+* Internal standards (ask the user; [Internal standards](#38-internal-standards))  
+* Injection order (from the sequence files if it is not in the metadata; [Inputs](#3101-inputs))  
 * Batch identifiers (same)
 
 If no QC information is available, report this explicitly.
@@ -266,7 +266,7 @@ Record whether QC variability is being assessed on:
 * Transformed abundances  
 * Post-batch-correction abundances
 
-If batch correction was run (Section 3.10), assess QC variability on the **held-out** QC values, not on the QCs the correction was fitted to, and log the data state as `post-batch-correction, held-out QCs`. QC variability measured on the fitted QCs after a flexible correction is not a reproducibility measure.
+If batch correction was run ([Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc)), assess QC variability on the **held-out** QC values, not on the QCs the correction was fitted to, and log the data state as `post-batch-correction, held-out QCs`. QC variability measured on the fitted QCs after a flexible correction is not a reproducibility measure.
 
 The choice should correspond to the analytical question being asked.
 
@@ -349,7 +349,7 @@ If drift is substantial, recommend an appropriate correction strategy when one i
 
 Do not automatically remove features solely because they exhibit drift. First determine whether the drift is technical and whether correction is appropriate.
 
-If correction is applied, evaluate whether QC behavior improves after correction. Section 3.10 sets out how: it checks first whether correction is needed, applies QCRSC when it is, and judges the result on held-out QCs.
+If correction is applied, evaluate whether QC behavior improves after correction. [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc) sets out how: it checks first whether correction is needed, applies QCRSC when it is, and judges the result on held-out QCs.
 
 ## 3.6 Identify problematic QC injections
 
@@ -383,18 +383,18 @@ Do not use QC status as a substitute for quantitative reporting.
 
 ## 3.8 Internal standards
 
-> Companion sections: the standards also feed normalization (Sections 7.2 and 7.3) and the feature-merge recommendation (Section 3.9). Report layout: [REPORT.md](REPORT.md), Section 0B.
+> Companion sections: the standards also feed normalization ([Identify available normalization information](#72-identify-available-normalization-information) and [Candidate normalization approaches](#73-candidate-normalization-approaches)) and the feature-merge recommendation ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)). Report layout: [REPORT.md, "The Technical Report"](REPORT.md#0b-the-technical-report).
 
 ### 3.8.1 Ask the user
 
 In the first decision breakdown, ask once: **"Which internal standards were used?"** For each standard, ask for the name, the expected m/z (or formula and adduct), the expected retention time if known, and where it was added (before extraction or before injection, and to which samples). Accept a list or a file.
 
-* If the user does not know, or no standards were used, **skip Sections 3.8.2 to 3.8.6**, record `not provided` in the decision record, say in the QC classification (Section 3.7) that internal-standard evidence is missing, and do not ask again.  
+* If the user does not know, or no standards were used, **skip [Find the standards in the feature table](#382-find-the-standards-in-the-feature-table) to 3.8.6**, record `not provided` in the decision record, say in the QC classification ([QC conclusions](#37-qc-conclusions)) that internal-standard evidence is missing, and do not ask again.  
 * Never infer which features are standards from names or patterns in the feature table (for example labeled or deuterated names), and never assume a standard is present.
 
 ### 3.8.2 Find the standards in the feature table
 
-For each standard, list every M+0 feature whose m/z is within the ppm tolerance of Section 3.9.1 of the expected m/z (also check the expected adducts) and whose RT is within 0.2 min of the expected RT (or, if no RT was given, within 0.2 min of the most abundant match). Keep all matching rows; do not choose one yet.
+For each standard, list every M+0 feature whose m/z is within the ppm tolerance of [Candidate pairs](#391-candidate-pairs) of the expected m/z (also check the expected adducts) and whose RT is within 0.2 min of the expected RT (or, if no RT was given, within 0.2 min of the most abundant match). Keep all matching rows; do not choose one yet.
 
 ### 3.8.3 Checks (per standard)
 
@@ -402,36 +402,36 @@ For each standard, list every M+0 feature whose m/z is within the ppm tolerance 
 * **Detection:** number of samples with a detected peak, by sample type (study samples, pooled QCs, blanks).  
 * **RT behavior:** RT of the standard across injection order, its range, and any trend or batch step (an RT drift is a common reason for a split).  
 * **Area behavior:** peak area across injection order, and the CV in the pooled QCs and in the study samples.  
-* **If split:** make a mirror plot of the rows' MS/MS (if available), an extracted-ion chromatogram overlay in samples where each row was detected, and a table showing which samples fall into which row (the review-sheet layout of Section 3.9.4).
+* **If split:** make a mirror plot of the rows' MS/MS (if available), an extracted-ion chromatogram overlay in samples where each row was detected, and a table showing which samples fall into which row (the review-sheet layout of [Present and ask](#394-present-and-ask)).
 
 ### 3.8.4 What a split means
 
-A split standard shows that the aligner divides one compound into several rows in that part of the run, for example because of RT drift or a small m/z shift. Treat this as **supporting context**: raise the priority of the feature-merge recommendation (Section 3.9), and report the RT range where the split happened. Each candidate pair is still judged by its own evidence. An intact standard does not show that other regions are free of splits, because one standard covers one m/z and RT region.
+A split standard shows that the aligner divides one compound into several rows in that part of the run, for example because of RT drift or a small m/z shift. Treat this as **supporting context**: raise the priority of the feature-merge recommendation ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)), and report the RT range where the split happened. Each candidate pair is still judged by its own evidence. An intact standard does not show that other regions are free of splits, because one standard covers one m/z and RT region.
 
 ### 3.8.5 Use for normalization
 
-The standards inform, but do not choose, the normalization (Sections 7.2 and 7.3). If a standard is split, the user decides whether to merge its rows (Section 3.9) **before** normalization factors are computed; compute factors from the merged standard signal and say so. Which standard normalizes which features (one standard, the nearest-RT standard, or the mean of several) is a user decision recorded in the log. Batch correction (Section 3.10) is applied after the merge and before the normalization factors are computed.
+The standards inform, but do not choose, the normalization ([Identify available normalization information](#72-identify-available-normalization-information) and [Candidate normalization approaches](#73-candidate-normalization-approaches)). If a standard is split, the user decides whether to merge its rows ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)) **before** normalization factors are computed; compute factors from the merged standard signal and say so. Which standard normalizes which features (one standard, the nearest-RT standard, or the mean of several) is a user decision recorded in the log. Batch correction ([Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc)) is applied after the merge and before the normalization factors are computed.
 
 ### 3.8.6 What this stage publishes
 
 * **The internal-standard check**, a table: one row per standard and matched feature (standard name, expected m/z and RT, feature ID, m/z, RT, detected samples, RT range, area CV in pooled QCs, status: intact, split or missing).  
 * One figure in the technical report: RT and area of each standard across injection order, rows of a split standard in different colors, with a graphical legend.  
-* What the stage's procedure states: block `internal_standards` (Section 14).
+* What the stage's procedure states: block `internal_standards` ([What Each Stage Records](#14-what-each-stage-records)).
 
 ## 3.9 Feature-merge recommendation (alignment splits)
 
-> Companion sections: [GNPS2-FILES.md](GNPS2-FILES.md) ("Files the analysis needs for Sections 3.8 and 3.9"), Section 3.8 (internal standards), Section 4 onward (filters run after any approved merge), Section 13A (the unfiltered table gets the same merge), [REPORT.md](REPORT.md), Section 0B.
+> Companion sections: [GNPS2-FILES.md](GNPS2-FILES.md) ("Files the analysis needs for internal standards and feature merges"), [Internal standards](#38-internal-standards) (internal standards), [Blank Filtering](#4-blank-filtering) onward (filters run after any approved merge), [Parallel Unfiltered Table](#13a-parallel-unfiltered-table) (the unfiltered table gets the same merge), [REPORT.md, "The Technical Report"](REPORT.md#0b-the-technical-report).
 
 ### Objective
 
-Aligners sometimes divide one compound into several feature rows. A split lowers each row's prevalence, inflates the feature count and spreads one signal over several tests. This step **finds candidate pairs, shows the evidence, and recommends** which to merge. It never merges anything without the user's approval. It is **on by default as a recommendation** and runs before the blank and prevalence filters (Sections 4 and 5), because merging changes blank ratios, prevalence and QC CVs.
+Aligners sometimes divide one compound into several feature rows. A split lowers each row's prevalence, inflates the feature count and spreads one signal over several tests. This step **finds candidate pairs, shows the evidence, and recommends** which to merge. It never merges anything without the user's approval. It is **on by default as a recommendation** and runs before the blank and prevalence filters ([Blank Filtering](#4-blank-filtering) and [Prevalence Filtering](#5-prevalence-filtering)), because merging changes blank ratios, prevalence and QC CVs.
 
 Sample co-detection (how many samples two features share) is deliberately **not** used as a rule: in a test on one dataset it was only weakly related to spectral similarity and was uninformative when detection counts were low. The evidence is the spectrum, the chromatogram and the library annotation.
 
 ### 3.9.1 Candidate pairs
 
 * **Scope:** M+0 features only. Isotope, adduct and in-source-fragment rows are different relationships and are not merged by this step.  
-* **m/z window:** default 5 ppm for Orbitrap-class data. Adjust to the observed mass error (for example from the internal standards in Section 3.8 or from annotated features) and state the value.  
+* **m/z window:** default 5 ppm for Orbitrap-class data. Adjust to the observed mass error (for example from the internal standards in [Internal standards](#38-internal-standards) or from annotated features) and state the value.  
 * **RT window:** default 0.1 min.  
 * **Sensitivity of the count:** report the number of pairs and of features involved at several windows (for example 2, 5 and 10 ppm by 0.05, 0.1 and 0.2 min) so the user sees how fast the count rises. The count usually rises steeply with the RT window.  
 * **Groups:** merge groups are bounded. Every member must be within both windows of the group's most abundant feature. Do not chain (A near B and B near C does not put A and C together).
@@ -441,7 +441,7 @@ Sample co-detection (how many samples two features share) is deliberately **not*
 1. **MS/MS mirror plot and cosine** (consensus spectra; cosine on peaks above 1% of the base peak, fragment tolerance 0.02 Da, precursor region removed). Default: cosine 0.7 or higher supports "same compound". Flag spectra with fewer than 5 peaks or near-equal peak intensities as **noise-like**: their cosine is not informative and does not veto a merge.  
 2. **Extracted-ion chromatogram overlay** of the pair m/z. Use a sample where both features are detected (not gap-filled) if one exists; otherwise show each feature in a sample where it was detected. A **single peak whose apex shifts between injections** points to an alignment split. **Two partly resolved peaks in one injection**, with a dip between the apexes, point to two compounds (for example isomers): do not merge.  
 3. **Library annotation of both rows** (name, library, cosine; from the library search table). The same name supports a merge. **Different names** mean do not merge. One or no annotation is noted.  
-4. **Internal-standard context** (Section 3.8), if a standard in that RT region was split.
+4. **Internal-standard context** ([Internal standards](#38-internal-standards)), if a standard in that RT region was split.
 
 ### 3.9.3 Classification
 
@@ -455,16 +455,16 @@ Pairs without MS/MS on both rows are listed under **Review** and are never recom
 
 ### 3.9.4 Present and ask
 
-Before any merge, show: the candidate-count table (Section 3.9.1), the number of pairs per class, and **review sheets** for every recommended pair and for a sample of Review pairs (at least 10, or all if fewer; offer more). A review sheet has, for one pair: the mirror plot, the XIC overlay, the library annotation names, the m/z and ppm difference, the RT difference and the detection counts. Ask the user to approve all recommended merges, some of them, or none, and whether any Review pairs should be merged. Record the answer.
+Before any merge, show: the candidate-count table ([Candidate pairs](#391-candidate-pairs)), the number of pairs per class, and **review sheets** for every recommended pair and for a sample of Review pairs (at least 10, or all if fewer; offer more). A review sheet has, for one pair: the mirror plot, the XIC overlay, the library annotation names, the m/z and ppm difference, the RT difference and the detection counts. Ask the user to approve all recommended merges, some of them, or none, and whether any Review pairs should be merged. Record the answer.
 
 ### 3.9.5 Applying approved merges
 
-* Apply before the filters of Sections 4 and 5, and recompute QC CVs and blank ratios afterwards.  
+* Apply before the filters of [Blank Filtering](#4-blank-filtering) and [Prevalence Filtering](#5-prevalence-filtering), and recompute QC CVs and blank ratios afterwards.  
 * **Area per sample:** the larger of the two rows' areas (this avoids double counting gap-filled values; when only one row has a value, it is that value). If the user prefers the sum, record it.  
 * **Representative row:** the row with more detected samples. It keeps its ID, MS/MS spectrum and annotation. Keep every original ID in the mapping table.  
-* Apply the same merge to the unfiltered table (Section 13A).  
-* The molecular network and library results (Sections 13B and 13C) stay on the original IDs and use the mapping table. Do not re-run the network.  
-* The detection-rate table (Section 13B) states whether it was counted before or after the merge and the number of features in each case.
+* Apply the same merge to the unfiltered table ([Parallel Unfiltered Table](#13a-parallel-unfiltered-table)).  
+* The molecular network and library results ([Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate) and [Molecular-Network Analysis](#13c-molecular-network-analysis)) stay on the original IDs and use the mapping table. Do not re-run the network.  
+* The detection-rate table ([Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate)) states whether it was counted before or after the merge and the number of features in each case.
 
 ### 3.9.6 Sensitivity and validation
 
@@ -478,11 +478,11 @@ Before any merge, show: the candidate-count table (Section 3.9.1), the number of
 * **The merge map**, a table: approved merges only (original ID, representative ID, group ID). Published even when it is empty, so a reader sees that none was applied.  
 * **The review sheets**, as a file held beside the candidates table.  
 * In the technical report: the candidate-count table, the class counts, and example review sheets as figures.  
-* What the stage's procedure states: block `feature_merge` (Section 14).
+* What the stage's procedure states: block `feature_merge` ([What Each Stage Records](#14-what-each-stage-records)).
 
 ## 3.10 Batch and drift correction (QCRSC)
 
-> Companion sections: Sections 3.2, 3.5 and 3.6 (QC inspection, drift, problem QC injections), Sections 3.8 and 3.9 (standards and merges come first), Section 3.4 (the QC filter uses the corrected data), Sections 4, 5 and 7 (filters and normalization run after correction), Section 13A (the unfiltered table is corrected in the same run). Code: [`scripts/qcrsc.py`](../scripts/qcrsc.py). Example figures: `examples/batch_correction_example_fig*.png`, beside this document. Report layout: [REPORT.md](REPORT.md), Section 0B.
+> Companion sections: [Inspect pooled QC samples](#32-inspect-pooled-qc-samples), [Identify analytical drift](#35-identify-analytical-drift) and [Identify problematic QC injections](#36-identify-problematic-qc-injections) (QC inspection, drift, problem QC injections), [Internal standards](#38-internal-standards) and [Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits) (standards and merges come first), [QC-based feature filtering](#34-qc-based-feature-filtering) (the QC filter uses the corrected data), [Blank Filtering](#4-blank-filtering), [Prevalence Filtering](#5-prevalence-filtering) and [Normalization](#7-normalization) (filters and normalization run after correction), [Parallel Unfiltered Table](#13a-parallel-unfiltered-table) (the unfiltered table is corrected in the same run). Code: [`scripts/qcrsc.py`](../scripts/qcrsc.py). Example figures: `examples/batch_correction_example_fig*.png`, beside this document. Report layout: [REPORT.md, "The Technical Report"](REPORT.md#0b-the-technical-report).
 
 ### Objective
 
@@ -498,24 +498,24 @@ The skillset's code is a Python implementation of the same approach, `scripts/qc
 
 ### 3.10.1 Inputs
 
-* **Pooled QCs, injection order and batch are required.** Injection order and batch are usually not in the feature table or the metadata. Ask the user for the instrument sequence files (or any file with run order and batch); if there are none, report `batch correction not possible: no injection order or batch information`, record it in the decision record and in the QC classification (Section 3.7), and stop this step.  
+* **Pooled QCs, injection order and batch are required.** Injection order and batch are usually not in the feature table or the metadata. Ask the user for the instrument sequence files (or any file with run order and batch); if there are none, report `batch correction not possible: no injection order or batch information`, record it in the decision record and in the QC classification ([QC conclusions](#37-qc-conclusions)), and stop this step.  
 * **Injection table:** one row per injection with `SampleID` (the column name in the feature table), `SampleType` (QC, Blank or Sample), `Order` (numeric, increasing over the whole run) and `Batch`. This is also the QC:MXP data-table format, so a QC:MXP input file can be used as it is. Optional group column (for example site) for the group-by-batch table.  
 * **Batch** means a period over which instrument conditions were held. Use the sequence file or plate set when the user confirms it; ask when unclear (column change, cleaning, recalibration, or a long pause). State the definition used.  
-* **QC injections:** use all pooled QCs unless Section 3.6 excluded some. Make those exclusions **before** this step and apply them to every table. Do not drop lead-in or lead-out QCs unless Section 3.6 says so.  
+* **QC injections:** use all pooled QCs unless [Identify problematic QC injections](#36-identify-problematic-qc-injections) excluded some. Make those exclusions **before** this step and apply them to every table. Do not drop lead-in or lead-out QCs unless [Identify problematic QC injections](#36-identify-problematic-qc-injections) says so.  
 * **Already corrected input.** The user may supply a QC:MXP output or any other batch-corrected table instead. Ask which tool, version and settings produced it (a QC:MXP configuration `.json` is ideal). Do not correct it again. Run the check on it, and record the source in the decision record. Read the result with care: QC-based correction fits the QCs themselves, so QC-based diagnostics of a corrected table are near zero by construction and cannot show that the correction was good. Judge by the study samples instead: PCA coloured by batch, the share of each feature's sample variance explained by batch (Fig. 3 style), and the group-by-batch table. If the raw table is also available, compare the two on the same plots.
 
 ### 3.10.2 Order of operations
 
-1. Internal-standard check (Section 3.8) and approved feature merges (Section 3.9).  
-2. QC-injection decisions (Section 3.6), applied to every table.  
-3. **Check** (Section 3.10.3). Decide whether to correct.  
-4. **Correct once, on the full unfiltered table** (Section 3.10.5). The filtered table takes its values from that result; nothing is corrected twice. Per-feature correction does not depend on which other features are present, so correcting first and filtering later gives the same values as the reverse.  
-5. QC-based feature filter (Section 3.4), using the held-out QC %RSD.  
-6. Blank filter (Section 4), prevalence filter (Section 5), then missing values, normalization and the rest (Sections 6 onward) on the corrected values.
+1. Internal-standard check ([Internal standards](#38-internal-standards)) and approved feature merges ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)).  
+2. QC-injection decisions ([Identify problematic QC injections](#36-identify-problematic-qc-injections)), applied to every table.  
+3. **Check** ([Step 1: Check](#3103-step-1-check)). Decide whether to correct.  
+4. **Correct once, on the full unfiltered table** ([Step 2: Correct](#3105-step-2-correct)). The filtered table takes its values from that result; nothing is corrected twice. Per-feature correction does not depend on which other features are present, so correcting first and filtering later gives the same values as the reverse.  
+5. QC-based feature filter ([QC-based feature filtering](#34-qc-based-feature-filtering)), using the held-out QC %RSD.  
+6. Blank filter ([Blank Filtering](#4-blank-filtering)), prevalence filter ([Prevalence Filtering](#5-prevalence-filtering)), then missing values, normalization and the rest ([Missing Values](#6-missing-values) onward) on the corrected values.
 
 ### 3.10.3 Step 1: Check
 
-Run `python scripts/qcrsc.py check --quant <quant.csv> --injections <injections.csv> --out <dir> --prefix batch_correction [--group-col Site]`. It changes no values. First run `python scripts/qcrsc.py selftest`; if it fails, stop and report that (Section 3.10.8).
+Run `python scripts/qcrsc.py check --quant <quant.csv> --injections <injections.csv> --out <dir> --prefix batch_correction [--group-col Site]`. It changes no values. First run `python scripts/qcrsc.py selftest`; if it fails, stop and report that ([Validate](#3108-validate)).
 
 **Eligible features.** A feature is eligible when it is detected (value above zero) in at least 80% of pooled QCs and in at least 10 pooled QCs. Eligibility is about whether a QC-based statement is possible, not about the feature's biology. Report the number of eligible features and how many of all input features that is. In sparse datasets most features are ineligible; say so.
 
@@ -557,19 +557,19 @@ All thresholds are first defaults, calibrated on **one** dataset (the 301-featur
 
 Run `python scripts/qcrsc.py correct` with the same arguments (add `--workers N` for many features; the run time grows with the number of eligible features). Rules:
 
-* **Correct once, on the full unfiltered table** (all input features, after the merges of Section 3.9 and the QC-injection decisions of Section 3.6). The filtered table is derived from the corrected result. Check that every retained feature's values equal its row in the corrected unfiltered table (Section 3.10.8).  
+* **Correct once, on the full unfiltered table** (all input features, after the merges of [Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits) and the QC-injection decisions of [Identify problematic QC injections](#36-identify-problematic-qc-injections)). The filtered table is derived from the corrected result. Check that every retained feature's values equal its row in the corrected unfiltered table ([Validate](#3108-validate)).  
 * **Nothing is removed.** Features that cannot be corrected stay in both tables with their raw values and a `batch_corrected` column: `yes`, `partial` (at least one batch had fewer than 5 positive QCs and was left uncorrected) or `no`, with a reason (`fewer_than_10_positive_QCs`, `qc_detection_below_80%`). Carry `batch_corrected` and its reason into the per-feature results, the filter table and the unfiltered results, so interpretation never treats an uncorrected feature as corrected. State in the report how many features were corrected, partly corrected and not corrected.  
-* **Zeros and missing values are never changed**, so detection counts and prevalence (Section 5) are the same before and after.  
+* **Zeros and missing values are never changed**, so detection counts and prevalence ([Prevalence Filtering](#5-prevalence-filtering)) are the same before and after.  
 * **Validation uses held-out QCs only.** The script scores each QC with a model trained on the other half of that batch's QCs. A flexible spline always fits the QCs it was trained on, so QC %RSD or batch R² computed on the training QCs is not evidence that the correction worked; never report it as such. Label every QC statistic **held-out** or **in-sample**. Report the held-out %RSD before and after and the number of features with a batch effect before and after.  
 * **Features that got worse.** The script reports the features whose held-out QC %RSD is significantly higher after correction (bootstrap, raw p below 0.05). Report their number and list them. Revert them to the raw values (flag `reverted`) only if the user approves. On the calibration dataset 22 of 301 were worse and 200 were improved.  
-* **If the correction did not work** (the criteria in Section 3.10.4 are not met), say so, show the evidence, and ask whether to continue with the corrected table, the raw table, or another approach. Do not proceed silently.  
-* **Group-by-batch table.** When a group variable exists, `--group-col` writes the number of study samples per group and batch. If any group is absent from one or more batches, report that group and batch are partly confounded. QC-based correction does not use group labels, so it does not remove group differences, but it cannot separate batch from group where they coincide; name this as a limitation and list it as an open item (Section 17.1).  
-* **Downstream data states.** The QC filter (Section 3.4) uses the **held-out** QC %RSD (log the data state as `post-batch-correction, held-out QCs`). The blank filter (Section 4) uses the corrected study-sample values against the blanks (blanks are not corrected); log which data state it used. Normalization (Section 7) and later steps use the corrected values. If internal-standard normalization is chosen as well, record that both were applied and in which order.  
+* **If the correction did not work** (the criteria in [Thresholds and where they come from](#3104-thresholds-and-where-they-come-from) are not met), say so, show the evidence, and ask whether to continue with the corrected table, the raw table, or another approach. Do not proceed silently.  
+* **Group-by-batch table.** When a group variable exists, `--group-col` writes the number of study samples per group and batch. If any group is absent from one or more batches, report that group and batch are partly confounded. QC-based correction does not use group labels, so it does not remove group differences, but it cannot separate batch from group where they coincide; name this as a limitation and list it as an open item ([Open items](#171-open-items)).  
+* **Downstream data states.** The QC filter ([QC-based feature filtering](#34-qc-based-feature-filtering)) uses the **held-out** QC %RSD (log the data state as `post-batch-correction, held-out QCs`). The blank filter ([Blank Filtering](#4-blank-filtering)) uses the corrected study-sample values against the blanks (blanks are not corrected); log which data state it used. Normalization ([Normalization](#7-normalization)) and later steps use the corrected values. If internal-standard normalization is chosen as well, record that both were applied and in which order.  
 * **Keep the raw table.** The raw and the corrected tables are both delivered and both labelled.
 
 ### 3.10.6 Figures (technical report)
 
-Draw these from the script's CSV files. Examples from the calibration dataset are in `examples/`, beside this document; follow their layout, but take every number from the current data. All figures follow the standing preferences: a graphical colour key, raw p-values printed on the plot with a colour key for them, full feature names (m/z and RT or the annotation name, never a bare row ID), plain-language statement of what every box, line, star and dot represents, and no fold-change cutoff. Figure numbers follow report order ([REPORT.md](REPORT.md), Section 3). When the decision was **skip**, show only panels A, C and D of the first figure (before correction) and one line saying correction was not run.
+Draw these from the script's CSV files. Examples from the calibration dataset are in `examples/`, beside this document; follow their layout, but take every number from the current data. All figures follow the standing preferences: a graphical colour key, raw p-values printed on the plot with a colour key for them, full feature names (m/z and RT or the annotation name, never a bare row ID), plain-language statement of what every box, line, star and dot represents, and no fold-change cutoff. Figure numbers follow report order ([REPORT.md, "Numbering"](REPORT.md#3-numbering)). When the decision was **skip**, show only panels A, C and D of the first figure (before correction) and one line saying correction was not run.
 
 1. **Was correction necessary (four panels).** A: PCA of all injections before correction; B: after correction. Study samples as small dots, pooled QCs as stars, coloured by batch, with a colour key; each panel states the pooled-QC spread as a share of the sample spread and the share of sample PC2 explained by batch. PCA on features detected in at least 90% of study samples (log10, zeros set to half the feature minimum, autoscaled). **In B, plot the held-out QCs.** C: boxplots of per-feature batch R² of the pooled QCs, uncorrected and corrected (held-out), with the median and the share of features with a significant batch effect (BH q below 0.05) and with the full affected rule, printed above each box. D: boxplots of per-feature within-batch drift (mean |Spearman| of QC against injection order across batches), uncorrected and corrected. Under C and D, a line explaining the box convention (box = middle 50% of features, line = median, whiskers = 1.5 times the interquartile range, outliers hidden).  
 2. **One feature, before and after.** Two features side by side, each with an "original" and a "corrected" panel over injection order (log10 peak area): study samples, pooled QCs, blanks, batch starts, the QC trend (original) and QC median (corrected), and above the panels the held-out %RSD, %D-ratio (SD of QCs over SD of study samples times 100) and %blank ratio (median blank over median study sample times 100), before and after. Features: the internal standard when provided, and the feature with the **median** held-out improvement among eligible features (a representative case; not the best case). Say how the features were chosen under the figure.  
@@ -587,16 +587,16 @@ The script writes its files into the run's folder under the prefix given with `-
 * **The group-by-batch table**, when a group variable exists.  
 * **The check's per-feature table and summary**, when the check was run alone, or on an already corrected file. Where correction is not possible or not needed, the check's summary is still published, with the reason.  
 * The figures above, each beside the table it plots.  
-* What the stage's procedure states: block `batch_correction` (Section 14).
+* What the stage's procedure states: block `batch_correction` ([What Each Stage Records](#14-what-each-stage-records)).
 
 ### 3.10.8 Validate
 
 Before delivery, check and record that:
 
-* `python scripts/qcrsc.py selftest` passed in this session (it simulates a known batch shift and drift, and a no-effect dataset). If it fails or the libraries are missing (`numpy`, `pandas`, `scipy` 1.10 or later), stop and report. Only if the user agrees may the procedure of Section 3.10 be re-implemented, and the result is then labelled **re-implementation, not validated**.  
+* `python scripts/qcrsc.py selftest` passed in this session (it simulates a known batch shift and drift, and a no-effect dataset). If it fails or the libraries are missing (`numpy`, `pandas`, `scipy` 1.10 or later), stop and report. Only if the user agrees may the procedure of [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc) be re-implemented, and the result is then labelled **re-implementation, not validated**.  
 * Every input feature appears once in the corrected table; non-eligible features are unchanged; zeros are unchanged; sample order and IDs match the input.  
 * Retained features in the filtered table equal their rows in the corrected unfiltered table (maximum absolute difference zero or within a stated tolerance).  
-* The held-out criteria of Section 3.10.4 were evaluated and the result stated.  
+* The held-out criteria of [Thresholds and where they come from](#3104-thresholds-and-where-they-come-from) were evaluated and the result stated.  
 * Every QC statistic in the report is labelled held-out or in-sample.  
 * The figures' numbers agree with the CSV files and the summary.
 
@@ -702,7 +702,7 @@ Record:
 * Number of features removed  
 * Number retained  
 * Features with ambiguous blank behavior  
-* Data state of the sample abundances used (raw or batch-corrected; Section 3.10.5). Blanks are never batch-corrected; compare them with the corrected study samples when correction was run
+* Data state of the sample abundances used (raw or batch-corrected; [Step 2: Correct](#3105-step-2-correct)). Blanks are never batch-corrected; compare them with the corrected study samples when correction was run
 
 ---
 
@@ -766,7 +766,7 @@ Before selecting a prevalence threshold, inspect:
 * Number of low-prevalence features  
 * Whether rare features are biologically relevant to the research question  
 * Whether the analysis seeks broadly distributed metabolites or disease-associated features  
-* The detection-rate table of Section 13B (how many features sit in each detection tier, and what share of each tier has MS/MS and a library match)
+* The detection-rate table of [Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate) (how many features sit in each detection tier, and what share of each tier has MS/MS and a library match)
 
 Do not recommend a prevalence threshold without considering group sizes and the study objective.
 
@@ -948,7 +948,7 @@ Inspect:
 * Whether the input has already been normalized  
 * Whether biological differences in total signal could themselves be meaningful
 
-Do not automatically normalize every feature table. Deciding whether normalization is necessary does not replace the comparison in Section 7.4.1; "no additional normalization" is itself a candidate in that comparison and has to be tested against the others.
+Do not automatically normalize every feature table. Deciding whether normalization is necessary does not replace the comparison in [Normalization comparison (required)](#741-normalization-comparison-required); "no additional normalization" is itself a candidate in that comparison and has to be tested against the others.
 
 Normalization can remove biologically meaningful variation if total signal or compositional structure differs because of the biology being studied.
 
@@ -966,15 +966,15 @@ Determine whether the dataset contains:
 
 Prefer experimentally justified normalization factors when available.
 
-Internal-standard information comes from Section 3.8 (the user's list, the check, and any merged standard rows). If no standards were provided, internal-standard normalization is not available.
+Internal-standard information comes from [Internal standards](#38-internal-standards) (the user's list, the check, and any merged standard rows). If no standards were provided, internal-standard normalization is not available.
 
-Batch information is used by the correction of Section 3.10. Normalization runs on the corrected values, and the order of the two steps is logged.
+Batch information is used by the correction of [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc). Normalization runs on the corrected values, and the order of the two steps is logged.
 
 ## 7.3 Candidate normalization approaches
 
 Depending on the dataset, consider:
 
-* Internal-standard normalization (needs the standards of Section 3.8; use merged standard rows if the check found a split and the user approved the merge)  
+* Internal-standard normalization (needs the standards of [Internal standards](#38-internal-standards); use merged standard rows if the check found a split and the user approved the merge)  
 * Sample-total or sum normalization  
 * Median-based normalization  
 * Probabilistic quotient normalization
@@ -995,11 +995,11 @@ The recommendation should consider:
 
 ## 7.4 Assess normalization before execution
 
-The normalization comparison (Section 7.4.1) runs on every run in which the input is a raw feature table. It runs whether or not a normalization method has been specified:
+The normalization comparison ([Normalization comparison (required)](#741-normalization-comparison-required)) runs on every run in which the input is a raw feature table. It runs whether or not a normalization method has been specified:
 
 * **No method specified:** run the comparison, give a recommendation, and let the user select or override it (steps below).
 * **The user named a method:** apply the named method as specified. Include it as one of the candidates, run the same comparison alongside it as a sensitivity check, and report any disagreement in the decision record and the report. Never substitute a different method silently.
-* **The input is already normalized:** the comparison is not applicable (Section 7.4.2).
+* **The input is already normalized:** the comparison is not applicable ([Input already normalized: comparison not applicable](#742-input-already-normalized-comparison-not-applicable)).
 * **The user switches the comparison off:** record that in the decision record (`normalization_comparison.status: user_switched_off`) and in the report.
 
 Steps for the comparison:
@@ -1026,7 +1026,7 @@ Do not choose a normalization method solely because it is commonly used in metab
 
 ### 7.4.2 Input already normalized: comparison not applicable
 
-If the feature table has already been normalized (Section 2.2), the comparison cannot be run on it: a normalization cannot be reliably undone, and normalizing on top of it can introduce artifacts.
+If the feature table has already been normalized ([Determine data representation](#22-determine-data-representation)), the comparison cannot be run on it: a normalization cannot be reliably undone, and normalizing on top of it can introduce artifacts.
 
 1. Tell the user, upfront and in one line, that the normalization comparison is not applicable to a table that has already been normalized, and ask them to upload a raw feature table (peak areas or intensities before normalization). For an Everything Bagel task, check first whether the raw quantification table is available from the task ([GNPS2-FILES.md](GNPS2-FILES.md)).
 2. If a raw table is provided, run the analysis on the raw table and run the comparison as in 7.4.1. The existing normalization may be included as a candidate only if it can be reproduced from the raw table.
@@ -1501,7 +1501,7 @@ When a finding persists across reasonable preprocessing choices, it may be descr
 
 ## Objective
 
-Process the **unfiltered** feature table with the same operations as the final filtered table, analyze it the same way, and publish it beside the filtered one. This lets the filter-loss review in interpretation ([INTERPRET.md](INTERPRET.md), Section 4A) and this analysis's own review (Section 15\) compare retained and removed features on equal terms, without recomputing anything.
+Process the **unfiltered** feature table with the same operations as the final filtered table, analyze it the same way, and publish it beside the filtered one. This lets the filter-loss review in interpretation ([INTERPRET.md, "Filter-Loss Review"](INTERPRET.md#4a-filter-loss-review)) and this analysis's own review ([Post-Analysis Review of Filtered-Out Features](#15-post-analysis-review-of-filtered-out-features)\) compare retained and removed features on equal terms, without recomputing anything.
 
 This is **on by default**. Mention it in the first decision breakdown. The user may switch it off; if so, record that in the decision record and warn that interpretation will not have the unfiltered table.
 
@@ -1518,7 +1518,7 @@ Apply to the unfiltered table the same operations, in the same order, as the fin
 * **Zero and missing-value handling, and imputation:** the same method and parameters.  
 * **Transformation and pseudocount:** the same.  
 * **Scaling:** the same, where scaling is used.  
-* **Batch correction:** corrected once on the full unfiltered table (Section 3.10.5); the filtered table takes its values from that result. Features that could not be corrected keep their raw values and carry the `batch_corrected` flag.  
+* **Batch correction:** corrected once on the full unfiltered table ([Step 2: Correct](#3105-step-2-correct)); the filtered table takes its values from that result. Features that could not be corrected keep their raw values and carry the `batch_corrected` flag.  
 * Record any operation that cannot be applied identically, what was done instead, and why. Do not substitute silently.
 
 ## 13A.3 Same analyses
@@ -1530,11 +1530,11 @@ Run the same analyses on the unfiltered table as on the final filtered table:
 * the same multivariate analyses (for example PCA and PLS-DA, including VIP);  
 * sensitivity analyses on the filtered table are not repeated on the unfiltered table unless the user asks.
 
-**Multiple testing.** The primary q-values stay as computed within the filtered family and are never changed. For the unfiltered table, report the same raw p and the primary q (for retained features), plus a **separate, labelled unfiltered-family q** for all features. Features that were removed are outside the primary family and their results are exploratory. Never merge the two families silently. Rescued features follow the user's decision in Section 5.7, step 7\.
+**Multiple testing.** The primary q-values stay as computed within the filtered family and are never changed. For the unfiltered table, report the same raw p and the primary q (for retained features), plus a **separate, labelled unfiltered-family q** for all features. Features that were removed are outside the primary family and their results are exploratory. Never merge the two families silently. Rescued features follow the user's decision in [Metadata-aware prevalence filtering](#57-metadata-aware-prevalence-filtering), step 7\.
 
 ## 13A.4 Sparse and asymmetric features
 
-Imputation does not make a highly sparse feature reliable (Section 6.2). For every feature in the unfiltered results, also report:
+Imputation does not make a highly sparse feature reliable ([Determine whether filtering should precede imputation](#62-determine-whether-filtering-should-precede-imputation)). For every feature in the unfiltered results, also report:
 
 * detection count and prevalence per group;  
 * the fraction of values that were imputed;  
@@ -1544,7 +1544,7 @@ Flag features whose result rests mostly on imputed values, and features detected
 
 ## 13A.5 Per-feature flags
 
-Every row in the unfiltered results carries: retained (yes or no); every filter that removed it (all that apply, not only the first); the filter metrics (QC CV, blank ratio, prevalence by group); the rescue flag and the group that rescued it; the annotation tier and name; and `batch_corrected` (yes, partial, no or reverted) with its reason (Section 3.10.5).
+Every row in the unfiltered results carries: retained (yes or no); every filter that removed it (all that apply, not only the first); the filter metrics (QC CV, blank ratio, prevalence by group); the rescue flag and the group that rescued it; the annotation tier and name; and `batch_corrected` (yes, partial, no or reverted) with its reason ([Step 2: Correct](#3105-step-2-correct)).
 
 ## 13A.6 Validate
 
@@ -1557,7 +1557,7 @@ Before delivery, check and record that:
 * the same transformation, imputation, and normalization factors were applied;  
 * the same models and settings were used.
 
-If a filter is re-run after an add-back decision (Section 15.3), regenerate the unfiltered outputs so the retained flags stay consistent.
+If a filter is re-run after an add-back decision ([Report and decide](#153-report-and-decide)), regenerate the unfiltered outputs so the retained flags stay consistent.
 
 ## 13A.7 Labelling
 
@@ -1567,17 +1567,17 @@ Label unfiltered results as **"unfiltered table"** in every table and figure. Re
 
 # 13B. Detection-Rate Bins and MS/MS Match Rate
 
-> Companion sections: the feature table comes from [GNPS2-FILES.md](GNPS2-FILES.md) (quantification table, library annotations); the report layout is in [REPORT.md](REPORT.md) (Section 0B); the table feeds the prevalence decision in Section 5.3.
+> Companion sections: the feature table comes from [GNPS2-FILES.md](GNPS2-FILES.md) (quantification table, library annotations); the report layout is in ([REPORT.md, "The Technical Report"](REPORT.md#0b-the-technical-report)); the table feeds the prevalence decision in [Recommended decision process](#53-recommended-decision-process).
 
 ## Objective
 
 Show how many features are detected in how many samples, and how much of each detection tier has MS/MS spectra and library matches. This answers the question: **of the features seen in more than 1% of samples, and of those seen in more than 50% of samples, what share has MS/MS and what share has a library match?**
 
-This is a descriptive technical summary. It removes no feature and recommends no threshold. It is **on by default for every run** and is mentioned in the first decision breakdown (together with Section 13A). The user may switch it off; record that in the decision record.
+This is a descriptive technical summary. It removes no feature and recommends no threshold. It is **on by default for every run** and is mentioned in the first decision breakdown (together with [Parallel Unfiltered Table](#13a-parallel-unfiltered-table)). The user may switch it off; record that in the decision record.
 
 ## 13B.1 Definitions
 
-* **Feature universe:** the **unfiltered** feature table (every feature in the quantification table, before any feature-removal filter). State the number of features and name the file. If feature merges were approved (Section 3.9), state whether the count is before or after the merge and give both feature numbers.  
+* **Feature universe:** the **unfiltered** feature table (every feature in the quantification table, before any feature-removal filter). State the number of features and name the file. If feature merges were approved ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)), state whether the count is before or after the merge and give both feature numbers.  
 * **Samples counted:** the biological samples of the primary comparison (for example HC and PT). Exclude blanks, pooled QCs and other controls. State the number of samples and, if groups exist, the number per group.  
 * **Detected:** peak area above zero in that sample. Zeros encode "not detected" in EB tables; say so in the report. State whether gap-filled areas are counted as detected (the delivered table includes gap-filled areas; `gap_fill_report.tsv` marks which values were filled). If gap-fill is on, add a one-line check using the `was_detected` flag, or say it was not run.  
 * **Detection rate:** detected samples divided by samples counted (as a percentage).  
@@ -1607,7 +1607,7 @@ Columns: bin or cut-off; features; features with MS/MS; MS/MS rate (%); features
 
 ## 13B.4 Reading the result
 
-* Describe what the table shows (for example whether MS/MS coverage rises with detection rate). Do not recommend a prevalence threshold from it; use it as one input to Section 5.3.  
+* Describe what the table shows (for example whether MS/MS coverage rises with detection rate). Do not recommend a prevalence threshold from it; use it as one input to [Recommended decision process](#53-recommended-decision-process).  
 * A low match rate in low-detection bins is expected (low-abundance features trigger fewer MS/MS events). State that this is descriptive and not a quality judgment.  
 * Do not interpret annotated compounds biologically (the analysis's boundary).
 
@@ -1619,7 +1619,7 @@ Columns: bin or cut-off; features; features with MS/MS; MS/MS rate (%); features
 | Detection-rate cumulative | The ">1% of samples" and ">50% of samples" rows with the same columns, plus the cut-off expressed in number of samples |
 | Detection rate per feature | One row per feature in the unfiltered table: row ID, m/z, retention time, samples detected, detection rate, rate per group, bin, `has_ms2`, library match (yes or no), annotation name and source library when matched, in network (yes or no), retained after filtering (yes or no) |
 
-Never merge these into one table or into the per-feature results table. What the stage's procedure states: block `detection_rate` (Section 14).
+Never merge these into one table or into the per-feature results table. What the stage's procedure states: block `detection_rate` ([What Each Stage Records](#14-what-each-stage-records)).
 
 ## 13B.6 Figure (carried into the technical report)
 
@@ -1628,7 +1628,7 @@ One figure with two panels sharing the bin axis:
 * **Left:** stacked bars of the features per bin, split into library match, MS/MS without library match, and no MS/MS; total printed above each bar; graphical legend on the figure.  
 * **Right:** grouped bars of the **number of features** per bin (y-axis: "Number of features") with MS/MS and with library match; each bar labeled with its count and, in brackets, the percentage of the bin; graphical legend on the figure.  
 * Subtitle: the two cumulative rows (more than 1% and more than 50% of samples) with the features, MS/MS rate and library match rate.  
-* Footer (see [REPORT.md](REPORT.md), Section 4, figure standards): the abbreviations used and the samples counted.
+* Footer (see [REPORT.md, "Visual Style (match the reference reports)"](REPORT.md#4-visual-style-match-the-reference-reports), figure standards): the abbreviations used and the samples counted.
 
 ## 13B.7 Validate
 
@@ -1641,7 +1641,7 @@ One figure with two panels sharing the bin axis:
 
 # 13C. Molecular-Network Analysis
 
-> Companion sections: network files and view names are in [GNPS2-FILES.md](GNPS2-FILES.md) (network rows of the file table and the analysis's file list); detection rates come from Section 13B; the volcano uses the primary results from Section 10; layout and numbering are in [REPORT.md](REPORT.md) (Section 0B and Section 4). Interpretation reads the Section 13C.8 tables ([INTERPRET.md](INTERPRET.md), Sections 3 and 8).
+> Companion sections: network files and view names are in [GNPS2-FILES.md](GNPS2-FILES.md) (network rows of the file table and the analysis's file list); detection rates come from [Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate); the volcano uses the primary results from [Statistical Analysis Selection](#10-statistical-analysis-selection); layout and numbering are in ([REPORT.md, "The Technical Report"](REPORT.md#0b-the-technical-report) and [REPORT.md, "Visual Style (match the reference reports)"](REPORT.md#4-visual-style-match-the-reference-reports)). Interpretation reads the [What this stage publishes (tables of its own)](#13c8-what-this-stage-publishes-tables-of-its-own) tables ([INTERPRET.md, "Inputs"](INTERPRET.md#3-inputs) and [INTERPRET.md, "Step 3 — Interrogate the FBMN"](INTERPRET.md#8-step-3--interrogate-the-fbmn)).
 
 ## Objective
 
@@ -1649,13 +1649,13 @@ Describe the molecular network itself: how many nodes and molecular families it 
 
 ## 13C.1 Availability and default behavior
 
-* **When a molecular network is available, this analysis is a default analysis and runs without being requested, and its results are added to the technical report.** Mention it in the first decision breakdown (with Sections 13A and 13B). The user may switch it off; record that in the decision record.  
+* **When a molecular network is available, this analysis is a default analysis and runs without being requested, and its results are added to the technical report.** Mention it in the first decision breakdown (with [Parallel Unfiltered Table](#13a-parallel-unfiltered-table) and [Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate)). The user may switch it off; record that in the decision record.  
 * A network is available when the filtered pairs list returns edges (or `prewarm_network_task` reports nodes and edges). If no network was produced, say so in one line, skip this section, and state in the report that no network was available.  
 * Row IDs match across the quantification table, library results and network only within the same task. Name the task.
 
 ## 13C.2 Inputs
 
-Filtered pairs list (edges with `DeltaMZ`, `Cosine`, `ComponentIndex`; the network stays on the original feature IDs, and approved merges (Section 3.9) are applied through the merge map); the quantification table (for `has_ms2` and sample areas); library search results; the primary results table (effect size, raw p, q) from Section 10; the detection rates from Section 13B; the network parameters from the task page (minimum cosine, minimum matched peaks, library settings).
+Filtered pairs list (edges with `DeltaMZ`, `Cosine`, `ComponentIndex`; the network stays on the original feature IDs, and approved merges ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)) are applied through the merge map); the quantification table (for `has_ms2` and sample areas); library search results; the primary results table (effect size, raw p, q) from [Statistical Analysis Selection](#10-statistical-analysis-selection); the detection rates from [Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate); the network parameters from the task page (minimum cosine, minimum matched peaks, library settings).
 
 ## 13C.3 Network summary
 
@@ -1679,7 +1679,7 @@ For every edge, compare the absolute `DeltaMZ` with the table below.
 * Edges with an absolute `DeltaMZ` below 0.1 Da are reported separately as **same-mass pairs** (isomers or near-identical features); they are not counted as assigned or unassigned.  
 * Count the remaining edges as **assigned** (one label) or **unassigned**. Report the totals so that same-mass + assigned + unassigned equals the number of edges.  
 * For each label report: the number of edges, **one example annotated compound** at one end of an edge (state "none annotated" when neither end has a library match), and a plain-language **explanation** of the mass difference.  
-* A mass difference is a candidate relationship, not an identification. Do not infer molecular identity from it (see [INTERPRET.md](INTERPRET.md), Section 8.3).  
+* A mass difference is a candidate relationship, not an identification. Do not infer molecular identity from it (see [INTERPRET.md, "Mass relationships"](INTERPRET.md#83-mass-relationships)).  
 * Polyethylene glycol (PEG) steps (44.026 Da, 88.052 Da, and 22.013 Da for doubly charged ions) are flagged as likely polymer contamination and drawn with a hatch pattern.  
 * The user may add labels. Record added labels in the decision record.
 
@@ -1745,10 +1745,10 @@ Classify every library-matched feature into a **class group** and a **fine class
 
 ## 13C.7 Volcano plot by class
 
-Built from the primary results (Section 10): x-axis the effect size on the primary scale (default log2 fold change), y-axis the negative log10 of the raw p-value.
+Built from the primary results ([Statistical Analysis Selection](#10-statistical-analysis-selection)): x-axis the effect size on the primary scale (default log2 fold change), y-axis the negative log10 of the raw p-value.
 
 * Draw each **annotated, tested** feature with its fine-class color and marker. Faded dot = not significant; **larger dot with a ring = more significant** (p below 0.05: plain; below 0.01: thin dark ring; below 0.001: thick black ring). Draw labeled horizontal lines at p = 0.05, 0.01 and 0.001 and vertical lines at the effect-size cut-off. Do not use background shading or density contours for p-values.  
-* **Significance cut-off:** default raw p below 0.05 and an absolute log2 fold change of at least 0.58 (1.5-fold), unless Section 10 set another rule. State the cut-off on every page that uses the word "significant". Always state whether multiple-testing correction was applied and give q in the table.  
+* **Significance cut-off:** default raw p below 0.05 and an absolute log2 fold change of at least 0.58 (1.5-fold), unless [Statistical Analysis Selection](#10-statistical-analysis-selection) set another rule. State the cut-off on every page that uses the word "significant". Always state whether multiple-testing correction was applied and give q in the table.  
 * Features not annotated are not drawn; state in the caption how many unannotated features were tested and how many were significant.  
 * Label the most significant feature of each group with its **full feature name and raw p-value**.  
 * Two versions: an **overview** (all classes, one legend listing every fine class with tested and significant counts) and a **faceted version** (one panel per group, fine classes as shades and shapes).  
@@ -1766,21 +1766,21 @@ Built from the primary results (Section 10): x-axis the effect size on the prima
 | Network delta masses | The inventory: label, mass, edges, example annotated compound, explanation, PEG flag; plus the three totals |
 | Compound-class assignments | One row per annotated feature: row ID, annotation, source library, SMILES when present, group, fine class, method |
 | Compound-class composition | One row per fine class: annotated, networked, tested, significant |
-| Compound-class color key | One row per class: group, fine class, color, marker (Section 13C.6) |
+| Compound-class color key | One row per class: group, fine class, color, marker ([Class colors (one key for every figure and CSV)](#13c6-class-colors-one-key-for-every-figure-and-csv)) |
 
-Never merge these into one table or into the per-feature results table. What the stage's procedure states: block `molecular_network` (Section 14).
+Never merge these into one table or into the per-feature results table. What the stage's procedure states: block `molecular_network` ([What Each Stage Records](#14-what-each-stage-records)).
 
 ## 13C.9 Figures (carried into the technical report)
 
 1. **Family sizes:** bars of the family-size bins and a summary box (nodes, edges, families, singletons, largest family).  
 2. **Delta-mass inventory:** horizontal bars per label with the example annotated compound beside each bar; PEG labels hatched.  
 3. **Class composition:** annotated features per fine class, grouped by group, solid for networked and pale for singletons, with tested and significant counts. This is the master class color key.  
-4. **Volcano by class, overview** (Section 13C.7).  
-5. **Volcano by class, faceted** (Section 13C.7).
+4. **Volcano by class, overview** ([Volcano plot by class](#13c7-volcano-plot-by-class)).  
+5. **Volcano by class, faceted** ([Volcano plot by class](#13c7-volcano-plot-by-class)).
 
 An optional figure of example families colored by class may be made on request; it is not part of the standard report.
 
-Every figure page carries a footer that defines the abbreviations used **on that page** and the significance cut-off (see [REPORT.md](REPORT.md), Section 4, figure standards).
+Every figure page carries a footer that defines the abbreviations used **on that page** and the significance cut-off (see [REPORT.md, "Visual Style (match the reference reports)"](REPORT.md#4-visual-style-match-the-reference-reports), figure standards).
 
 ## 13C.10 Validate
 
@@ -1792,7 +1792,7 @@ Every figure page carries a footer that defines the abbreviations used **on that
 
 ## 13C.11 Boundaries
 
-Report counts, structure, mass differences, class membership and statistics only. Do not discuss what a class, family or mass difference means biologically; flag coherent families and classes in the areas-of-interest list (Section 17.3) using neutral feature-level language, and leave interpretation to interpretation.
+Report counts, structure, mass differences, class membership and statistics only. Do not discuss what a class, family or mass difference means biologically; flag coherent families and classes in the areas-of-interest list ([Areas of potential interest for follow-up](#173-areas-of-potential-interest-for-follow-up)) using neutral feature-level language, and leave interpretation to interpretation.
 
 ---
 
@@ -2012,13 +2012,13 @@ After the final analysis, check which features were removed by filtering and fla
 
 ## 15.1 Compile
 
-Use the preserved pre-filter feature list (with each filter's result) and the parallel unfiltered table and results (Section 13A) to list every removed feature, the filter that removed it, and its annotation (tier or class), abundance, prevalence by group, and blank/QC metrics.
+Use the preserved pre-filter feature list (with each filter's result) and the parallel unfiltered table and results ([Parallel Unfiltered Table](#13a-parallel-unfiltered-table)) to list every removed feature, the filter that removed it, and its annotation (tier or class), abundance, prevalence by group, and blank/QC metrics.
 
 ## 15.2 Assess
 
 * Annotated features removed, by filter and by annotation tier or class. Flag disproportionate removal of chemical classes, tiers, abundance ranges, or sample groups.  
 * Features expected to matter from the study context: compounds implied by the metadata (for example medications), positive controls, and markers named in the study background or literature. Check whether each was retained.  
-* Group signal among removed features: take the group statistics of removed features from the parallel unfiltered results (Section 13A), which use the same normalization, transformation, model, and effect-size measure as the primary analysis. Report this as exploratory and outside the multiple-testing family, and interpret it knowing that the filters (for example prevalence) change what can be detected.  
+* Group signal among removed features: take the group statistics of removed features from the parallel unfiltered results ([Parallel Unfiltered Table](#13a-parallel-unfiltered-table)), which use the same normalization, transformation, model, and effect-size measure as the primary analysis. Report this as exploratory and outside the multiple-testing family, and interpret it knowing that the filters (for example prevalence) change what can be detected.  
 * Features removed by rules that are fallible by design (for example in-source-fragment or blank flags) that carry high-confidence annotations or strong group effects.  
 * Where one filter's removals look suspicious, check the underlying evidence (for example co-eluting parent ions for fragment flags, or intensity in blanks) before judging.
 
@@ -2037,20 +2037,20 @@ The report opens with the question, verbatim, followed directly by the plain-lan
 * Summary of findings and cautions (the Key technical takeaway and the findings table)  
 * Study design and data, including preprocessing history, data representation, and available QC and blanks  
 * Decision workflow table: the executed choice for each decision and who made it  
-* QC assessment, including the Section 3.7 classification  
+* QC assessment, including the [QC conclusions](#37-qc-conclusions) classification  
 * Filtering, with feature counts and the effect on annotated features  
-* Parallel unfiltered table: the operations applied, the validation (Section 13A.6), and a summary of the unfiltered results, labelled as such  
-* Internal-standard check (Section 3.8), or a line saying no standards were provided  
-* Feature-merge recommendation (Section 3.9): candidate counts, class counts, example review sheets, and the merges the user approved  
-* Batch and drift correction (Section 3.10): the check result and decision, the method with its citations, the held-out validation, the four figures, and the numbers of features corrected, partly corrected and not corrected; or the reason the step was skipped  
-* Detection-rate bins with MS/MS and library match rates (Section 13B): Table 1 and its figure  
-* Molecular-network analysis (Section 13C): network summary table, family sizes, delta-mass inventory, compound-class composition, and the volcano plot by class (overview and faceted), or a one-line statement that no molecular network was available  
+* Parallel unfiltered table: the operations applied, the validation ([Validate](#13a6-validate)), and a summary of the unfiltered results, labelled as such  
+* Internal-standard check ([Internal standards](#38-internal-standards)), or a line saying no standards were provided  
+* Feature-merge recommendation ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)): candidate counts, class counts, example review sheets, and the merges the user approved  
+* Batch and drift correction ([Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc)): the check result and decision, the method with its citations, the held-out validation, the four figures, and the numbers of features corrected, partly corrected and not corrected; or the reason the step was skipped  
+* Detection-rate bins with MS/MS and library match rates ([Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate)): Table 1 and its figure  
+* Molecular-network analysis ([Molecular-Network Analysis](#13c-molecular-network-analysis)): network summary table, family sizes, delta-mass inventory, compound-class composition, and the volcano plot by class (overview and faceted), or a one-line statement that no molecular network was available  
 * Normalization comparison, the chosen method, and its validation. This line is always present: if the comparison was not run, state that and why (input already normalized, or switched off by the user) and name the normalization that was used, if any  
 * Results with effect sizes, confidence intervals, raw p-values, and adjusted q-values  
 * Sensitivity analyses and labels  
-* Post-analysis review of removed features (Section 15\)  
+* Post-analysis review of removed features ([Post-Analysis Review of Filtered-Out Features](#15-post-analysis-review-of-filtered-out-features)\)  
 * Limitations  
-* Open items, recommended next steps, and areas of potential interest for follow-up (Section 17\)  
+* Open items, recommended next steps, and areas of potential interest for follow-up ([The Hand-Off Note and Next Steps](#17-the-hand-off-note-and-next-steps)\)  
 * Deviations from this framework and their status  
 * Appendix: parameters, software versions, random seeds, and the list of what was published
 
@@ -2064,7 +2064,7 @@ Report results descriptively. Leave biological interpretation (pathways, mechani
 
 ## Objective
 
-Give interpretation everything it needs, and make explicit what is unresolved. Sections 17.1 to 17.3 are published together as one hand-off note; it orients a reader and nothing is argued from it. This section stays technical and statistical and makes no biological claims.
+Give interpretation everything it needs, and make explicit what is unresolved. [Open items](#171-open-items) to 17.3 are published together as one hand-off note; it orients a reader and nothing is argued from it. This section stays technical and statistical and makes no biological claims.
 
 ## 17.1 Open items
 
@@ -2095,17 +2095,17 @@ Interpretation starts from the library's record, so what the analysis publishes 
 * The filter table for every feature (result of each filter, QC CV, blank ratio, prevalence, rescue flag), the removed-feature review, and the flagged-feature list.  
 * The metadata-driver and other diagnostic tables.  
 * The **processed unfiltered feature table** (all input features, same samples, same normalization, imputation, and transformation as the filtered table), the **processed filtered feature table**, and the **unfiltered per-feature results table** (same columns as the primary results, plus retained flag, every filter that removed the feature, detection counts per group, imputed fraction, detected-only effect size, and the labelled unfiltered-family q), not sorted by any priority score.  
-* The validation record for the two tables (Section 13A.6).  
+* The validation record for the two tables ([Validate](#13a6-validate)).  
 * The **sample table**: one row per sample with its group, subject, time point, batch and every covariate a model used.  
-* The **internal-standard check** (Section 3.8.6), or a statement that no standards were provided.  
-* The **feature-merge tables and review sheets** (Section 3.9.7).  
-* The **batch-correction tables** (Section 3.10.7): the raw and the corrected tables, the corrected unfiltered table, and the `batch_corrected` flag in the per-feature tables; or the check result when correction was skipped, not possible, or the input was already corrected.  
-* The **detection-rate tables** (Section 13B.5).  
-* The **molecular-network tables** and the class color key (Sections 13C.6 and 13C.8), or a statement that no network was available.  
+* The **internal-standard check** ([What this stage publishes](#386-what-this-stage-publishes)), or a statement that no standards were provided.  
+* The **feature-merge tables and review sheets** ([What this stage publishes](#397-what-this-stage-publishes)).  
+* The **batch-correction tables** ([What this stage publishes](#3107-what-this-stage-publishes)): the raw and the corrected tables, the corrected unfiltered table, and the `batch_corrected` flag in the per-feature tables; or the check result when correction was skipped, not possible, or the input was already corrected.  
+* The **detection-rate tables** ([What this stage publishes (tables of its own)](#13b5-what-this-stage-publishes-tables-of-its-own)).  
+* The **molecular-network tables** and the class color key ([Class colors (one key for every figure and CSV)](#13c6-class-colors-one-key-for-every-figure-and-csv) and [What this stage publishes (tables of its own)](#13c8-what-this-stage-publishes-tables-of-its-own)), or a statement that no network was available.  
 * **Each input the analysis used**, as its import ([GNPS2-FILES.md](GNPS2-FILES.md)): the feature table, MGF, pairs list, GraphML, metadata, sequence files, internal-standard list, and whatever else the user supplied. The source information a later reader needs — the GNPS2 task ID and host, and where the feature table, MS/MS spectra and molecular network are retrieved — is what those imports state.  
 * **The question**, verbatim, as the goal.  
-* **Figures:** every figure has a 1 to 2 sentence "How to read this figure" line, in plain language (what the axes, colors, symbols or bars mean and what to look for; no result stated), in the conversation, in the technical report and in the description the figure is published with ([REPORT.md](REPORT.md), Section 4, Figures). Applies to the detection-rate, molecular-network, internal-standard, feature-merge, batch-correction, normalization and QC figures alike.  
+* **Figures:** every figure has a 1 to 2 sentence "How to read this figure" line, in plain language (what the axes, colors, symbols or bars mean and what to look for; no result stated), in the conversation, in the technical report and in the description the figure is published with ([REPORT.md, "Visual Style (match the reference reports)"](REPORT.md#4-visual-style-match-the-reference-reports), Figures). Applies to the detection-rate, molecular-network, internal-standard, feature-merge, batch-correction, normalization and QC figures alike.  
 * The code that generated each result, with the stage it carried out.  
-* **The hand-off note** (Sections 17.1 to 17.3), and the technical report.
+* **The hand-off note** ([Open items](#171-open-items) to 17.3), and the technical report.
 
 A table a reader can read is embedded. A larger one is described — its rows, its columns, how many of each, how a row is addressed — and held as a file. Which tables a finding will turn on is not known yet, so none of a large table's rows is embedded here.

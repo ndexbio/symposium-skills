@@ -1,0 +1,64 @@
+# Analyze: what it gathers, what it reuses, where it stops
+
+Analyze takes one GNPS2 Everything Bagel task and a question into a library community. What all
+modes share — finding this skill's work, one goal per run, keeping the run, publishing on
+approval, closing — is in [SKILL.md](../SKILL.md); this document holds what is analyze's own.
+
+## What analyze gathers
+
+1. **The task** — its ID, and its host where the user gives one.
+2. **The question.**
+3. **The library community**, chosen with the prompt in [SKILL.md](../SKILL.md), "Finding this
+   skill's work in a community" (row "analyze: where it publishes"): any community where this
+   machine holds a member who can publish, whatever else it holds, or a new one. For a new one,
+   standing up a data server, founding a community and joining it are paths Symposium documents;
+   take the user through them. Then list its `analyze` goals and check that the run is new
+   ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist already").
+4. **Files the task does not hold** — sample metadata, annotations the user prefers to the
+   task's own, the injection order and batch of each run, the internal standards used. Ask for
+   each once, where the analysis needs it and the task lacks it.
+
+Record them in the working file.
+
+## What is already there is reused
+
+Analyze reads the graphs of the library's `analyze` goals for the same task before it fetches or
+computes anything, and cites what holds:
+
+| Thing | The same when | Then |
+|---|---|---|
+| an input from GNPS2 | the same task and file, and the bytes fetched have the digest the import records | cite the import |
+| an input from GNPS2 whose bytes have changed | the same task and file, another digest | a new import that names the earlier one |
+| an input the user supplied | the same digest | cite the import; the file is stored once |
+| a stage of the analysis | the same inputs by address, and its recorded procedure makes the decisions this run would make | cite its outputs as this run's inputs |
+
+**The reuse table.** Where the library already holds an analysis of this task, show at intake
+each stage, the artifact already there, whether this run reuses it or redoes it, and why. The
+stages that do not turn on the question — quality control, internal standards, feature merges,
+batch correction, detection rate, the molecular network, compound classes — are reused where
+their decisions still hold. The stages that do — group-aware filtering, the statistics for this
+comparison, covariates, sensitivity — are run for this question, taking the reused outputs as
+inputs. The user approves or changes the table before any work starts.
+
+**What this cannot catch.** Two members publishing at one moment can each leave an artifact for
+one thing. Where you find such a pair, cite the earlier, and name the pair in the report.
+
+## Where analyze stops and asks
+
+1. **The reuse table**, where the library already holds an analysis of this task.
+2. **Each decision the analysis turns on**, gathered into as few stops as the analysis allows,
+   each with a recommendation, the alternatives and what each would change.
+3. **The removed-feature review and the technical follow-ups**
+   ([ANALYZE.md](ANALYZE.md), "Post-Analysis Review of Filtered-Out Features" and "Recommended
+   next steps"): the
+   features flagged as possibly removed in error, and the follow-ups recommended, each put to
+   the user before the draft is written.
+4. **The draft technical report.**
+5. **What leaves this machine**, before publishing.
+
+## Carry out analyze
+
+1. → **[GNPS2-FILES.md](GNPS2-FILES.md)** — find and fetch the task's files.
+2. → **[ANALYZE.md](ANALYZE.md)** — the analysis, stage by stage, each decision put to the user
+   with a recommendation.
+3. → **[REPORT.md](REPORT.md)** — the technical report, and how the mode concludes.

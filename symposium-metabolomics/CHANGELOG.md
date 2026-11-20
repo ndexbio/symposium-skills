@@ -7,18 +7,20 @@ frontmatter, as `metadata.version`. The repository's
 
 ## 0.1.0 — 2026-11-17
 
-The first version. Built from the metabolomics interpretation skillset (v12, package v4.3),
+The first version. Built from the metabolomics interpretation skillset v4.3 by Hannah Heath, PhD,
 which kept its work as versioned local files; this skill keeps it in Symposium community records.
+Contributing author: Shawn Reuland. The frontmatter names the author, UC San Diego Trey Ideker
+Lab. The README is read in the repository and is not in the zip.
 
 ### What it provides
 
 - **Analyze**: one GNPS2 Everything Bagel task and a question into a library community — the
   inputs, each stage of the analysis with the decisions it made, the result tables and figures, a
   hand-off note and a technical report.
-- **Interpret**: an analysis a library holds into an interpretation community — pointers to what
-  the library holds, the analyses a hypothesis calls for, findings as Arguments, and a main and a
-  full report. It uses only the analysis chosen, and publishes into any community the user
-  chooses, the library included.
+- **Interpret**: one or more analyses libraries hold into an interpretation community —
+  pointers to what it rests on in other communities, the analyses a hypothesis calls for, findings
+  as Arguments, and a main and a full report. It reads only the analyses chosen, and publishes into
+  any community the user chooses, a library included.
 - **One goal per run**: everything a run publishes serves its own goal alone, and it supersedes
   only its own artifacts, so runs of either mode share a community safely. A run asking what a
   run already in the community asked is stopped with options instead of run again.
@@ -28,10 +30,12 @@ which kept its work as versioned local files; this skill keeps it in Symposium c
   user chooses, this skill's goals of the mode sought, and each goal's graph of artifacts.
 - **A mode works in its own folder and publishes on approval.** Drafts are revised as often as
   the user asks; nothing reaches a record before the user approves it.
-- **What a community already holds is reused**: inputs and literature sources by identity,
-  analysis stages by their recorded procedure (the reuse table), and findings one by one (the
-  overlap table).
-- **Literature goes into the interpretation community**, verified before it is published.
+- **What a community already holds is reused**: analyze cites inputs by identity and stages by
+  their recorded procedure (the reuse table).
+- **Interpret reads in isolation**: only the analyses chosen and the literature of the
+  literature communities chosen, never another interpretation's work. Literature goes into the
+  interpretation community, verified before it is published; a source from another community's
+  cache comes in as a pointer.
 - **A mode closes** with its report accepted in the record, shown in full, and built as a PDF in
   the run's folder, whose path is the last line.
 - `scripts/qcrsc.py`, the batch and drift correction the original shipped, unchanged.

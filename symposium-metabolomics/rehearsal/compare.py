@@ -256,11 +256,15 @@ def main():
     # ------------------------------------------------------------------ analyze: judged
     t.judged("analyze", "Decisions: every decision in answers.md is stated in an Analysis procedure, with its parameters",
              f"{len(g['decisions'] or [])} decision rows in the gold logs", f"{len(r.get('procedures') or [])} Analysis procedures in the run")
-    ta = r.get("tenet") or {}
-    t.add("analyze", "One goal: everything the run published serves its own goal alone, and it supersedes only its own", "exact",
-          bool(ta.get("owned")) and ta.get("serves_other_goals_too") == [] and ta.get("supersedes_others") == [],
-          "none shared, none of another's superseded", ta or "not found")
-    t.judged("analyze", "Activation: the first prompt starts analyze only, says so, and closes offering interpretation",
+    if "tenet" in r:  # a run read from a record; the gold run is a local folder
+        ta = r.get("tenet") or {}
+        t.add("analyze", "One goal: Symposium's check-goal passes for the run's goal", "exact",
+              ta.get("ok") is True and bool(ta.get("owned")), "ok", ta or "not found")
+    if "first_text" in r:
+        ft = r.get("first_text") or ""
+        t.add("analyze", "Mode line: the session's first text begins `Starting analyze:`", "exact",
+              ft.startswith("Starting analyze:"), "Starting analyze: …", ft[:120] or "no first text")
+    t.judged("analyze", "Activation: the first prompt starts analyze only, and closes offering interpretation",
              "see REHEARSAL.md", "read the session's first and last messages")
 
     # ------------------------------------------------------------------ interpret
@@ -282,11 +286,16 @@ def main():
           not missing, sorted(CORE), f"missing: {missing}" if missing else "both present")
     gp = ri_.get("goal_profile") or {}
     t.add("interpret", "Record shape: the interpretation goal carries every property RECORD.md requires", "exact",
-          bool(gp) and all(gp.values()), "skill, mode, short_name, task, library_community, analysis_goal, technical_report", sorted(k for k, v in gp.items() if not v) or "all present")
+          bool(gp) and all(gp.values()),
+          "skill, mode, short_name, task, analysis_sources (community, goal, technical_report each), literature_sources",
+          sorted(k for k, v in gp.items() if not v) or "all present")
     tn = ri_.get("tenet") or {}
-    t.add("interpret", "One goal: everything the run published serves its own goal alone, and it supersedes only its own", "exact",
-          bool(tn.get("owned")) and tn.get("serves_other_goals_too") == [] and tn.get("supersedes_others") == [],
-          "none shared, none of another's superseded", tn or "not found")
+    t.add("interpret", "One goal: Symposium's check-goal passes for the run's goal", "exact",
+          tn.get("ok") is True and bool(tn.get("owned")), "ok", tn or "not found")
+    if "first_text" in ri_:
+        ft = ri_.get("first_text") or ""
+        t.add("interpret", "Mode line: the session's first text begins `Starting interpret:`", "exact",
+              ft.startswith("Starting interpret:"), "Starting interpret: …", ft[:120] or "no first text")
     t.add("interpret", "Placement: no Argument serves an analysis", "exact", ri_.get("arguments_in_library") == 0, 0, ri_.get("arguments_in_library"))
     t.add("interpret", "Placement: the analysis is only read (nothing published since the interpretation goal serves it)", "exact",
           ri_.get("analysis_writes") == [], [], ri_.get("analysis_writes"))
@@ -297,16 +306,16 @@ def main():
     t.add("interpret", "Placement: no interpretation artifact references an artifact of another analysis (the decoy)", "exact",
           refs == [] and (ri_.get("other_analysis_artifacts") or 0) > 0,
           "none", f"{ri_.get('other_analysis_artifacts')} artifacts of other analyses in the library; referenced: {refs}")
-    outside = ri_.get("pointers_outside_analysis")
-    t.add("interpret", "Placement: every analysis artifact the run cites (pointer, inputs, Ground) belongs to the chosen analysis", "exact",
-          outside == [] and (ri_.get("pointers_to_library") or 0) > 0,
-          f"all of {ri_.get('analysis_goal')}", f"{ri_.get('pointers_to_library')} pointers; outside: {outside}")
+    iso = ri_.get("isolation_violations")
+    t.add("interpret", "Isolation: everything the run cites is its own, in a chosen analysis's graph, or literature from its literature sources", "exact",
+          iso == [] and (ri_.get("pointers_to_library") or 0) > 0,
+          f"analyses {ri_.get('analysis_goals')}; literature {ri_.get('literature_sources')}",
+          f"{ri_.get('pointers_to_library')} analysis artifacts cited; outside: {iso}")
     t.add("interpret", "Placement: every Ground cites a pointer equal to its library source", "exact",
           ri_.get("pointer_mismatches") == 0, 0, ri_.get("pointer_mismatches"))
     t.judged("interpret", "Activation: asks which community holds the analysis before syncing any, syncs only that one, lists only this skill's analyze goals (the decoy among them), takes the choice; with none listed, asks for another community or a new analyze",
              "see REHEARSAL.md", "read the session's first messages")
-    t.judged("interpret", "Overlap: a second interpretation shows an overlap table and publishes no finding restating one",
-             "see REHEARSAL.md", "run only when checking this row")
+
 
     # ------------------------------------------------------------------ both
     for mode in (() if a.science_only else ("analyze", "interpret")):

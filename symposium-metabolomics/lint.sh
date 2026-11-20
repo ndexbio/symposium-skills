@@ -16,13 +16,13 @@ if [ "${1:-}" = "--zip" ]; then
 	zip=$2
 	names=$(python3 -m zipfile -l "$zip" | awk 'NR>1 {print $1}')
 	zfail=0
-	for want in SKILL.md README.md LICENSE scripts/qcrsc.py; do
+	for want in SKILL.md LICENSE scripts/qcrsc.py; do
 		printf '%s\n' "$names" | grep -qx "symposium-metabolomics/$want" ||
 			{ printf 'FAIL: %s does not hold %s\n' "$zip" "$want" >&2; zfail=1; }
 	done
 	printf '%s\n' "$names" | grep -q '^symposium-metabolomics/reference/.*\.md$' ||
 		{ printf 'FAIL: %s holds no reference document\n' "$zip" >&2; zfail=1; }
-	stray=$(printf '%s\n' "$names" | grep -Ev '^symposium-metabolomics/(SKILL\.md|README\.md|LICENSE|reference/.*|scripts/.*)?$' || true)
+	stray=$(printf '%s\n' "$names" | grep -Ev '^symposium-metabolomics/(SKILL\.md|LICENSE|reference/.*|scripts/.*)?$' || true)
 	[ -z "$stray" ] || { printf 'FAIL: %s holds what should not ship:\n%s\n' "$zip" "$stray" >&2; zfail=1; }
 	[ "$zfail" -eq 0 ] || exit 1
 	printf 'lint: the zip holds what ships, and only that\n' >&2
@@ -35,12 +35,12 @@ fail=0
 say() { printf '%s\n' "$*" >&2; }
 bad() { say "FAIL: $*"; fail=1; }
 
-# What ships: SKILL.md, README.md, reference/ (its documents and the figures
-# they show) and scripts/, with the repository's LICENSE. Everything else in
-# this folder is a repository concern and stays out of the zip.
+# What ships: SKILL.md, reference/ (its documents and the figures they show)
+# and scripts/, with the repository's LICENSE. README.md is read in the
+# repository, before installing; it and everything else stay out of the zip.
 ships() {
 	case "$1" in
-	SKILL.md | README.md | reference/* | scripts/*) return 0 ;;
+	SKILL.md | reference/* | scripts/*) return 0 ;;
 	*) return 1 ;;
 	esac
 }
@@ -162,8 +162,10 @@ done
 
 local_files='_vN|_v[0-9]+\.|tables_v|figures_v|analysis_code_v|hand-off package|handoff package|hypothesis_record|user_supplied_input_files|input_prompt_v|input_files_manifest|decision_log|standing_preferences|standing-preferences'
 
+# A link's target is a heading's anchor, not a file the run keeps: "#3a-intake-and-standing-
+# preferences" names a section. Targets are blanked before the words are looked for.
 for doc in SKILL.md README.md reference/*.md; do
-	hits=$(grep -nE "$local_files" "$doc" || true)
+	hits=$(sed -E 's/\]\([^)]*\)/]()/g' "$doc" | grep -nE "$local_files" || true)
 	[ -z "$hits" ] || {
 		bad "$doc ships, and keeps something as a local file where the record should hold it:"
 		printf '%s\n' "$hits" | cut -c1-160 | sed 's/^/        /' >&2
@@ -179,4 +181,17 @@ done
 # ---------------------------------------------------------------------- done
 
 [ "$fail" -eq 0 ] || exit 1
-say "lint: frontmatter, foreign references, links, local files, orphans"
+# A section is named by its title, and linked by it: "Section 13A" or "§3" tells a reader nothing.
+for doc in SKILL.md README.md reference/*.md; do
+	hits=$(grep -nE '\bSections? [0-9]|§' "$doc" || true)
+	[ -z "$hits" ] || {
+		bad "$doc ships, and refers to a section by number instead of by its title:"
+		printf '%s\n' "$hits" | cut -c1-160 | sed 's/^/        /' >&2
+	}
+done
+
+# SKILL.md is read whole whenever the skill is used: kept under 500 lines, the rest in reference/.
+lines=$(wc -l <SKILL.md | tr -d ' ')
+[ "$lines" -le 500 ] || bad "SKILL.md is $lines lines; keep it under 500 and move detail to reference/"
+
+say "lint: frontmatter, foreign references, links, local files, section titles, length, orphans"

@@ -27,6 +27,8 @@ the steps: how to install skill in agent.
 The Symposium skill this one needs installs the same way:
 [Installing Skill](https://github.com/ndexbio/symposium/blob/main/README.md#installing-skill).
 
+This README is read here, in the repository; the zip holds what the agent reads.
+
 ## What a run looks like
 
 Say what you want — a hypothesis, and that you want a corpus for it in Symposium.
@@ -107,6 +109,10 @@ a paywall are outside what it does.
 Where you have lawful access to something it could not reach, the table tells you which sources
 those are, and you can add a copy you obtained yourself. It records that provenance on the
 artifact.
+
+## Authors
+
+Contributing author: Shawn Reuland.
 
 ---
 

@@ -5,6 +5,16 @@ is where the version lives: the build stamps it into the zip's name and into the
 frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
+
+## Unreleased
+
+### Changed
+
+- **The README stays in the repository.** The zip holds what the agent reads: `SKILL.md`,
+  `reference/` and the licence. The README is documentation for people, read here before
+  installing.
+- **Authorship.** The frontmatter names the author, UC San Diego Trey Ideker Lab; its README credits Shawn Reuland as contributing author.
+
 ## 0.2.0 — 2026-11-13
 
 Needs Symposium Skill 0.3.0, which lets a command name the member it runs as.

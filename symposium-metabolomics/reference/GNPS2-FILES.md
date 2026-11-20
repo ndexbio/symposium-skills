@@ -13,8 +13,8 @@ You arrive here with the task ID, the question and the library community. You le
    - **Say the connector status in the first message** in one line (for example "GNPS2 connector: not connected; registry search returned nothing; custom connector address given"), so it is visible that this step ran.
 3. If the tools are available, call `prewarm_eb_task` (host, feature count, sample labels) and `prewarm_network_task` (nodes, edges, annotated count, top components). Tell the user what came back.
 4. Shell downloads (curl, wget, Python requests) from gnps2.org work only if `gnps2.org` is on the sandbox network allowlist. Test once with a small request (`Range: bytes=0-400` on a `/resultfile` URL). If the allowlist refuses it, do not retry or look for workarounds; move to the next route, and tell the person they can allow the domain (claude.ai: Settings, Capabilities, code execution network access; an admin controls this on Team and Enterprise plans). WebFetch cannot read task results.
-5. **Check whether a molecular network exists** (nodes and edges from `prewarm_network_task`, or the `pairslist` and `graphml` views below). If it does, the molecular-network analysis runs by default and needs the files listed in "Files the analysis needs for Sections 13B and 13C". Tell the user in one line whether a network is available. If it is not (for example the networking step was not run), say so; The analysis then reports the detection-rate section only and states that no network was available ([ANALYZE.md](ANALYZE.md), Section 13C.1).
-6. **Check whether the quantification table is raw.** The normalization comparison needs a raw feature table ([ANALYZE.md](ANALYZE.md), Sections 2.2 and 7.4.2). From the task parameters and the table itself, say in one line whether the quantification table looks raw or already normalized, or that this cannot be told. If the user's data are already normalized, tell them upfront that the comparison is not applicable and ask for a raw table.
+5. **Check whether a molecular network exists** (nodes and edges from `prewarm_network_task`, or the `pairslist` and `graphml` views below). If it does, the molecular-network analysis runs by default and needs the files listed in "Files the analysis needs for the detection rate and the molecular network". Tell the user in one line whether a network is available. If it is not (for example the networking step was not run), say so; The analysis then reports the detection-rate section only and states that no network was available ([ANALYZE.md, "Availability and default behavior"](ANALYZE.md#13c1-availability-and-default-behavior)).
+6. **Check whether the quantification table is raw.** The normalization comparison needs a raw feature table ([ANALYZE.md, "Determine data representation"](ANALYZE.md#22-determine-data-representation) and [ANALYZE.md, "Input already normalized: comparison not applicable"](ANALYZE.md#742-input-already-normalized-comparison-not-applicable)). From the task parameters and the table itself, say in one line whether the quantification table looks raw or already normalized, or that this cannot be told. If the user's data are already normalized, tell them upfront that the comparison is not applicable and ask for a raw table.
 
 ## Routes, in order
 1. A GNPS2 MCP tool covers it: use it.
@@ -90,22 +90,22 @@ is and is not, are in the community's documents.
 
 Tools (no URL needed): `list_eb_features` (filters mz, rt, ms2_only, min_area, adduct, annotation_network), `get_eb_features_msms` (max 200 row IDs per call), `get_eb_xic` / `get_eb_xics`, `list_network_components`, `show_network_component`, `get_library_spectrum`, `search_libraries`, `list_spectral_libraries`. Counts differ by source: `prewarm_eb_task` counts MS/MS features only (11,951 in the test task), the quant download has every feature (17,730), and the network has fewer nodes still (8,003).
 
-## Files the analysis needs for Sections 13B and 13C
-The analysis uses the files below for the detection-rate table ([ANALYZE.md](ANALYZE.md), Section 13B) and the molecular-network analysis (Section 13C). Fetch them from the **same task**, because row IDs only line up within one task.
+## Files the analysis needs for the detection rate and the molecular network
+The analysis uses the files below for the detection-rate table ([ANALYZE.md, "Detection-Rate Bins and MS/MS Match Rate"](ANALYZE.md#13b-detection-rate-bins-and-msms-match-rate)) and the molecular-network analysis ([ANALYZE.md, "Molecular-Network Analysis"](ANALYZE.md#13c-molecular-network-analysis)). Fetch them from the **same task**, because row IDs only line up within one task.
 
 | the analysis needs | Source (table above) | Check before use |
 | :---- | :---- | :---- |
-| Peak areas per sample and the `has_ms2` flag for **all** features | `quantificationdownload` (`aligned_features.csv`) | Use this table, not the MS/MS-only table, so that the denominator is every feature. Sample columns end in `.mzML Peak area`. Zero means not detected in that sample (gap-fill caveat: see Section 13B.1). |
+| Peak areas per sample and the `has_ms2` flag for **all** features | `quantificationdownload` (`aligned_features.csv`) | Use this table, not the MS/MS-only table, so that the denominator is every feature. Sample columns end in `.mzML Peak area`. Zero means not detected in that sample (gap-fill caveat: see [ANALYZE.md, "Definitions"](ANALYZE.md#13b1-definitions)). |
 | Library match per feature | `featurelibrarysearchresults` | `query_scan` = quant `row ID`. One row per feature when `topk` is 1 (read `topk` on the status page); if `topk` is larger, keep the best-cosine hit and say so. Split on tabs only. |
 | Edges and family membership | `pairslist` (`filtered_pairs.tsv`) | Columns CLUSTERID1, CLUSTERID2, DeltaMZ, Cosine, ComponentIndex. The number of distinct `ComponentIndex` values is the number of molecular families. |
-| Nodes, singletons | `graphml` and `graphmlsingletons`, or `prewarm_network_task` | Networked nodes should all have MS/MS. Singletons = features with MS/MS that are not in any edge. Nodes + singletons must equal the number of MS/MS features ([ANALYZE.md](ANALYZE.md), Section 13C.10); if not, report the difference and do not adjust it. |
+| Nodes, singletons | `graphml` and `graphmlsingletons`, or `prewarm_network_task` | Networked nodes should all have MS/MS. Singletons = features with MS/MS that are not in any edge. Nodes + singletons must equal the number of MS/MS features ([ANALYZE.md, "Validate"](ANALYZE.md#13c10-validate)); if not, report the difference and do not adjust it. |
 | Sample metadata (group labels) | `metadatadownload` | An empty file (header only) means no metadata was supplied; ask the user for the group assignment. |
 | Task parameters (libraries, `library_min_similarity`, `topk`) | status page | Report the libraries and thresholds in the technical report; the library match rate depends on them. |
 
 If a file cannot be fetched, say which one, name the table or figure that cannot be made, and continue with the rest. Do not estimate values.
 
-## Files the analysis needs for Sections 3.8 and 3.9
-The analysis uses these for the internal-standard check ([ANALYZE.md](ANALYZE.md), Section 3.8) and the feature-merge recommendation (Section 3.9). Fetch them from the **same task**.
+## Files the analysis needs for internal standards and feature merges
+The analysis uses these for the internal-standard check ([ANALYZE.md, "Internal standards"](ANALYZE.md#38-internal-standards)) and the feature-merge recommendation ([ANALYZE.md, "Feature-merge recommendation (alignment splits)"](ANALYZE.md#39-feature-merge-recommendation-alignment-splits)). Fetch them from the **same task**.
 
 | the analysis needs | Source (table above) | Check before use |
 | :---- | :---- | :---- |
@@ -114,7 +114,7 @@ The analysis uses these for the internal-standard check ([ANALYZE.md](ANALYZE.md
 | Chromatograms for the overlays | `get_eb_xics` (one m/z, several samples, or several row IDs on one sample) | The trace follows the m/z window, not one feature: two features with the same m/z give the same trace. Mark each feature's RT on it. |
 | Library annotation names for both rows | `featurelibrarysearchresults` | `NAME` is the annotation; `query_scan` = quant `row ID`; report the library (`library_filename`) and cosine. Features with no row are unannotated. |
 | Which cells were gap-filled | `featuregapfillreport` (`gap_fill_report.tsv`) | The report lists **only filled cells** (`was_detected` is false for all of them in the test task); a detected value is a nonzero area that is not in this list. Optional: use it to choose an XIC sample where a feature was truly detected. |
-| Injection order and batch | metadata (`metadatadownload`) or the user | Needed for RT-versus-injection-order plots of the standards (Section 3.8.3). If missing, ask the user; do not infer it from file names. |
+| Injection order and batch | metadata (`metadatadownload`) or the user | Needed for RT-versus-injection-order plots of the standards ([ANALYZE.md, "Checks (per standard)"](ANALYZE.md#383-checks-per-standard)). If missing, ask the user; do not infer it from file names. |
 
 ## What the run used
 The task status page (`/status?task=<ID>`) shows the workflow version, description, status, and a Workflow Task Parameters table (input spectra, `input_spectral_library` list, `library_min_similarity`, `library_min_matched_peaks`, `topk`, `pm_tolerance`, `fragment_tolerance`, `gap_fill`, `feature_finder_engine`, `metadata_file`, `formula_prediction_method`, `mode`). Read it to report which libraries and thresholds the run used. The status page also lists every view; get the exact link targets with:

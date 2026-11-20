@@ -39,17 +39,15 @@ question word for word, it carries these properties:
 | `skill` | `symposium-metabolomics` | `symposium-metabolomics` |
 | `mode` | `analyze` | `interpret` |
 | `short_name` | the run's short name | the run's short name |
-| `task` | the GNPS2 task ID and host | the task of the analysis it interprets |
-| `library_community` | — | the library community and its data server |
-| `analysis_goal` | — | the address, in the library, of the `analyze` goal it interprets |
-| `technical_report` | — | the data-server location of that analysis's `technical_report` |
+| `task` | the GNPS2 task ID and host | the tasks of the analyses it interprets |
+| `analysis_sources` | — | a list, one entry per analysis it interprets, each with `community`, `goal` (the `analyze` goal's name) and `technical_report` (that report's data-server location) |
+| `literature_sources` | — | a list of the literature communities chosen, each `community` or `community:goal`; empty for no cache |
 
 Every other artifact of the run names the goal in `serves_goals`, and that goal alone
-([SKILL.md](../SKILL.md), "A run publishes only for its own goal").
+([SKILL.md](../SKILL.md), "One goal per run").
 
-These properties are how a run is found again. How a community's runs are listed, and which
-artifacts belong to a goal, is set out once in [SKILL.md](../SKILL.md), "Finding this skill's
-work in a community".
+These properties are how a run is found again: [SKILL.md](../SKILL.md), "Finding this skill's
+work in a community", says how goals are listed and which artifacts belong to one.
 
 ## Analyze
 
@@ -74,7 +72,7 @@ One Data artifact per input the analysis used, topic `input_<key>`:
 ### Stages
 
 One Analysis per stage, topic `analysis_<stage>`, its `procedure` stating the stage's block of
-[ANALYZE.md](ANALYZE.md), Section 14. Its outputs follow, each `produced_by` it. A stage the
+[ANALYZE.md, "What Each Stage Records"](ANALYZE.md#14-what-each-stage-records). Its outputs follow, each `produced_by` it. A stage the
 reuse table reuses is not published again; the run's later Analyses cite its outputs.
 
 | Stage | Output topic | Tables (properties; files) |
@@ -115,27 +113,34 @@ for conjectures, `scout` for the report.
 | Artifact | Topic | Holds |
 |---|---|---|
 | ResearchGoal | `goal` | as above |
-| Pointer to a table of the chosen analysis | `pointer_<library topic>` | the rows a finding or analysis turns on, reproduced exactly, as a property with a groundable `rows_csv` |
-| Literature source | `source_<key>` | the source, as the community's documents set out; its authors and identifier |
+| Pointer to a table of an analysis | `pointer_<library topic>` | the rows a finding or analysis turns on, reproduced exactly, as a property with a groundable `rows_csv` ("Pointers") |
+| Literature source | `source_<key>` | the source, as the community's documents set out; its authors and identifier; a pointer where it comes from another community's cache ("Pointers") |
 | Data the run fetched | `data_<key>` | as the community's documents set out |
 | Additional analysis | `analysis_<key>`, output `data_<key>` | as for analyze |
 | Finding | `finding_<key>` | an Argument; its schematic as `schematic_figure_download` |
 | Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it |
 | Report | `report` | the full report; the overview schematic as `overview_figure_download` |
 
-A pointer names the table it copies from in two ways, by where the analysis is:
-
-- **The same community**: the table's artifact in `inputs`, and an `import_method` naming it and
-  the rows taken. Where the analysis embeds a table, a Ground cites it directly and no pointer
-  is needed.
-- **Another community**: a `download` Content, not groundable, whose `location` is the library
-  artifact on its data server, `<server>/v1/communities/<library>/artifacts/<artifact name>`,
-  with an `access_method` saying a reader with read access to the library fetches it there; and
-  an `import_method` naming that artifact and the rows taken. Nothing is published in the
-  library.
-
-A Ground cites the pointer's reproduced content. The run compares the copy with the source
-before submitting.
-
 `<key>` for a finding, conjecture or pointer is a few words of what it is about: `finding_bile_acid_split`,
 `pointer_data_statistics`, `source_hall_2024_bilirubin_reductase`.
+
+## Pointers
+
+A pointer is a copy, in the run's own community and serving the run's goal, of content held in
+another community, with a link back: a table of an analysis in another community, a table an
+analysis in the same community holds as a file, or a source found in another community's
+literature cache. A Ground cites the pointer's copy, because a Ground cites only its own record.
+A pointer adds three things to the artifact it is:
+
+1. **The content a finding needs, copied word for word** — the rows, or the passages — by script,
+   and compared with the source before submitting.
+2. **A link back:** a `download` Content, not groundable, whose `location` is the source artifact
+   at its data-server location, `<server>/v1/communities/<community>/artifacts/<artifact name>`,
+   with how a reader with read access to that community fetches it; or, for a table in the same
+   community, that artifact named in `inputs`.
+3. **An `import_method`** naming the source artifact — its community and name — and what was
+   taken.
+
+Everything else about the artifact — its type (the source's type: `Data` for a table,
+`ScientificPublication` for literature), its fields and its Contents — is as the community's
+documents set out for that type.

@@ -7,7 +7,8 @@
 #   make deploy-local          build, then install the skill from the zip into $(SKILLS)
 #   make deploy-local SKILLS=<dir>   the same, into another skills directory
 #
-# The zip holds one folder, <skill>/: SKILL.md, README.md, LICENSE and reference/. The version
+# The zip holds one folder, <skill>/: SKILL.md, LICENSE and reference/. README.md is read in the
+# repository, before installing, and stays out of it. The version
 # lives in the release tag; it names the zip, and the copy in SKILL.md's frontmatter
 # (metadata.version) is written here, from VERSION.
 
@@ -24,7 +25,7 @@ lint:
 build: lint
 	@rm -rf dist && mkdir -p dist/$(SKILL)
 	@cp -R reference dist/$(SKILL)/
-	@cp README.md ../LICENSE dist/$(SKILL)/
+	@cp ../LICENSE dist/$(SKILL)/
 	@awk -v v='$(VERSION)' '/^---$$/ { fence++ } fence == 1 && /^  version:/ { print "  version: \"" v "\""; next } { print }' \
 		SKILL.md > dist/$(SKILL)/SKILL.md
 	@cd dist && zip -qr $(SKILL)_skill-$(VERSION).zip $(SKILL) && rm -rf $(SKILL)

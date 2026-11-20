@@ -12,12 +12,12 @@ fail=0
 say() { printf '%s\n' "$*" >&2; }
 bad() { say "FAIL: $*"; fail=1; }
 
-# What ships: SKILL.md, README.md and reference/*.md, with the repository's
-# LICENSE. Everything else in this folder is a repository concern and stays out
-# of the zip.
+# What ships: SKILL.md and reference/*.md, with the repository's LICENSE.
+# README.md is read in the repository, before installing; it and everything else
+# in this folder stay out of the zip.
 ships() {
 	case "$1" in
-	SKILL.md | README.md | reference/*.md) return 0 ;;
+	SKILL.md | reference/*.md) return 0 ;;
 	*) return 1 ;;
 	esac
 }

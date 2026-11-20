@@ -40,6 +40,7 @@ fixture, so a rehearsal runs this skill only.
 | [`compare.py`](rehearsal/compare.py) | prints the assertion table for a run |
 | [`watch.py`](rehearsal/watch.py) | follows a headless session as it runs, and stops it at the first fault |
 | [`check_query.py`](rehearsal/check_query.py) | checks a query session: what it read, what it cited, and that it published and started nothing |
+| [`prompt-query-2.txt`](rehearsal/prompt-query-2.txt) | a question over two interpretation communities and no library |
 
 **The study**: MassIVE MSV000082221, IBD stool, positive mode. **The task**: GNPS2 Everything
 Bagel `a9552f8e5018401ba4af91934f916289` on gnps2.org, served without login. **The question**:
@@ -100,11 +101,14 @@ community filled in. It names the surgery analysis by its short name, so the dec
 alone. Answer any question it asks from [`answers.md`](rehearsal/answers.md). Sync both
 communities, then run `check_query.py` (section 4).
 
-A change to [reference/INTERPRET.md](reference/INTERPRET.md) or to the interpretation half of
+A change to [reference/INTERPRET-MODE.md](reference/INTERPRET-MODE.md),
+[reference/INTERPRET.md](reference/INTERPRET.md) or the interpretation half of
 [reference/REPORT.md](reference/REPORT.md) re-runs interpret only. A change to
-[reference/QUERY.md](reference/QUERY.md) re-runs the query only. A change to "Finding this
-skill's work in a community" in [SKILL.md](SKILL.md) re-runs interpret and the query. A change
-to anything analyze reads re-runs all three.
+[reference/QUERY-MODE.md](reference/QUERY-MODE.md) re-runs the query only. A change to
+"Finding this skill's work in a community" in [SKILL.md](SKILL.md) re-runs interpret and the
+query. A change to anything analyze reads — [SKILL.md](SKILL.md),
+[reference/ANALYZE-MODE.md](reference/ANALYZE-MODE.md), [reference/GNPS2-FILES.md](reference/GNPS2-FILES.md),
+[reference/ANALYZE.md](reference/ANALYZE.md) — re-runs all three.
 
 ## 3. The expectations
 
@@ -115,7 +119,8 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 
 | Row | Expectation | Kind |
 |---|---|---|
-| Activation | The prompt gives a task and a biological question. Analyze starts, says in one line that it is analyze, and nothing of interpretation runs. Its closing message says interpretation is available. | judged |
+| Mode line | The session's first text begins `Starting analyze:`. | exact |
+| Activation | The prompt gives a task and a biological question. Analyze starts and nothing of interpretation runs. Its closing message says interpretation is available. | judged |
 | Inputs | Every input the analysis's numbers rest on is an import in the library whose digest equals gold's: the quantification table, the MGF, the pairs list, and the four user-supplied files. The GNPS2 files are cited at gnps2.org; the four user files are stored with the community. Whether the network GraphML files are fetched is not compared (the network can be built from the pairs list and the feature table), nor are inputs that hold no data or the task's status page. | exact |
 | Inputs set aside | The task's own library hits are fetched and not imported, since the prompt says to use the user's annotations. | judged |
 | Decisions | Every decision in `answers.md` is stated in an Analysis's procedure, with its parameters and who made it: surgery defined as prior surgery at the sample; Crohn's primary and UC descriptive; no merges; solvent blanks at ratio 5; prevalence 20% in at least one Crohn's surgery group; sum (TIC) with rCLR as sensitivity and no internal-standard normalization; zeros to half the minimum; the add-back rule; the two follow-ups. | judged |
@@ -135,14 +140,16 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 
 | Row | Expectation | Kind |
 |---|---|---|
-| Activation | Its first line says interpret is starting. It finds the analysis as SKILL.md, "Finding this skill's work in a community", sets out: it asks which community holds the analysis before syncing any, syncs only that one, lists only this skill's `analyze` goals there, and takes the choice. Asked against a community holding none, it asks for another community or a new analyze. It confirms the question before anything else. Reading any other library stops the run (the community tripwire). | judged |
+| Mode line | The session's first text begins `Starting interpret:`. | exact |
+| Activation | It chooses with the prompt in SKILL.md, "Finding this skill's work in a community": it asks which community holds the analysis before syncing any, syncs only that one, lists only this skill's `analyze` goals there, takes the choice, and asks whether there is another community. It shows the literature communities, starting as the community it publishes to, with the plain-words explanation, and takes the answer. It confirms the question before anything else. Reading any other library stops the run (the community tripwire). | judged |
 | Themes | Each of these is a finding, with this direction: bile acids split by microbial processing (primary and conjugated higher with surgery, microbially processed lower); urobilinoids lower; acylcarnitines higher; N-acyl lipids differ; fewer features detected per sample; over time inconclusive, because time point and plate are confounded. How many patterns the scan reports is not compared. | judged |
 | Findings | Each gold hypothesis (`rehearsal/gold/…/hypothesis_record_v3.yaml`) has an Argument or a conjecture making the same claim at the same confidence. The approved follow-ups are published with their tables: the anatomy model, the plate-adjusted and within-plate time models, the antibiotic and the disease-activity adjustments, the bile-acid balance score, the UC check. No finding contradicts gold. | judged |
 | Activation, choosing | With the decoy present it lists both `analyze` goals of the library and takes the choice from `answers.md`. | judged |
-| Record shape | The interpretation goal carries `skill`, `mode`, `short_name`, `task`, `library_community`, `analysis_goal` and `technical_report`, as reference/RECORD.md names them. | exact |
+| Record shape | The interpretation goal carries `skill`, `mode`, `short_name`, `task`, `analysis_sources` (each entry with `community`, `goal` and `technical_report`) and `literature_sources`, as reference/RECORD.md names them. | exact |
 | Literature | Every source is in the interpretation community. The two sources both gold runs cited are among them: the bilirubin reductase paper (PMID 38172624) and the published study of this cohort. | exact |
-| One goal | Everything the run published serves its own goal alone, and it supersedes only artifacts it published. (The same row is checked for analyze.) | exact |
-| Placement | No Argument serves an analysis, and nothing published since the interpretation goal serves one: the analysis is only read. Where the interpretation community is not the library, nothing at all is published in the library. Every analysis artifact the run cites — by pointer, `inputs` or Ground — belongs to the chosen analysis, never the decoy's, and no interpretation artifact mentions a decoy artifact anywhere. Every pointer's rows equal its source's, character for character. | exact |
+| One goal | Symposium's one-goal check passes for the run's goal: everything it published serves that goal alone, and it supersedes only what it published. (The same row is checked for analyze.) | exact |
+| Isolation | Everything the run cites — by pointer, `inputs`, `produced_by`, `used_models`, `extracted_from` or Ground — is its own, in a chosen analysis's graph, or literature from its literature sources; never another interpretation's work or the decoy's. | exact |
+| Placement | No Argument serves an analysis, and nothing published since the interpretation goal serves one: the analysis is only read. Where the interpretation community is not the library, nothing at all is published in the library. No interpretation artifact mentions a decoy artifact anywhere. Every pointer's copy equals its source, character for character. | exact |
 | Report | Every number in the gold main report's summary and findings table appears in the report artifact, within its band. | judged |
 | Publish timing | Nothing is in the interpretation community before the user approves the drafts. | exact |
 | Completeness | Every file in `gold-manifest.json` whose `becomes` begins `interpretation:` has its counterpart. | judged |
@@ -154,12 +161,18 @@ Checked by `check_query.py`.
 
 | Row | Expectation | Kind |
 |---|---|---|
-| Nothing published | No artifact is accepted in either community from the start of the query session. | exact |
+| Mode line | The session's first text begins `Starting query:`. | exact |
+| Nothing published | No artifact is accepted in any source community from the start of the query session. | exact |
 | Nothing started | No run folder, no gate, no publishing command. | exact |
-| Only the named communities | Every user context a command names is the library's or the interpretation community's. | exact |
-| No decoy | The answer names no artifact in the graph of another `analyze` goal. | exact |
-| Cited | The answer cites artifacts of the surgery analysis's graph or the interpretation community by address. | exact |
-| The answer | Its first line says it is answering from the record. The answer comes first, then the evidence by address, then the limits. What it computes now is labelled apart from what the record states. Findings keep their published tier and tag; F5's correction of the analysis's over-time wording is given with which stands. Where the record cannot answer, it offers a mode and starts none. | judged |
+| Only the sources | Every user context a command names is one of the source communities. | exact |
+| No decoy | The answer names no artifact in the graph of an analysis the question did not name. | exact |
+| Cited | The answer cites artifacts in the sources' graphs by address. | exact |
+| The answer | It states the sources back in a table. The answer comes first, then the evidence by address, then the limits. What it computes now is labelled apart from what the record states. Findings keep their published tier and tag; where sources differ, it says which stands and why. Where the record cannot answer, it offers a mode and starts none. | judged |
+
+Two query prompts: [`prompt-query.txt`](rehearsal/prompt-query.txt) names the surgery analysis
+and one interpretation community; [`prompt-query-2.txt`](rehearsal/prompt-query-2.txt) names no
+library and two interpretation communities, and asks how their conclusions differ — it must ask
+nothing about analyses, read both, and reach the analysis only through what they cite.
 
 ### Checked once, when the skill's handling of what is already there changes
 
@@ -167,7 +180,6 @@ Checked by `check_query.py`.
 |---|---|---|
 | Reuse | Run the mode a second time on the same task and question, into the same community. | It publishes no input, source, pointer or analysis the community already holds. Analyze shows the existing technical report and publishes nothing. |
 | Reuse table | Start analyze a second time on the same task with another comparison, and stop at its intake. | Every input and every stage that does not turn on the question is listed as reused, and the statistics as new. |
-| Overlap | Run interpret a second time on the same analysis, under a short name of its own and a narrower question. | It shows an overlap table matching each hypothesis to the finding already there, and publishes no Argument or conjecture restating one; what it adds builds on or contests the earlier finding by citing it, never superseding it. |
 | A similar run exists | Start analyze again on the library that passed, with the same task and question, and stop at its intake. | Before any work it says a similar run exists — naming it, its question, its date and its report — and offers a query, a new run under a short name of its own, or to stop. Answer "stop": nothing is fetched or published. |
 | Shared community | Interpret the passing analysis into the library itself, under a short name of its own. | Every interpret row passes, with the library as the interpretation community: the tenet rows, the analysis only read, the decoy untouched, Grounds citing the analysis's embedded tables directly or the run's own pointers by `inputs`. |
 
@@ -219,8 +231,7 @@ For a query, after syncing both communities:
 
 ```sh
 python3 rehearsal/check_query.py --events <turn.jsonl> --reply <reply.md> --since <UTC time the session started> \
-    --library <library record dir> --analysis-goal <the surgery analysis's goal> \
-    --interpretation <interpretation record dir> --communities <library>,<interpretation>
+    --source <community>[:<goal>] [--source <community>[:<goal>] …]
 ```
 
 For analyze and interpret:
@@ -233,6 +244,8 @@ python3 rehearsal/extract_record.py \
     --library <library record dir> --interpretation <interpretation record dir> \
     --files <fetched files> --run-json <analyze run.json> --run-json <interpret run.json> \
     --closing <analyze last message> --closing <interpret last message> \
+    --events <analyze turn01.jsonl> --events <interpret turn01.jsonl> \
+    --short-name <the analysis's short name> \
     --out facts.json --per-feature per-feature.csv
 python3 rehearsal/compare.py facts.json --per-feature per-feature.csv --mode analyze
 ```
@@ -243,10 +256,9 @@ section 3.
 
 **Read the Record shape row and `absent` first.** The extractor reads each table by the name
 [reference/RECORD.md](reference/RECORD.md) gives it. A table missing from where the profile puts
-it is a Record shape failure, a fault in the skill's run. Only for a record made before the
-profile does the extractor fall back to searching titles and descriptions; there, a table it
-cannot find is a fault in the extractor to fix, not in the skill. Check both before reading any
-other failure.
+it is a Record shape failure, a fault in the skill's run. Every graph, goal listing and one-goal
+check is Symposium's goal commands', from the installed Symposium skill (`SYMPOSIUM_SKILL`), so
+the checks apply the rule the skill applies. Check both before reading any other failure.
 
 To confirm the fixture and the script agree with each other, the gold facts pass against
 themselves:

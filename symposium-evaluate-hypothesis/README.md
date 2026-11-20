@@ -31,6 +31,8 @@ the steps: how to install skill in agent.
 The Symposium skill this one needs installs the same way:
 [Installing Skill](https://github.com/ndexbio/symposium/blob/main/README.md#installing-skill).
 
+This README is read here, in the repository; the zip holds what the agent reads.
+
 ## What a run looks like
 
 Say what you want — a hypothesis, where its corpus is, and that you want it evaluated in Symposium.

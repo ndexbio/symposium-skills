@@ -27,6 +27,9 @@ Each Symposium skill ships as a zip file attached on a Github release:
 
 Download `<skill>_skill-<version>.zip` from the Github release of the skill you want. The zip
 follows the standard [Agent Skills](https://agentskills.io) format and is usable by any skills compatible agent. 
+It holds what the agent reads — the skill's `SKILL.md`, its `reference/` documents and any
+`scripts/` — and the licence. Each skill's README is documentation for people, read here in the
+repository before installing, and is not in the zip.
 
 All skills here requires the `symposium` skill be installed first as prerequisite, which installs the same way.
 
