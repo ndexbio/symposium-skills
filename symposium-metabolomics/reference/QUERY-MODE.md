@@ -11,8 +11,9 @@ artifact, no file, no Message. What all modes share is in [SKILL.md](../SKILL.md
 
 ## 1. Say what is starting
 
-Your first message begins `Starting query:`, then the question in brief and the sources it will
-read where they are known. Write nothing before it.
+Before any tool call, write one line, from the request alone: `Starting query:`, then the
+question in brief and the sources it will read where they are known
+([SKILL.md](../SKILL.md)).
 
 ## 2. Gather the sources
 

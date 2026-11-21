@@ -118,6 +118,10 @@ publishes into the eval community. The corpus is the whole of its evidence. Each
 on is copied into the eval community exactly as the corpus holds it, with a link back, so every
 quotation in the evaluation can be checked there.
 
+## Authors
+
+Original author: UC San Diego Trey Ideker Lab. Contributing author: Shawn Reuland.
+
 ---
 
 Releases and what each changed:

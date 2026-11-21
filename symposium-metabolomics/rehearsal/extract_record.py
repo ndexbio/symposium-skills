@@ -242,6 +242,9 @@ def per_feature(table, out_csv):
     c_fc = exact(r"primary_log2fc", r"(baseline|base|b)_log2_?fc(_surg(ery)?_vs_none)?", r"log2_?fc") or L.col(r0, "baseline log2fc")
     c_q = exact(r"primary_q", r"(baseline|base|b)_q(_filtered)?(_family)?", r"q(_value)?") or L.col(r0, "baseline q")
     c_p = exact(r"primary_p", r"(baseline|base|b)_(raw_)?p(_raw)?", r"p(_raw|_value)?") or L.col(r0, "baseline p")
+    c_ib = exact(r"interaction_beta", r"(mm_)?int(eraction)?_b(eta)?")
+    c_ip = exact(r"interaction_p(_raw)?", r"(mm_)?int(eraction)?_p(_raw)?")
+    c_iq = exact(r"interaction_q(_filtered)?", r"(mm_)?int(eraction)?_q(_filtered)?")
     keep = [(r[c_id], r.get(c_fc, ""), r.get(c_p, "") if c_p else "", r.get(c_q, "")) for r in table]
     if out_csv:
         with open(out_csv, "w", encoding="utf-8", newline="") as f:
@@ -261,8 +264,20 @@ def per_feature(table, out_csv):
         except ValueError:
             return 0.0
 
+    # the surgery x time interaction: its count at q < 0.05 sits on a step-up cliff, so the
+    # features with the smallest p-values are recorded for comparison, with their direction
+    inter = None
+    if c_ip and c_ib:
+        ranked = sorted((r for r in table if lt(r.get(c_ip, ""), 2)), key=lambda r: float(r[c_ip]))
+        inter = {
+            "columns_used": {"beta": c_ib, "p": c_ip, "q": c_iq},
+            "q_lt_0.05": sum(lt(r.get(c_iq, ""), 0.05) for r in table) if c_iq else None,
+            "top20": [{"row_id": str(r[c_id]).strip(), "p": float(r[c_ip]), "sign": 1 if val(r[c_ib]) > 0 else -1}
+                      for r in ranked[:20]],
+        }
     return {
         "columns_used": {"id": c_id, "effect": c_fc, "p": c_p, "q": c_q},
+        "interaction": inter,
         "features": len(keep),
         "q_lt_0.05": sum(lt(k[3], 0.05) for k in keep),
         "higher_in_surgery_at_q05": sum(lt(k[3], 0.05) and val(k[1]) > 0 for k in keep),

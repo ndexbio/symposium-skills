@@ -13,7 +13,6 @@ frontmatter, as `metadata.version`. The repository's
 - **The README stays in the repository.** The zip holds what the agent reads: `SKILL.md`,
   `reference/` and the licence. The README is documentation for people, read here before
   installing.
-- **Authorship.** The frontmatter names the author, UC San Diego Trey Ideker Lab; its README credits Shawn Reuland as contributing author.
 
 ## 0.2.0 — 2026-11-13
 

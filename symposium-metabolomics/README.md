@@ -216,8 +216,8 @@ python3 scripts/qcrsc.py selftest
 
 ## Authors
 
-Built from the metabolomics interpretation skillset v4.3 by Hannah Heath, PhD. Contributing
-author: Shawn Reuland.
+Original author: Hannah Heath, PhD, UC San Diego, Dorrestein Lab. Contributing author: Shawn
+Reuland.
 
 ## Licence
 

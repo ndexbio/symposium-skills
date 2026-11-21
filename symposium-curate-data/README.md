@@ -112,7 +112,7 @@ artifact.
 
 ## Authors
 
-Contributing author: Shawn Reuland.
+Original author: UC San Diego Trey Ideker Lab. Contributing author: Shawn Reuland.
 
 ---
 

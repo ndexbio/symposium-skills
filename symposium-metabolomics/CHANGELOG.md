@@ -7,10 +7,9 @@ frontmatter, as `metadata.version`. The repository's
 
 ## 0.1.0 — 2026-11-17
 
-The first version. Built from the metabolomics interpretation skillset v4.3 by Hannah Heath, PhD,
-which kept its work as versioned local files; this skill keeps it in Symposium community records.
-Contributing author: Shawn Reuland. The frontmatter names the author, UC San Diego Trey Ideker
-Lab. The README is read in the repository and is not in the zip.
+The first version. Built from the metabolomics interpretation skillset v4.3, which kept its work
+as versioned local files; this skill keeps it in Symposium community records. The README is read
+in the repository and is not in the zip.
 
 ### What it provides
 

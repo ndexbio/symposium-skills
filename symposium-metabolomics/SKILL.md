@@ -9,8 +9,12 @@ metadata:
 
 # Metabolomics in a Symposium community
 
-**Your first message to the user begins with `Starting <mode>: <what, on what>` — `Starting
-analyze:`, `Starting interpret:` or `Starting query:`. Write nothing before it.**
+**Before any tool call — before opening another file or running anything — write one line,
+from the request alone:
+`Starting analyze: task <task ID> into <community>`,
+`Starting interpret: <analyses> into <community>` or
+`Starting query: <the question in brief>`.
+Where a part is not given yet, write `not chosen yet`.**
 [Which mode a request starts](#which-mode-a-request-starts) says how to choose.
 
 Three modes. **Analyze** takes one GNPS2 Everything Bagel task and a question, and leaves in a
@@ -153,7 +157,7 @@ for another, suggesting one. Resuming the run's own goal after an interruption i
 
 ## The run, and its working file
 
-A run is kept as Symposium sets out for a skill built on it: its folder, its working file, which
+A run is kept as Symposium's `RUNS.md` sets out for a skill built on it: its folder, its working file, which
 run this agent session is working, who each command runs as, and the gate. Read that before
 anything else, and follow it as written. What is this skill's own:
 
@@ -186,6 +190,10 @@ install it alongside this one.
 **The Symposium in place has to say how a skill built on it keeps a run, and how goals and their
 graphs are read.** Its own routing of what to read says whether it does. Where it does not, tell
 the user to update it from the same releases page before going on.
+
+**Then read Symposium's `RUNS.md` before you fetch or write anything.** The run's folder, its
+working file and the pointer to the run this session works are made as `RUNS.md` says, before the
+first file is fetched.
 
 **Python**, with numpy, pandas, scipy 1.10 or later, a plotting library and a library that
 writes PDF, for analyze and interpret. Check by importing them. Where one is missing, say which

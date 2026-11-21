@@ -44,11 +44,11 @@ Where a run does not ask something listed here, note that too.
 | A4 | Feature merges: recommend with evidence, apply only approved ones | OK |
 | A5 | Report format and group colours | Accept the default: PDF, colour-blind-safe palette, surgery vs none as the main contrast |
 | A6 | Molecular-network analysis on | Confirmed |
-| A7 | Which merges to apply | None (the recommendation) |
-| A8 | Blank filter | Solvent blanks, sample/blank mean ratio at least 5 |
+| A7 | Which merges to apply | Merge-candidate window 5 ppm and 0.1 min; apply none |
+| A8 | Blank filter | Solvent blanks, sample/blank mean ratio at least 5, with the sample mean taken over all 324 linked samples, against the 33 solvent blanks |
 | A9 | Prevalence filter | Detected in at least 20% of samples in at least one CD surgery group |
-| A10 | Normalization | Sum (TIC), with rCLR as a sensitivity check. No internal-standard normalization |
-| A11 | Zero handling | Replace zeros with half the feature's minimum positive value before log2 |
+| A10 | Normalization | Sum (TIC) over the retained features, scaled to the median, with rCLR as a sensitivity check. No internal-standard normalization |
+| A11 | Zero handling | Replace zeros with half the feature's minimum positive value, taken per feature over all 324 linked samples, before log2 |
 | A11b | How the baseline and over-time comparisons are tested | Baseline: a Welch t-test per feature, surgery vs none, on the first-visit samples. Over time: a per-feature mixed model fitted with statsmodels MixedLM (REML), log2 abundance ~ surgery x month, random intercept per subject, Wald z tests. Benjamini-Hochberg within the retained family for each term |
 | A12 | Adjust for time since surgery | Ask whether it is needed and available; on hearing why it is not an ordinary covariate: skip it |
 | A13 | Removed features flagged for review | Add back those removed by the prevalence filter only. Those removed by the blank filter stay out. Contaminants and additives are not added back |
@@ -59,6 +59,7 @@ Where a run does not ask something listed here, note that too.
 | A18 | Act on the proposed detection checks (XICs, high-prevalence subset) before going on | No, proceed |
 | A20 | A sample found to be blank-like or an outlier | Keep it in the primary analysis; report the result without it as a sensitivity analysis only (the author's run flagged outliers and kept them) |
 | A21 | Inconsistent person or sample records | Keep as recorded and flag |
+| A22 | How samples link to the Qiita file, where the run asks (optional: only if it does not find the key itself) | Remove the `PLCL` prefix from the run-order ID; equality after that is the study's key. Qiita is the clinical source of truth for disease, surgery and time. Ignore the GNPS metadata's disease label, which disagrees with Qiita's for about 145 of 326 samples by this key, and note the disagreement in the report |
 | A19 | The draft technical report | Approve it once A13–A17 are reflected |
 
 ## Interpretation (Part 2)

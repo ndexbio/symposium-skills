@@ -207,8 +207,17 @@ def main():
               ">= 0.99", None if sign is None else round(sign, 4))
     else:
         t.tol("analyze", "Statistics: per-feature table compared with gold", False, f"{len(A)} features", "no per-feature table given or no feature in common")
-    t.judged("analyze", "Statistics: 16 features with a surgery x time interaction at q < 0.05", 16,
-             r.get("interaction_q05") or "read it from the report")
+    # the interaction count at q < 0.05 sits on a step-up cliff (gold's 16th feature has q 0.049,
+    # the next ones 0.05-0.06), so the features are compared, not the count
+    gi, ri = gp.get("interaction") or {}, rp.get("interaction") or {}
+    rid = lambda x: str(x).strip().removesuffix(".0")
+    top = {rid(f["row_id"]): f["sign"] for f in ri.get("top20") or []}
+    agree = [f["row_id"] for f in gi.get("features_q05") or [] if top.get(rid(f["row_id"])) == f["sign"]]
+    t.tol("analyze", "Statistics: of gold's 16 interaction features, 14 or more are among the run's 20 smallest "
+          "interaction p-values, with the same direction", len(agree) >= 14 if top else False,
+          f"{len(gi.get('features_q05') or [])} features at q < 0.05",
+          f"{len(agree)} of them in the run's top 20 (run's count at q < 0.05: {ri.get('q_lt_0.05')})" if top
+          else "no interaction p and beta columns in the run's results table")
 
     # ------------------------------------------------------------------ analyze: detection, network
     gd = sorted(v["features"] for v in (g["detection_rate_bins"] or {}).values())

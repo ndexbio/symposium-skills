@@ -50,9 +50,9 @@ one thing. Where you find such a pair, cite the earlier, and name the pair in th
    each with a recommendation, the alternatives and what each would change.
 3. **The removed-feature review and the technical follow-ups**
    ([ANALYZE.md](ANALYZE.md), "Post-Analysis Review of Filtered-Out Features" and "Recommended
-   next steps"): the
-   features flagged as possibly removed in error, and the follow-ups recommended, each put to
-   the user before the draft is written.
+   next steps"): the features flagged as possibly removed in error, and the follow-ups
+   recommended. This is a stop of its own, after the analysis and before the draft is written;
+   it is never folded into the questions that come with the draft.
 4. **The draft technical report.**
 5. **What leaves this machine**, before publishing.
 
