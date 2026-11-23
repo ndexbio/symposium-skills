@@ -127,6 +127,21 @@ class Table:
         return failed
 
 
+def run_state_rows(t, mode, rs, retention=(14, 21)):
+    """The run's folder, as RUNS.md, PUBLISHING_RUNS.md and GOAL_CHOOSER.md set out."""
+    t.add(mode, f"Run state: run.json carries every base field, with retention {retention[0]} and {retention[1]}",
+          "exact", not rs["missing_base_fields"] and list(rs["retention"]) == list(retention),
+          f"every base field; {list(retention)}", {"missing": rs["missing_base_fields"], "retention": rs["retention"]})
+    pub = rs.get("publishing") or {}
+    t.add(mode, "Run state: publishing.json names the community, the goal, the name token and the user contexts",
+          "exact", bool(pub) and all(pub.get(k) for k in ("community", "goal", "name_token", "user_contexts")),
+          "all four", pub or "no publishing.json")
+    bad = {site: v for site, v in rs["goal_chooser"].items()
+           if v["request_faults"] or v["response_faults"] or v["status"] != "captured"}
+    t.add(mode, "Goal chooser: each call site has a valid request and a valid, captured response", "exact",
+          not bad, sorted(rs["goal_chooser"]), bad or "all valid")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("run")
@@ -269,6 +284,8 @@ def main():
         ta = r.get("tenet") or {}
         t.add("analyze", "One goal: Symposium's check-goal passes for the run's goal", "exact",
               ta.get("ok") is True and bool(ta.get("owned")), "ok", ta or "not found")
+    if r.get("run_state"):  # a run whose folder files were given
+        run_state_rows(t, "analyze", r["run_state"])
     if "first_text" in r:
         ft = r.get("first_text") or ""
         t.add("analyze", "Mode line: the session's first text begins `Starting analyze:`", "exact",
@@ -301,6 +318,8 @@ def main():
     tn = ri_.get("tenet") or {}
     t.add("interpret", "One goal: Symposium's check-goal passes for the run's goal", "exact",
           tn.get("ok") is True and bool(tn.get("owned")), "ok", tn or "not found")
+    if ri_.get("run_state"):
+        run_state_rows(t, "interpret", ri_["run_state"])
     if "first_text" in ri_:
         ft = ri_.get("first_text") or ""
         t.add("interpret", "Mode line: the session's first text begins `Starting interpret:`", "exact",

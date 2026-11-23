@@ -16,10 +16,11 @@ What each artifact type is, and how it is built, is Symposium's to say.
 ```
 
 - `<account>` and `<role>`: the publishing member and the publishing role, as Symposium sets out.
-- `<short name>`: the run's, unique in the community: no artifact name the run would publish
-  may already be there. Where one is, the short name is taken; the user gives or accepts
-  another ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist already"). It is
-  never changed without them. Decide it before publishing anything, and record it.
+- `<short name>`: the run's name token, as Symposium's `PUBLISHING_RUNS.md` sets out: it starts
+  as the run's short name and is unique in the community, so no artifact name the run would
+  publish is already there. Where it is taken, the user gives or accepts another
+  ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist already"), and
+  `publishing.json` records it. Settle it before publishing anything.
 - `<topic>`: fixed below for every artifact. Where a topic carries a `<key>`, the key is lowercase
   words joined by underscores.
 - `_v<N>`: `_v1`, then a correction as `_v2` that supersedes it. A run supersedes only artifacts
@@ -38,7 +39,7 @@ question word for word, it carries these properties:
 |---|---|---|
 | `skill` | `symposium-metabolomics` | `symposium-metabolomics` |
 | `mode` | `analyze` | `interpret` |
-| `short_name` | the run's short name | the run's short name |
+| `short_name` | the run's name token | the run's name token |
 | `task` | the GNPS2 task ID and host | the tasks of the analyses it interprets |
 | `analysis_sources` | — | a list, one entry per analysis it interprets, each with `community`, `goal` (the `analyze` goal's name) and `technical_report` (that report's data-server location) |
 | `literature_sources` | — | a list of the literature communities chosen, each `community` or `community:goal`; empty for no cache |

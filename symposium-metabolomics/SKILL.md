@@ -46,8 +46,9 @@ These documents share this vocabulary. It is fixed here.
 | **feature** | one row of the task's quantification table: an m/z, a retention time and an area per sample |
 | **question** | what the user wants to know from the study, in their own words |
 | **mode** | analyze, interpret or query |
-| **run** | one analyze or interpret's work on one question, from its inputs to its accepted report; a query is no run |
-| **goal** | the ResearchGoal a run opens; this skill's goals carry `skill` and `mode` ([reference/RECORD.md](reference/RECORD.md)) |
+| **run** | one mode's work on one question, kept as Symposium sets out for a run ([The run, and its working file](#the-run-and-its-working-file)); an analyze or interpret run publishes, a query run only reads |
+| **goal** | the ResearchGoal an analyze or interpret run opens; this skill's goals carry `skill`, `mode` and `short_name` ([reference/RECORD.md](reference/RECORD.md)) |
+| **call site** | a point where a mode captures communities and goals with Symposium's goal chooser ([Finding this skill's work in a community](#finding-this-skills-work-in-a-community)) |
 | **graph** | a goal and the artifacts that belong to it, as Symposium defines it ([Finding this skill's work in a community](#finding-this-skills-work-in-a-community)) |
 | **library community** | a community that holds an analysis; any community holding an `analyze` goal is one |
 | **interpretation community** | the community an interpret run publishes into, chosen by the user: any community, a library included, or a new one |
@@ -73,7 +74,7 @@ Choose the mode from what the user asked for and supplied, and start nothing sil
 | says none of these clearly | ask, with a list: each free run to resume, a new analysis, a new interpretation, a question about published work |
 
 **Query answers from the record and starts nothing.** It reasons over only the data it finds in
-the communities and goals the user chooses, keeps no run and publishes nothing. Where a question
+the communities and goals the user chooses, and publishes nothing. Where a question
 needs new work, it says which mode would do it and offers it.
 
 **Analyze never starts interpret.** Its closing message ends by saying interpretation is
@@ -99,48 +100,81 @@ its own:
 - **How a cited artifact was made** — its producer and inputs — is asked of Symposium only for
   that one artifact, when the work needs it.
 
-**Choosing communities and goals.** Every place a mode needs a community or a goal runs this
-prompt, with that place's row of the table below, and restates none of it:
+**Choosing communities and goals.** Every community and goal a mode needs is captured with
+Symposium's goal chooser, at one of the call sites below. At a call site the mode writes the call
+site's request, as given below with `user_provided` holding what the user's prompt names, to
+`goal_chooser.<call site>.request.json` in the run's folder; runs `/symposium goal-chooser capture
+--skill symposium-metabolomics --call-site <call site>`; and reads what was captured, wherever it
+needs it, with `/symposium goal-chooser response --skill symposium-metabolomics --call-site <call
+site>`. What each mode does with what was captured is in its own document. Say which community and
+goal each thing found comes from.
 
-1. Have Symposium list the communities the user can reach, with the access each user context
-   has; ask which, or use the one the user named; offer a new one where the row allows it.
-   Sync the chosen community only, and read no other.
-2. In it, list this skill's goals of the row's mode, each with its `short_name`, `task`,
-   question and the date it was accepted, and ask which, or use the ones the user named.
-3. Where the row allows more than one community, ask whether there is another, and repeat.
-4. Where none is listed, say so, and offer another community, or what the row offers instead.
+`analyze.output` — the library the analysis publishes to:
 
-| Where | Goals listed | Communities | Goals per community | Also allowed |
-|---|---|---|---|---|
-| analyze: where it publishes | none | exactly one | — | a new community |
-| interpret: its analyses | `analyze` | one or more | one or more | none listed: offer analyze |
-| interpret: where it publishes | none | exactly one | — | a new community; a library itself |
-| interpret: literature communities | `interpret` | zero or more; starts as the community it publishes to | zero or more (zero = every goal) | none: no cache |
-| query: analysis sources | `analyze` | zero or more | zero or more (zero = every goal) | — |
-| query: interpretation sources | `interpret` | zero or more | zero or more (zero = every goal) | — |
+```json
+{"call_site": "analyze.output", "purpose": "the library community the analysis publishes to",
+ "skill": "symposium-metabolomics", "access": "publish", "communities": "exactly_one",
+ "new_community": true, "goals_per_community": "none"}
+```
 
-Where a request names more than its row allows, say so and ask which. A lookup only reads: it
-publishes nothing and starts nothing. Say which community and goal each thing it found comes
-from.
+`interpret.analyses` — the analyses an interpretation reads:
+
+```json
+{"call_site": "interpret.analyses", "purpose": "the analyses to interpret",
+ "skill": "symposium-metabolomics", "goal_filter": {"mode": "analyze"}, "access": "read",
+ "communities": "one_or_more", "new_community": false, "goals_per_community": "one_or_more",
+ "when_no_matching_goals": "another community, or a new analyze run"}
+```
+
+`interpret.output` — the community the interpretation publishes to:
+
+```json
+{"call_site": "interpret.output", "purpose": "the community the interpretation publishes to",
+ "skill": "symposium-metabolomics", "access": "publish", "communities": "exactly_one",
+ "new_community": true, "goals_per_community": "none"}
+```
+
+`interpret.literature` — the literature communities, with `preset_communities` holding the
+community `interpret.output` captured:
+
+```json
+{"call_site": "interpret.literature", "purpose": "the literature communities used as a cache",
+ "skill": "symposium-metabolomics", "goal_filter": {"mode": "interpret"}, "access": "read",
+ "communities": "zero_or_more", "new_community": false, "goals_per_community": "zero_or_more",
+ "preset_communities": ["<the community interpret.output captured>"]}
+```
+
+`query.analyses` and `query.interpretations` — a query's sources:
+
+```json
+{"call_site": "query.analyses", "purpose": "the analyses the question draws on",
+ "skill": "symposium-metabolomics", "goal_filter": {"mode": "analyze"}, "access": "read",
+ "communities": "zero_or_more", "new_community": false, "goals_per_community": "zero_or_more"}
+```
+
+```json
+{"call_site": "query.interpretations", "purpose": "the interpretations the question draws on",
+ "skill": "symposium-metabolomics", "goal_filter": {"mode": "interpret"}, "access": "read",
+ "communities": "zero_or_more", "new_community": false, "goals_per_community": "zero_or_more"}
+```
 
 ## One goal per run
 
-A run follows Symposium's one goal per run: it opens a goal of its own, everything it publishes
-serves that goal alone, it supersedes only what it published, and it reuses other goals' work
-only by citing it. In this skill's terms: where a run shows that another run's work is wrong, the
-correction is this run's own finding, citing what it corrects. Before a run closes, have
-Symposium check that its goal keeps the rule.
+An analyze or interpret run publishes as Symposium's `PUBLISHING_RUNS.md` sets out: one
+community and one goal per run, its user contexts, and the gate. In this skill's terms: where a run
+shows that another run's work is wrong, the correction is this run's own finding, citing what it
+corrects.
 
 ## A run is new, or it is said to exist already
 
-Before any work, once the community is chosen and its goals listed, compare the run asked for
-with the goals of its mode there:
+Before any work, once the goal chooser has captured the community the run publishes to, have
+Symposium list that community's goals of the run's mode, and compare the run asked for with them:
 
 | Mode | A similar run exists when a goal there has |
 |---|---|
 | analyze | the same `task`, and a question that asks the same thing, judged by its meaning, not its wording |
 | interpret | the same set of analyses in `analysis_sources`, and a question that asks the same thing, judged the same way |
-| either | the same `short_name` |
+| either | the same `short_name`: the run's name token ([reference/RECORD.md](reference/RECORD.md)) |
 
 Where one does, stop before anything else and say so: a similar run exists — its short name, its
 question, the date it was accepted, and its report — and this skill does not run a mode again
@@ -152,31 +186,36 @@ over an existing goal. Offer:
    again.
 3. **Stop.**
 
-A short name is never changed without the user: where the one chosen is taken, say so and ask
-for another, suggesting one. Resuming the run's own goal after an interruption is not a new run.
+Where the run's name token is taken in that community, say so and ask the user for another,
+suggesting one; `publishing.json` records it, as `PUBLISHING_RUNS.md` sets out. Resuming the run's
+own goal after an interruption is the same run.
 
 ## The run, and its working file
 
-A run is kept as Symposium's `RUNS.md` sets out for a skill built on it: its folder, its working file, which
-run this agent session is working, who each command runs as, and the gate. Read that before
-anything else, and follow it as written. What is this skill's own:
+Every mode keeps a run as Symposium's `RUNS.md` sets out, with its `run` commands; an analyze or
+interpret run also publishes as `PUBLISHING_RUNS.md` sets out. What is this skill's own:
 
-- **The skill's directory** is `<user home>/.symposium-metabolomics/`.
-- **A run is one mode**, named for the community it publishes to and its short name.
-- **The short name** is a few key words of the study and the question, lowercase, joined by
-  underscores, unique in the community as [reference/RECORD.md](reference/RECORD.md) sets out.
-- **Its goals are marked** with `skill` and `mode` ([reference/RECORD.md](reference/RECORD.md)).
-- **The working file holds**, beyond what every run's does: the mode; the task ID and host; the
+- **What its runs are about**, from which each run's short name is drawn: for analyze, the study
+  and the question; for interpret, the analyses and the question; for a query, the question. A
+  run is one mode.
+- **Starting a run.** When a mode is about to start a new run, draw the short name from the
+  user's prompt and run `/symposium run start --skill symposium-metabolomics --short-name
+  <short_name> --retain-unfinished 14 --retain-finished 21`. At every later sitting of the run,
+  run the same command with the same short name before anything else.
+- **`run.json` holds**, beyond the fields `RUNS.md` sets out: the mode; the task ID and host; the
   question, verbatim; every intake answer and every decision the user made, each with what it
-  decides; the stage reached; for analyze, the reuse table as approved; for interpret, its
-  `analysis_sources` and `literature_sources`, the patterns with their state; the time the user
-  approved the draft, in UTC, as `draft_approved_at`; and, once it is built, the report file's
-  full path as `report_pdf`.
-- **The run's folder holds** fetched copies, the tables, figures and code as they are worked, the
-  draft report, and the report file, until the mode closes; then it keeps only the working file
-  and the report file ([reference/REPORT.md](reference/REPORT.md), "How a Mode Concludes").
-- **A finished run** is one that holds its report file. Choosing it shows the report again.
-- **A query keeps no run** and no working file.
+  decides; for analyze, the reuse table as approved; for interpret, its `analysis_sources` and
+  `literature_sources`, and the patterns with their state; the time the user approved the draft,
+  in UTC, as `draft_approved_at`; and, once it is built, the report file's full path as
+  `report_pdf`. Its `status` is one of `intake`, `analysis`, `draft`, `publishing`, `closed`.
+- **`publishing.json`** holds what `PUBLISHING_RUNS.md` sets out: the community the run publishes
+  to, its goal, its name token, and the user contexts of the publishing member and the gate.
+- **The run's folder holds** its goal-chooser files, fetched copies, the tables, figures and code
+  as they are worked, the draft report, and the report file, until the mode closes; then it keeps
+  `run.json`, `publishing.json`, the goal-chooser files and the report file
+  ([reference/REPORT.md](reference/REPORT.md), "How a Mode Concludes").
+- **A finished run** is one whose report file is built; `/symposium run finish` marks it.
+  Choosing it shows the report again. A query run is finished once its answer is given.
 
 Record each answer the user gives once, and reuse it. Ask nothing twice.
 
@@ -187,13 +226,13 @@ community, no way to reach a data server — the **Symposium skill** is missing,
 required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to
 install it alongside this one.
 
-**The Symposium in place has to say how a skill built on it keeps a run, and how goals and their
-graphs are read.** Its own routing of what to read says whether it does. Where it does not, tell
-the user to update it from the same releases page before going on.
+**The Symposium in place has to have the `run` and `goal-chooser` commands, and document goals
+and their graphs.** `/symposium --help` lists its commands, and its own routing of what to read
+says what it documents. Where either is missing, tell the user to update it from the same releases
+page before going on.
 
-**Then read Symposium's `RUNS.md` before you fetch or write anything.** The run's folder, its
-working file and the pointer to the run this session works are made as `RUNS.md` says, before the
-first file is fetched.
+**Then run `/symposium run start …`** ([The run, and its working file](#the-run-and-its-working-file))
+before you fetch or write anything.
 
 **Python**, with numpy, pandas, scipy 1.10 or later, a plotting library and a library that
 writes PDF, for analyze and interpret. Check by importing them. Where one is missing, say which
@@ -296,7 +335,7 @@ files. In this skill's terms:
   evidence; nobody argues from it.
 - **Code that ran** is held as a file and cited from the Analysis whose procedure it carried
   out.
-- **A file stored with a community carries the run's short name in its own name.**
+- **A file stored with a community carries the run's name token in its own name.**
 - **A request to someone who is not at this terminal** — a file only they have — is a Message
   to them, in the community the run publishes to.
 

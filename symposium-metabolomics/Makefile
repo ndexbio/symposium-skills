@@ -28,6 +28,7 @@ lint:
 
 test:
 	@$(PYTHON) scripts/qcrsc.py selftest
+	@$(PYTHON) rehearsal/test_rehearsal.py
 
 build: lint
 	@rm -rf dist && mkdir -p dist/$(SKILL)

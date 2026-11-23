@@ -125,7 +125,7 @@ Skill  # Technical report: surgery and the stool metabolome (MSV000082221)
        …the report, in full…
 
        Interpretation of this analysis is available when you ask for it.
-       Report file: /Users/you/.symposium-metabolomics/runs/ibd_library-ibd_surgery_metabolome/ibd_surgery_metabolome_analysis_20261117T181502Z_ibd_library.pdf
+       Report file: /Users/you/.symposium-metabolomics/runs/ibd_surgery_metabolome_20261117T170000Z/ibd_surgery_metabolome_analysis_20261117T181502Z_ibd_library.pdf
 ```
 
 ### Worked example: interpret
@@ -147,8 +147,8 @@ Skill  Starting interpret: the surgery analysis in ibd_library, publishing into 
 It closes the same way, with the main report in full and two last lines:
 
 ```
-       Full report file: /Users/you/.symposium-metabolomics/runs/ibd_surgery-ibd_surgery_metabolome/ibd_surgery_metabolome_interpretation_full_20261118T093011Z_ibd_surgery.pdf
-       Report file: /Users/you/.symposium-metabolomics/runs/ibd_surgery-ibd_surgery_metabolome/ibd_surgery_metabolome_interpretation_20261118T093011Z_ibd_surgery.pdf
+       Full report file: /Users/you/.symposium-metabolomics/runs/ibd_surgery_metabolome_interpretation_20261118T080000Z/ibd_surgery_metabolome_interpretation_full_20261118T093011Z_ibd_surgery.pdf
+       Report file: /Users/you/.symposium-metabolomics/runs/ibd_surgery_metabolome_interpretation_20261118T080000Z/ibd_surgery_metabolome_interpretation_20261118T093011Z_ibd_surgery.pdf
 ```
 
 ## From analysis to interpretation

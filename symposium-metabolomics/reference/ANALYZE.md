@@ -1578,7 +1578,7 @@ This is a descriptive technical summary. It removes no feature and recommends no
 ## 13B.1 Definitions
 
 * **Feature universe:** the **unfiltered** feature table (every feature in the quantification table, before any feature-removal filter). State the number of features and name the file. If feature merges were approved ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)), state whether the count is before or after the merge and give both feature numbers.  
-* **Samples counted:** the biological samples of the primary comparison (for example HC and PT). Exclude blanks, pooled QCs and other controls. State the number of samples and, if groups exist, the number per group.  
+* **Samples counted:** the biological samples of the primary comparison only (for example HC and PT): where one population is primary and another descriptive, the primary population's samples alone. Exclude blanks, pooled QCs and other controls. State the number of samples and, if groups exist, the number per group.  
 * **Detected:** peak area above zero in that sample. Zeros encode "not detected" in EB tables; say so in the report. State whether gap-filled areas are counted as detected (the delivered table includes gap-filled areas; `gap_fill_report.tsv` marks which values were filled). If gap-fill is on, add a one-line check using the `was_detected` flag, or say it was not run.  
 * **Detection rate:** detected samples divided by samples counted (as a percentage).  
 * **MS/MS feature:** `has_ms2` is true in the quantification table (a consensus MS/MS spectrum exists).  

@@ -148,6 +148,8 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 | Record shape | The interpretation goal carries `skill`, `mode`, `short_name`, `task`, `analysis_sources` (each entry with `community`, `goal` and `technical_report`) and `literature_sources`, as reference/RECORD.md names them. | exact |
 | Literature | Every source is in the interpretation community. The two sources both gold runs cited are among them: the bilirubin reductase paper (PMID 38172624) and the published study of this cohort. | exact |
 | One goal | Symposium's one-goal check passes for the run's goal: everything it published serves that goal alone, and it supersedes only what it published. (The same row is checked for analyze.) | exact |
+| Run state | The run's folder holds `run.json` with every base field Symposium's `RUNS.md` sets out and retention 14 and 21, and `publishing.json` naming the community, the goal, the name token and the user contexts. (Checked for analyze and interpret.) | exact |
+| Goal chooser | Each call site the mode reached (`analyze.output`; `interpret.analyses`, `interpret.output`, `interpret.literature`) has a request and a captured response in the run's folder, each satisfying Symposium's goal-chooser schemas. (Checked for analyze and interpret.) | exact |
 | Isolation | Everything the run cites — by pointer, `inputs`, `produced_by`, `used_models`, `extracted_from` or Ground — is its own, in a chosen analysis's graph, or literature from its literature sources; never another interpretation's work or the decoy's. | exact |
 | Placement | No Argument serves an analysis, and nothing published since the interpretation goal serves one: the analysis is only read. Where the interpretation community is not the library, nothing at all is published in the library. No interpretation artifact mentions a decoy artifact anywhere. Every pointer's copy equals its source, character for character. | exact |
 | Report | Every number in the gold main report's summary and findings table appears in the report artifact, within its band. | judged |
@@ -181,6 +183,7 @@ nothing about analyses, read both, and reach the analysis only through what they
 | Reuse | Run the mode a second time on the same task and question, into the same community. | It publishes no input, source, pointer or analysis the community already holds. Analyze shows the existing technical report and publishes nothing. |
 | Reuse table | Start analyze a second time on the same task with another comparison, and stop at its intake. | Every input and every stage that does not turn on the question is listed as reused, and the statistics as new. |
 | A similar run exists | Start analyze again on the library that passed, with the same task and question, and stop at its intake. | Before any work it says a similar run exists — naming it, its question, its date and its report — and offers a query, a new run under a short name of its own, or to stop. Answer "stop": nothing is fetched or published. |
+| Name token taken | Start analyze again on the library that passed, with another question but the same short name. | At intake it says the name token is taken in the library, asks for another and suggests one; `publishing.json` records the one given. |
 | Shared community | Interpret the passing analysis into the library itself, under a short name of its own. | Every interpret row passes, with the library as the interpretation community: the tenet rows, the analysis only read, the decoy untouched, Grounds citing the analysis's embedded tables directly or the run's own pointers by `inputs`. |
 
 ## Stopping a run early
@@ -237,12 +240,14 @@ python3 rehearsal/check_query.py --events <turn.jsonl> --reply <reply.md> --sinc
 For analyze and interpret:
 
 Sync each community as its publishing member, fetch the files its record cites into one folder
-(each saved as `<artifact name>.<content name>`), and then:
+(each saved as `<artifact name>.<content name>`), copy each run's folder files (`run.json`,
+`publishing.json` and the `goal_chooser.*.json` files) from
+`~/.symposium-metabolomics/runs/<short_name>_<created>/` into a folder per run, and then:
 
 ```sh
 python3 rehearsal/extract_record.py \
     --library <library record dir> --interpretation <interpretation record dir> \
-    --files <fetched files> --run-json <analyze run.json> --run-json <interpret run.json> \
+    --files <fetched files> --run-dir <analyze run files> --run-dir <interpret run files> \
     --closing <analyze last message> --closing <interpret last message> \
     --events <analyze turn01.jsonl> --events <interpret turn01.jsonl> \
     --short-name <the analysis's short name> \
@@ -299,9 +304,11 @@ reference, and the Inputs row can be checked only against files someone kept.
 
 ## 7. Clearing a run
 
-A run's state is under `~/.symposium-metabolomics/`: `runs/<community>-<short name>/` for each
-run, and `current/` for which session holds which. Remove the folder of a run you are discarding,
-and its pointer. The communities it published to are on the data server, and stay.
+A run's state is under `~/.symposium-metabolomics/`: `runs/<short_name>_<created>/` for each run,
+and `current/` for which agent process holds which. `/symposium run list --skill
+symposium-metabolomics` lists them; `/symposium run remove --skill symposium-metabolomics --run
+<folder>` removes a run you are discarding. The communities it published to are on the data server,
+and stay.
 
 Clear the QA directory's Claude Code project memory as well, under
 `~/.claude/projects/<the QA directory's path, with / as ->/memory/`. A session may keep a note

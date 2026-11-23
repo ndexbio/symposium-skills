@@ -8,12 +8,13 @@ approval, closing — is in [SKILL.md](../SKILL.md); this document holds what is
 
 1. **The task** — its ID, and its host where the user gives one.
 2. **The question.**
-3. **The library community**, chosen with the prompt in [SKILL.md](../SKILL.md), "Finding this
-   skill's work in a community" (row "analyze: where it publishes"): any community where this
-   machine holds a member who can publish, whatever else it holds, or a new one. For a new one,
-   standing up a data server, founding a community and joining it are paths Symposium documents;
-   take the user through them. Then list its `analyze` goals and check that the run is new
-   ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist already").
+3. **The library community**, captured at the call site `analyze.output` ([SKILL.md](../SKILL.md),
+   "Finding this skill's work in a community"). Where the captured community is to be created,
+   found and join it, taking the user through the paths Symposium documents for standing up a
+   data server, founding a community and joining it. Record the library and its user contexts in
+   `publishing.json`, check that the run's name token is free there and that the run is new
+   ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist already"), then open the run's
+   goal there.
 4. **Files the task does not hold** — sample metadata, annotations the user prefers to the
    task's own, the injection order and batch of each run, the internal standards used. Ask for
    each once, where the analysis needs it and the task lacks it.

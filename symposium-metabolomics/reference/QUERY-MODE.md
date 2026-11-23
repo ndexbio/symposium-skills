@@ -6,14 +6,15 @@ what interpretations concluded, or both together, across any number of communiti
 `ibd_surgery`, how strong is the evidence that bile acids change after colectomy?"*
 
 A query answers from the record, by reasoning over the data it finds there and nothing else. It
-never runs analyze or interpret, keeps no run and no working file, and publishes nothing — no
-artifact, no file, no Message. What all modes share is in [SKILL.md](../SKILL.md).
+never runs analyze or interpret, and publishes nothing — no artifact, no file, no Message. Its run
+holds its goal-chooser files. What all modes share is in [SKILL.md](../SKILL.md).
 
 ## 1. Say what is starting
 
 Before any tool call, write one line, from the request alone: `Starting query:`, then the
 question in brief and the sources it will read where they are known
-([SKILL.md](../SKILL.md)).
+([SKILL.md](../SKILL.md)). Then start the query's run, as [SKILL.md](../SKILL.md), "The run, and
+its working file", sets out.
 
 ## 2. Gather the sources
 
@@ -22,12 +23,11 @@ interpretation — and, optionally, the goals named in it. A query has zero or m
 sources and zero or more interpretation sources, and at least one source in all; one community
 can be a source of both kinds.
 
-- **Sources the question names** — a community, a run by short name, task or goal — are taken as
-  named. Where a name matches none of the goals listed, say so and show the list.
-- **For a kind the question refers to without naming where**, run the prompt in
-  [SKILL.md](../SKILL.md), "Finding this skill's work in a community", with the row "query:
-  analysis sources" or "query: interpretation sources".
-- **For a kind the question does not refer to**, ask nothing: none is a valid answer.
+- **For each kind the question refers to**, capture its sources at the call site
+  `query.analyses` or `query.interpretations` ([SKILL.md](../SKILL.md), "Finding this skill's work
+  in a community"), with `user_provided` holding the communities and goals the question names (a
+  run it names by short name or task is the goal carrying that `short_name` or `task`).
+- **Only the kinds the question refers to are captured.** At least one source is needed in all.
 - **Where the answer turns on one goal** (a number, a direction, a verdict) and a source lists
   several, ask which, with the list.
 

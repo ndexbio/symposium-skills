@@ -7,32 +7,31 @@ document holds what is interpret's own.
 
 ## What interpret gathers
 
-Each is chosen with the prompt in [SKILL.md](../SKILL.md), "Finding this skill's work in a
-community", using the row named.
+Each community and goal is captured at a call site, in this order ([SKILL.md](../SKILL.md),
+"Finding this skill's work in a community"), and read back with `/symposium goal-chooser
+response`.
 
-1. **The analyses** (row "interpret: its analyses"): a community, then one or more of its
-   `analyze` goals, then whether there is another community. At least one analysis is required.
-   Where a community lists one analysis, say it is the one used; where it lists none, say so and
-   offer another community or a new analyze. Any access that reads a library will do. Record each
-   as an entry of `analysis_sources`: its community, its goal, and the data-server location of its
-   `technical_report` ([RECORD.md](RECORD.md)).
-2. **The interpretation community** (row "interpret: where it publishes"), and a member of it who
-   can publish: any community this machine can publish to — a library itself, another holding
-   analyses or interpretations, an empty one — or a new one. For a new one, founding it and joining
-   it are paths Symposium documents.
-3. **The literature communities** (row "interpret: literature communities"). It starts as one
-   entry: the community the run publishes to. Show it, and tell the user, in plain words: by
-   default each paper is looked for first among the literature this community's interpretations
-   already hold, before any search; removing that entry means no cache, so every paper is searched
-   for and published fresh; adding another community uses the literature of all its
-   interpretations, or of the ones the user picks from its list. Record the list as
-   `literature_sources`, each entry `community` or `community:goal` ([RECORD.md](RECORD.md)).
+1. **The analyses**, at `interpret.analyses`: one or more `analyze` goals, in one or more
+   communities. Record each as an entry of `analysis_sources`: its community, its goal, and the
+   data-server location of its `technical_report` ([RECORD.md](RECORD.md)).
+2. **The interpretation community**, at `interpret.output`: any community this machine can publish
+   to — a library itself, another holding analyses or interpretations, an empty one — or one to be
+   created. Where it is to be created, found and join it, as Symposium documents. Record it and its
+   user contexts in `publishing.json`, and check that the run's name token is free there.
+3. **The literature communities**, at `interpret.literature`, with the community `interpret.output`
+   captured entered already. Tell the user, in plain words: by default each paper is looked for
+   first among the literature this community's interpretations already hold, before any search;
+   removing that entry means no cache, so every paper is searched for and published fresh; adding
+   another community uses the literature of all its interpretations, or of the ones the user picks
+   from its list. Record `literature_sources` from the response: `community` for a community whose
+   goals were all taken, `community:goal` for each goal chosen ([RECORD.md](RECORD.md)).
 4. **The question.** It is what the user said when asking for interpretation. Where that states
    none and one analysis was chosen, that analysis's question stands; with several, ask for it.
    Either way, confirm it before starting.
 
 Then check that the run is new ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist
-already"), and record everything in the working file.
+already"), record everything in `run.json`, and open the run's goal in the interpretation
+community.
 
 ## What interpret reads
 

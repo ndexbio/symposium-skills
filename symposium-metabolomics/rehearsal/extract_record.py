@@ -2,7 +2,7 @@
 """Extract the facts the rehearsal's assertions read from a run of THIS skill.
 
     extract_record.py --library <record dir> [--interpretation <record dir>]
-                      [--files <dir>] [--run-json <run.json> ...] [--closing <reply.md> ...]
+                      [--files <dir>] [--run-dir <run files> ...] [--closing <reply.md> ...]
                       [--short-name <name>] [--events <turn01.jsonl> ...]
                       --out facts.json [--per-feature out.csv]
 
@@ -63,6 +63,51 @@ def load_record(d, short):
 SYMPOSIUM_SKILL = pathlib.Path(os.environ.get("SYMPOSIUM_SKILL", pathlib.Path.home() / ".claude/skills/symposium"))
 GOALS = SYMPOSIUM_SKILL / "toolchain" / "tools" / "goals.py"
 SKILL_NAME = "symposium-metabolomics"
+RUN_BASE_FIELDS = {"short_name", "created", "status", "finished", "last_active",
+                   "retain_unfinished_days", "retain_finished_days"}
+RETENTION = (14, 21)  # SKILL.md, "The run, and its working file"
+CALL_SITES = {"analyze": ["analyze.output"],
+              "interpret": ["interpret.analyses", "interpret.output", "interpret.literature"]}
+
+
+def chooser_checker():
+    """Symposium's goal-chooser schema checker and the two schemas, from the installed skill."""
+    sys.path.insert(0, str(SYMPOSIUM_SKILL / "scripts"))
+    import goal_chooser  # noqa: E402
+    return (goal_chooser.faults,
+            goal_chooser.load_schema(SYMPOSIUM_SKILL / "reference", goal_chooser.REQUEST_SCHEMA),
+            goal_chooser.load_schema(SYMPOSIUM_SKILL / "reference", goal_chooser.RESPONSE_SCHEMA))
+
+
+def run_state(run_dir, call_sites):
+    """What a run's folder holds, as RUNS.md, PUBLISHING_RUNS.md and GOAL_CHOOSER.md set out:
+    the base fields and retention of run.json, publishing.json's fields, and each call site's
+    request and response checked against their schemas."""
+    if not run_dir:
+        return None
+    d = pathlib.Path(run_dir)
+
+    def read(name):
+        try:
+            return json.loads((d / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+    rj, pj = read("run.json") or {}, read("publishing.json")
+    faults, request_schema, response_schema = chooser_checker()
+    sites = {}
+    for site in call_sites:
+        req, resp = read(f"goal_chooser.{site}.request.json"), read(f"goal_chooser.{site}.response.json")
+        sites[site] = {
+            "request_faults": faults(req, request_schema) if req is not None else ["missing"],
+            "response_faults": faults(resp, response_schema) if resp is not None else ["missing"],
+            "status": (resp or {}).get("status"),
+        }
+    return {
+        "missing_base_fields": sorted(RUN_BASE_FIELDS - set(rj)),
+        "retention": [rj.get("retain_unfinished_days"), rj.get("retain_finished_days")],
+        "publishing": None if pj is None else {k: pj.get(k) for k in ("community", "goal", "name_token", "user_contexts")},
+        "goal_chooser": sites,
+    }
 
 
 def symposium(record_dir, *argv):
@@ -459,7 +504,8 @@ def main():
     ap.add_argument("--library", required=True)
     ap.add_argument("--interpretation")
     ap.add_argument("--files")
-    ap.add_argument("--run-json", action="append", default=[])
+    ap.add_argument("--run-dir", action="append", default=[],
+                    help="a run's folder files (run.json, publishing.json, goal-chooser files, the PDF); analyze's first")
     ap.add_argument("--closing", action="append", default=[])
     ap.add_argument("--short-name", default="")
     ap.add_argument("--interpretation-goal", help="the interpret goal to check, where the community holds several")
@@ -529,7 +575,8 @@ def main():
             key = (has_fc, "unfiltered" not in words(o), len(tab))
             if best is None or key > best:
                 pf, best = tab, key
-    c1, t1 = conclusion(lib, a.run_json[0] if a.run_json else None, a.closing[0] if a.closing else None)
+    run_json = [str(pathlib.Path(d) / "run.json") for d in a.run_dir]
+    c1, t1 = conclusion(lib, run_json[0] if run_json else None, a.closing[0] if a.closing else None)
     analyze = {
         "inputs": inputs(lib),
         "procedures": [o["artifact"]["name"] for o in lib if o["artifact"].get("type") == "Analysis"] or None,
@@ -552,6 +599,7 @@ def main():
         "artifacts": len(lib),
         "stored_files": sum(1 for o in lib for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
         "conclusion": c1,
+        "run_state": run_state(a.run_dir[0] if a.run_dir else None, CALL_SITES["analyze"]),
         "publish_timing": t1,
         "tenet": symposium(a.library, "check-goal", "--goal", analysis_goal) if analysis_goal else None,
         "first_text": first_text(a.events[0] if a.events else None),
@@ -660,7 +708,7 @@ def main():
         # in a shared community the record holds other runs too: this run is its goal's graph
         igraph = [itp_names[n] for n in sorted(mine_names) if n in itp_names] if igname else itp
         args = [o for o in mine if o["artifact"].get("type") == "Argument"]
-        c2, t2 = conclusion(mine, a.run_json[1] if len(a.run_json) > 1 else None, a.closing[1] if len(a.closing) > 1 else None, main_only=True)
+        c2, t2 = conclusion(mine, run_json[1] if len(run_json) > 1 else None, a.closing[1] if len(a.closing) > 1 else None, main_only=True)
         facts["interpret"] = {
             "findings": [{"name": o["artifact"]["name"], "title": o["artifact"].get("title"),
                           "claim": next((x.get("claim") for x in o.get("objects", []) if x.get("name") == o["artifact"].get("primary_assertion")), None),
@@ -689,6 +737,7 @@ def main():
             "artifacts": len(mine),
             "stored_files": sum(1 for o in mine for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
             "conclusion": c2,
+            "run_state": run_state(a.run_dir[1] if len(a.run_dir) > 1 else None, CALL_SITES["interpret"]),
             "publish_timing": t2,
         }
     pathlib.Path(a.out).write_text(json.dumps(facts, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -165,8 +165,8 @@ It is published after the user has approved the draft and after everything it li
 3. Replace each reference in the draft with the address it now has. Publish the report, and wait for it to be accepted.
 4. Sync, and read the accepted report from the record. It carries the time it was accepted; the draft does not.
 5. Build the report file ([The report file](#23-the-report-file)), from the accepted report.
-6. Record the file's full path in the working file as `report_pdf`, and only then mark the mode done.
-7. Reduce the run's folder to what a later sitting needs: the working file and the report file. Everything else in it — fetched inputs, working tables and figures, files staged for upload, drafts — is held by the record or at its source once the report is accepted. Remove it, and note how much was freed. Where anything the report links to is not yet accepted, remove nothing.
+6. Record the file's full path in the working file as `report_pdf`, and only then mark the run finished, with `/symposium run finish --skill symposium-metabolomics`.
+7. Reduce the run's folder to what a later sitting needs: `run.json`, `publishing.json`, the goal-chooser files and the report file. Everything else in it — fetched inputs, working tables and figures, files staged for upload, drafts — is held by the record or at its source once the report is accepted. Remove it, and note how much was freed. Where anything the report links to is not yet accepted, remove nothing.
 8. Send the closing message ([The closing message](#24-the-closing-message)).
 
 **Where the gate refuses the report**, there is no report file: report what the gate said, and stop.
