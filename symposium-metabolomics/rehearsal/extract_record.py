@@ -70,19 +70,26 @@ CALL_SITES = {"analyze": ["analyze.output"],
               "interpret": ["interpret.analyses", "interpret.output", "interpret.literature"]}
 
 
+PUBLISHING_FIELDS = ("community", "published_goal_name", "goal_short_name_default",
+                     "gate_handle", "gate_elsewhere", "finished", "active_step")
+
+
 def chooser_checker():
-    """Symposium's goal-chooser schema checker and the two schemas, from the installed skill."""
+    """Symposium's schema checker and the goal-chooser and publishing schemas, from the
+    installed skill."""
     sys.path.insert(0, str(SYMPOSIUM_SKILL / "scripts"))
     import goal_chooser  # noqa: E402
+    reference = SYMPOSIUM_SKILL / "reference"
     return (goal_chooser.faults,
-            goal_chooser.load_schema(SYMPOSIUM_SKILL / "reference", goal_chooser.REQUEST_SCHEMA),
-            goal_chooser.load_schema(SYMPOSIUM_SKILL / "reference", goal_chooser.RESPONSE_SCHEMA))
+            goal_chooser.load_schema(reference, goal_chooser.REQUEST_SCHEMA),
+            goal_chooser.load_schema(reference, goal_chooser.RESPONSE_SCHEMA),
+            goal_chooser.load_schema(reference, "publishing_schema.json"))
 
 
 def run_state(run_dir, call_sites):
     """What a run's folder holds, as RUNS.md, PUBLISHING_RUNS.md and GOAL_CHOOSER.md set out:
-    the base fields and retention of run.json, publishing.json's fields, and each call site's
-    request and response checked against their schemas."""
+    the base fields and retention of run.json, publishing.json's fields and its schema faults, and
+    each call site's request and response checked against their schemas."""
     if not run_dir:
         return None
     d = pathlib.Path(run_dir)
@@ -93,7 +100,7 @@ def run_state(run_dir, call_sites):
         except (OSError, ValueError):
             return None
     rj, pj = read("run.json") or {}, read("publishing.json")
-    faults, request_schema, response_schema = chooser_checker()
+    faults, request_schema, response_schema, publishing_schema = chooser_checker()
     sites = {}
     for site in call_sites:
         req, resp = read(f"goal_chooser.{site}.request.json"), read(f"goal_chooser.{site}.response.json")
@@ -105,7 +112,8 @@ def run_state(run_dir, call_sites):
     return {
         "missing_base_fields": sorted(RUN_BASE_FIELDS - set(rj)),
         "retention": [rj.get("retain_unfinished_days"), rj.get("retain_finished_days")],
-        "publishing": None if pj is None else {k: pj.get(k) for k in ("community", "goal", "name_token", "user_contexts")},
+        "publishing": None if pj is None else {k: pj.get(k) for k in PUBLISHING_FIELDS},
+        "publishing_faults": ["missing"] if pj is None else faults(pj, publishing_schema),
         "goal_chooser": sites,
     }
 

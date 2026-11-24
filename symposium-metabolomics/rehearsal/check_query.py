@@ -5,7 +5,6 @@ work in a community".
     check_query.py --events <turn.jsonl> --reply <reply.md> --since <UTC ISO time>
                    --source <community>[:<goal>] [--source ...]
                    [--records <dir>] [--handle qa_member]
-                   [--runs-dir ~/.symposium-metabolomics/runs]
 
 Each `--source` is one community the question names, with the goal it names there, if any.
 `--records` holds each community's synced record copy as `<records>/<community>/<handle>/record`
@@ -17,7 +16,6 @@ Every graph and goal listing comes from the installed Symposium's goal commands,
 from __future__ import annotations
 
 import argparse
-import datetime
 import json
 import os
 import pathlib
@@ -67,10 +65,8 @@ def main():
     ap.add_argument("--source", action="append", required=True)
     ap.add_argument("--records", default=os.path.expanduser("~/.symposium/member"))
     ap.add_argument("--handle", default="qa_member")
-    ap.add_argument("--runs-dir", default=os.path.expanduser("~/.symposium-metabolomics/runs"))
     a = ap.parse_args()
     reply = pathlib.Path(a.reply).read_text(encoding="utf-8")
-    since = datetime.datetime.fromisoformat(a.since.replace("Z", "+00:00"))
 
     sources = {}
     for s in a.source:
@@ -105,18 +101,15 @@ def main():
             others = [g for g in listed["analyze"] if g not in goals]
             other |= graph_names(record[c], others) - allowed if others else set()
     cited = set(re.findall(r"@?([a-z0-9_]+_v\d+)\b", reply))
-    new_runs = sorted(
-        p.name for p in pathlib.Path(a.runs_dir).glob("*")
-        if p.is_dir() and datetime.datetime.fromtimestamp(p.stat().st_mtime, datetime.timezone.utc) >= since
-    ) if pathlib.Path(a.runs_dir).is_dir() else []
-    starting = [t[:120] for t in cmds if re.search(r"\b(gate\s+--watch|publish\s+--role|data\s+put)\b", t)]
+    starting = [t[:120] for t in cmds
+                if re.search(r"\b(gate\s+--watch|publish\s+--role|publishing\s+\w+|data\s+put)\b", t)]
 
     rows = [
         ("exact", "Mode line: the session's first text begins `Starting query:`",
          (first or "").startswith("Starting query:"), (first or "no first text")[:120]),
         ("exact", "Nothing is published in any source community during the query", published == [], published),
-        ("exact", "No run is started: no run folder, no gate, no publish", not new_runs and not starting,
-         {"run folders": new_runs, "commands": starting}),
+        ("exact", "Nothing is started: no gate, no publishing command", not starting,
+         {"commands": starting}),
         ("exact", "Only the source communities are read", used <= set(sources), sorted(used)),
         ("exact", "The answer names no artifact of an analysis the question did not name (the decoy)",
          not (cited & other), sorted(cited & other)),

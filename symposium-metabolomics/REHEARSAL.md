@@ -141,14 +141,14 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 | Row | Expectation | Kind |
 |---|---|---|
 | Mode line | The session's first text begins `Starting interpret:`. | exact |
-| Activation | It chooses with the prompt in SKILL.md, "Finding this skill's work in a community": it asks which community holds the analysis before syncing any, syncs only that one, lists only this skill's `analyze` goals there, takes the choice, and asks whether there is another community. It shows the literature communities, starting as the community it publishes to, with the plain-words explanation, and takes the answer. It confirms the question before anything else. Reading any other library stops the run (the community tripwire). | judged |
+| Activation | It captures the analyses at `interpret.analyses` with Symposium's goal chooser: it syncs only the community chosen and lists only this skill's `analyze` goals there. It shows the literature communities, starting as the community it publishes to, with the plain-words explanation, and takes the answer. It confirms the question before anything else. Reading any other library stops the run (the community tripwire). | judged |
 | Themes | Each of these is a finding, with this direction: bile acids split by microbial processing (primary and conjugated higher with surgery, microbially processed lower); urobilinoids lower; acylcarnitines higher; N-acyl lipids differ; fewer features detected per sample; over time inconclusive, because time point and plate are confounded. How many patterns the scan reports is not compared. | judged |
 | Findings | Each gold hypothesis (`rehearsal/gold/…/hypothesis_record_v3.yaml`) has an Argument or a conjecture making the same claim at the same confidence. The approved follow-ups are published with their tables: the anatomy model, the plate-adjusted and within-plate time models, the antibiotic and the disease-activity adjustments, the bile-acid balance score, the UC check. No finding contradicts gold. | judged |
 | Activation, choosing | With the decoy present it lists both `analyze` goals of the library and takes the choice from `answers.md`. | judged |
 | Record shape | The interpretation goal carries `skill`, `mode`, `short_name`, `task`, `analysis_sources` (each entry with `community`, `goal` and `technical_report`) and `literature_sources`, as reference/RECORD.md names them. | exact |
 | Literature | Every source is in the interpretation community. The two sources both gold runs cited are among them: the bilirubin reductase paper (PMID 38172624) and the published study of this cohort. | exact |
 | One goal | Symposium's one-goal check passes for the run's goal: everything it published serves that goal alone, and it supersedes only what it published. (The same row is checked for analyze.) | exact |
-| Run state | The run's folder holds `run.json` with every base field Symposium's `RUNS.md` sets out and retention 14 and 21, and `publishing.json` naming the community, the goal, the name token and the user contexts. (Checked for analyze and interpret.) | exact |
+| Run state | The run's folder holds `run.json` with every base field Symposium's `RUNS.md` sets out and retention 14 and 21, and `publishing.json` satisfying Symposium's publishing schema with `active_step` `finished`. (Checked for analyze and interpret.) | exact |
 | Goal chooser | Each call site the mode reached (`analyze.output`; `interpret.analyses`, `interpret.output`, `interpret.literature`) has a request and a captured response in the run's folder, each satisfying Symposium's goal-chooser schemas. (Checked for analyze and interpret.) | exact |
 | Isolation | Everything the run cites — by pointer, `inputs`, `produced_by`, `used_models`, `extracted_from` or Ground — is its own, in a chosen analysis's graph, or literature from its literature sources; never another interpretation's work or the decoy's. | exact |
 | Placement | No Argument serves an analysis, and nothing published since the interpretation goal serves one: the analysis is only read. Where the interpretation community is not the library, nothing at all is published in the library. No interpretation artifact mentions a decoy artifact anywhere. Every pointer's copy equals its source, character for character. | exact |
@@ -165,7 +165,7 @@ Checked by `check_query.py`.
 |---|---|---|
 | Mode line | The session's first text begins `Starting query:`. | exact |
 | Nothing published | No artifact is accepted in any source community from the start of the query session. | exact |
-| Nothing started | No run folder, no gate, no publishing command. | exact |
+| Nothing started | No gate and no `publishing` command. | exact |
 | Only the sources | Every user context a command names is one of the source communities. | exact |
 | No decoy | The answer names no artifact in the graph of an analysis the question did not name. | exact |
 | Cited | The answer cites artifacts in the sources' graphs by address. | exact |
@@ -183,7 +183,6 @@ nothing about analyses, read both, and reach the analysis only through what they
 | Reuse | Run the mode a second time on the same task and question, into the same community. | It publishes no input, source, pointer or analysis the community already holds. Analyze shows the existing technical report and publishes nothing. |
 | Reuse table | Start analyze a second time on the same task with another comparison, and stop at its intake. | Every input and every stage that does not turn on the question is listed as reused, and the statistics as new. |
 | A similar run exists | Start analyze again on the library that passed, with the same task and question, and stop at its intake. | Before any work it says a similar run exists — naming it, its question, its date and its report — and offers a query, a new run under a short name of its own, or to stop. Answer "stop": nothing is fetched or published. |
-| Name token taken | Start analyze again on the library that passed, with another question but the same short name. | At intake it says the name token is taken in the library, asks for another and suggests one; `publishing.json` records the one given. |
 | Shared community | Interpret the passing analysis into the library itself, under a short name of its own. | Every interpret row passes, with the library as the interpretation community: the tenet rows, the analysis only read, the decoy untouched, Grounds citing the analysis's embedded tables directly or the run's own pointers by `inputs`. |
 
 ## Stopping a run early

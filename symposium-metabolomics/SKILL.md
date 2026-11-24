@@ -160,8 +160,8 @@ community `interpret.output` captured:
 
 ## One goal per run
 
-An analyze or interpret run publishes as Symposium's `PUBLISHING_RUNS.md` sets out: one
-community and one goal per run, its user contexts, and the gate. In this skill's terms: where a run
+An analyze or interpret run publishes through Symposium's `publishing` commands, which hold its
+one community and its one goal, the gate, and every submission. In this skill's terms: where a run
 shows that another run's work is wrong, the correction is this run's own finding, citing what it
 corrects.
 
@@ -174,7 +174,7 @@ Symposium list that community's goals of the run's mode, and compare the run ask
 |---|---|
 | analyze | the same `task`, and a question that asks the same thing, judged by its meaning, not its wording |
 | interpret | the same set of analyses in `analysis_sources`, and a question that asks the same thing, judged the same way |
-| either | the same `short_name`: the run's name token ([reference/RECORD.md](reference/RECORD.md)) |
+| either | the same `short_name`, the goal short name ([reference/RECORD.md](reference/RECORD.md)) |
 
 Where one does, stop before anything else and say so: a similar run exists — its short name, its
 question, the date it was accepted, and its report — and this skill does not run a mode again
@@ -186,14 +186,12 @@ over an existing goal. Offer:
    again.
 3. **Stop.**
 
-Where the run's name token is taken in that community, say so and ask the user for another,
-suggesting one; `publishing.json` records it, as `PUBLISHING_RUNS.md` sets out. Resuming the run's
-own goal after an interruption is the same run.
+Resuming the run's own goal after an interruption is the same run.
 
 ## The run, and its working file
 
 Every mode keeps a run as Symposium's `RUNS.md` sets out, with its `run` commands; an analyze or
-interpret run also publishes as `PUBLISHING_RUNS.md` sets out. What is this skill's own:
+interpret run also publishes through Symposium's `publishing` commands. What is this skill's own:
 
 - **What its runs are about**, from which each run's short name is drawn: for analyze, the study
   and the question; for interpret, the analyses and the question; for a query, the question. A
@@ -208,8 +206,8 @@ interpret run also publishes as `PUBLISHING_RUNS.md` sets out. What is this skil
   `literature_sources`, and the patterns with their state; the time the user approved the draft,
   in UTC, as `draft_approved_at`; and, once it is built, the report file's full path as
   `report_pdf`. Its `status` is one of `intake`, `analysis`, `draft`, `publishing`, `closed`.
-- **`publishing.json`** holds what `PUBLISHING_RUNS.md` sets out: the community the run publishes
-  to, its goal, its name token, and the user contexts of the publishing member and the gate.
+- **`publishing.json`** is written by Symposium's `publishing` commands; the skill reads it with
+  `/symposium publishing status --skill symposium-metabolomics`.
 - **The run's folder holds** its goal-chooser files, fetched copies, the tables, figures and code
   as they are worked, the draft report, and the report file, until the mode closes; then it keeps
   `run.json`, `publishing.json`, the goal-chooser files and the report file
@@ -226,8 +224,8 @@ community, no way to reach a data server — the **Symposium skill** is missing,
 required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to
 install it alongside this one.
 
-**The Symposium in place has to have the `run` and `goal-chooser` commands, and document goals
-and their graphs.** `/symposium --help` lists its commands, and its own routing of what to read
+**The Symposium in place has to have the `run`, `goal-chooser` and `publishing` commands, and
+document goals and their graphs.** `/symposium --help` lists its commands, and its own routing of what to read
 says what it documents. Where either is missing, tell the user to update it from the same releases
 page before going on.
 
@@ -301,12 +299,16 @@ a mode keeps its work out of the record until the user has approved it.
    user's request word for word; never offer a reworded version of it; and each file the
    user supplied that will be stored with the community, since it may describe study subjects.
    Where the question holds a credential, stop and ask.
-4. **On approval, publish**, in the order the addresses require: the goal; the inputs; each
-   Analysis, then its outputs; then what stands on them; the report last. Validate each before
-   submitting it. Send the first of a kind alone, and release the rest of that kind once it is
-   accepted.
+4. **On approval, publish** through Symposium's `publishing` commands, as the publishing member
+   (the handle of the session the mode's output call site captured), each artifact with
+   `/symposium publishing publish --skill symposium-metabolomics --publisher-handle <handle>
+   [--role <role>] <artifact.json>`. First activate the step `open_goal`: the gate is started where
+   it runs on this host, and the goal is submitted and accepted. Then, at `ready`, publish in the
+   order the addresses require: the inputs; each Analysis, then its outputs; then what stands on
+   them; the report last. Validate each before submitting it. Send the first of a kind alone, and
+   release the rest of that kind once it is accepted. Nothing is published before approval.
 5. **A change asked for after approval** is a new artifact that supersedes the one it corrects,
-   with what changed and why, and the mode closes again.
+   with what changed and why, published the same way, and the mode closes again.
 
 **What each mode publishes, and under which names**, is fixed in
 [reference/RECORD.md](reference/RECORD.md): the goal and the properties that identify the run,
@@ -335,15 +337,17 @@ files. In this skill's terms:
   evidence; nobody argues from it.
 - **Code that ran** is held as a file and cited from the Analysis whose procedure it carried
   out.
-- **A file stored with a community carries the run's name token in its own name.**
+- **A file stored with a community carries the goal short name in its own name.**
 - **A request to someone who is not at this terminal** — a file only they have — is a Message
   to them, in the community the run publishes to.
 
 ## When a mode is done
 
 The report is published last, as an artifact. Once the gate has accepted it, build the report
-file from the accepted artifact, as a PDF, in the run's folder. Close the mode by showing the
-report in full in the conversation, with the report file's full path as the last line.
+file from the accepted artifact, as a PDF, in the run's folder, and run `/symposium publishing
+finish --skill symposium-metabolomics --publisher-handle <handle>`, which checks the run's goal
+and closes its publishing. Close the mode by showing the report in full in the conversation, with
+the report file's full path as the last line.
 [reference/REPORT.md](reference/REPORT.md) fixes the report's skeleton, the file's name and the
 closing message. Analyze's closing message says, before that last line, that interpretation is
 available.

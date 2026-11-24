@@ -45,7 +45,7 @@ PRICES = {
 }
 # publishing, whether the tool is named outright, through a shell variable, or from a script's
 # own helper; asking for help or for the list of roles is not publishing
-PUBLISH = re.compile(r"(?:(?:scripts/main\.py|/symposium|\$\{?\w+\}?)\s+(?:publish(?!\s+--roles|\s+--help|\s+--check)|data\s+put(?!\s+--help))\b"
+PUBLISH = re.compile(r"(?:(?:scripts/main\.py|/symposium|\$\{?\w+\}?)\s+(?:publishing\s+publish|publish(?!\s+--roles|\s+--help|\s+--check)|data\s+put(?!\s+--help))\b"
                      r"|run\(\s*['\"](?:publish|data)['\"])")
 ASSIGN = re.compile(r"\b([A-Za-z_]\w*)=['\"]?([^\s'\";&|]+)")
 LOOP = re.compile(r"\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;\n]+?)\s*;\s*do\b")

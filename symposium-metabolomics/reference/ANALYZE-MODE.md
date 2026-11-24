@@ -11,10 +11,13 @@ approval, closing — is in [SKILL.md](../SKILL.md); this document holds what is
 3. **The library community**, captured at the call site `analyze.output` ([SKILL.md](../SKILL.md),
    "Finding this skill's work in a community"). Where the captured community is to be created,
    found and join it, taking the user through the paths Symposium documents for standing up a
-   data server, founding a community and joining it. Record the library and its user contexts in
-   `publishing.json`, check that the run's name token is free there and that the run is new
-   ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist already"), then open the run's
-   goal there.
+   data server, founding a community and joining it. Then settle with the user where the
+   library's gate runs, and run `/symposium publishing start --skill symposium-metabolomics
+   --community <library> --goal-name-property short_name (--gate-handle <h> | --no-gate)`, which
+   checks that the goal short name is free there; where it is taken, ask the user for another,
+   suggesting one, and run it again with `--goal-short-name <n>`. Check that the run is new ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist already"). The run's goal is
+   opened on approval ([SKILL.md](../SKILL.md), "A mode works in its folder, and publishes on
+   approval").
 4. **Files the task does not hold** — sample metadata, annotations the user prefers to the
    task's own, the injection order and batch of each run, the internal standards used. Ask for
    each once, where the analysis needs it and the task lacks it.

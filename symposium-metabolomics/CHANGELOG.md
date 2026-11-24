@@ -28,7 +28,9 @@ in the repository and is not in the zip.
 - **One way to find this skill's work in a community**, used by every mode: the community the
   user chooses, this skill's goals of the mode sought, and each goal's graph of artifacts.
 - **A mode works in its own folder and publishes on approval.** Drafts are revised as often as
-  the user asks; nothing reaches a record before the user approves it.
+  the user asks; nothing reaches a record before the user approves it. Runs, the choice of
+  communities and goals, and publishing go through Symposium's `run`, `goal-chooser` and
+  `publishing` commands.
 - **What a community already holds is reused**: analyze cites inputs by identity and stages by
   their recorded procedure (the reuse table).
 - **Interpret reads in isolation**: only the analyses chosen and the literature of the
@@ -51,7 +53,7 @@ in the repository and is not in the zip.
 
 ### Requires
 
-The Symposium skill, in a release that says how a skill built on it keeps a run (0.4.2 or
-later). Python with numpy, pandas, scipy 1.10 or later, a plotting library and a PDF library.
+The Symposium skill, in a release with the `run`, `goal-chooser` and `publishing` commands
+(0.4.2 or later). Python with numpy, pandas, scipy 1.10 or later, a plotting library and a PDF library.
 
 [Install Skill Instructions](../README.md#installing-skill)

@@ -1,7 +1,7 @@
 """The rehearsal's reading of a run's folder: `extract_record.run_state` and the rows
 `compare.run_state_rows` prints, on a run folder built here — a valid one, and one with every
-fault the rows look for. The goal-chooser files are checked with the installed Symposium skill's
-own checker (`SYMPOSIUM_SKILL`, default `~/.claude/skills/symposium`).
+fault the rows look for. The goal-chooser files and `publishing.json` are checked with the
+installed Symposium skill's own checker (`SYMPOSIUM_SKILL`, default `~/.claude/skills/symposium`).
 
     python3 rehearsal/test_rehearsal.py
 
@@ -30,10 +30,15 @@ RUN = {
     "mode": "analyze",
 }
 PUBLISHING = {
+    "skill": "symposium-metabolomics",
     "community": "ibd_library",
-    "goal": "qa_member_principal_ibd_surgery_metabolome_goal_v1",
-    "name_token": "ibd_surgery_metabolome",
-    "user_contexts": {"publisher": "ibd_library/qa_member", "gate": "ibd_library/qa_gate"},
+    "goal_name_property": "short_name",
+    "goal_short_name_default": "ibd_surgery_metabolome",
+    "gate_handle": "qa_gate",
+    "gate_elsewhere": False,
+    "published_goal_name": "qa_member_principal_ibd_surgery_metabolome_goal_v1",
+    "finished": True,
+    "active_step": "finished",
 }
 REQUEST = {
     "call_site": "analyze.output",
@@ -86,7 +91,7 @@ def case_a_complete_run_folder_passes(tmp):
 def case_each_fault_fails_its_row(tmp):
     d = folder(tmp, {
         "run.json": {**{k: v for k, v in RUN.items() if k != "created"}, "retain_finished_days": 7},
-        "publishing.json": {**PUBLISHING, "name_token": ""},
+        "publishing.json": {**PUBLISHING, "active_step": "ready", "extra": "x"},
         "goal_chooser.analyze.output.request.json": {**REQUEST, "access": "admin"},
     })
     rs = run_state(d, CALL_SITES["analyze"])
@@ -94,6 +99,8 @@ def case_each_fault_fails_its_row(tmp):
     ok = (not any(got.values())
           and rs["missing_base_fields"] == ["created"]
           and rs["goal_chooser"]["analyze.output"]["response_faults"] == ["missing"]
+          and any("extra" in f for f in rs["publishing_faults"])
+          and any("finished" in f for f in rs["publishing_faults"])
           and rs["goal_chooser"]["analyze.output"]["request_faults"])
     return ok, rs
 

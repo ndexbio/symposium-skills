@@ -16,8 +16,12 @@ response`.
    data-server location of its `technical_report` ([RECORD.md](RECORD.md)).
 2. **The interpretation community**, at `interpret.output`: any community this machine can publish
    to — a library itself, another holding analyses or interpretations, an empty one — or one to be
-   created. Where it is to be created, found and join it, as Symposium documents. Record it and its
-   user contexts in `publishing.json`, and check that the run's name token is free there.
+   created. Where it is to be created, found and join it, as Symposium documents. Then settle with
+   the user where its gate runs, and run `/symposium publishing start --skill
+   symposium-metabolomics --community <interpretation community> --goal-name-property short_name
+   (--gate-handle <h> | --no-gate)`, which checks that the goal short name is free there; where it
+   is taken, ask the user for another, suggesting one, and run it again with
+   `--goal-short-name <n>`.
 3. **The literature communities**, at `interpret.literature`, with the community `interpret.output`
    captured entered already. Tell the user, in plain words: by default each paper is looked for
    first among the literature this community's interpretations already hold, before any search;
@@ -30,8 +34,9 @@ response`.
    Either way, confirm it before starting.
 
 Then check that the run is new ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist
-already"), record everything in `run.json`, and open the run's goal in the interpretation
-community.
+already") and record everything in `run.json`. The run's goal is opened in the interpretation
+community on approval ([SKILL.md](../SKILL.md), "A mode works in its folder, and publishes on
+approval").
 
 ## What interpret reads
 
