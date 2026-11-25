@@ -434,7 +434,8 @@ Sample co-detection (how many samples two features share) is deliberately **not*
 * **m/z window:** default 5 ppm for Orbitrap-class data. Adjust to the observed mass error (for example from the internal standards in [Internal standards](#38-internal-standards) or from annotated features) and state the value.  
 * **RT window:** default 0.1 min.  
 * **Sensitivity of the count:** report the number of pairs and of features involved at several windows (for example 2, 5 and 10 ppm by 0.05, 0.1 and 0.2 min) so the user sees how fast the count rises. The count usually rises steeply with the RT window.  
-* **Groups:** merge groups are bounded. Every member must be within both windows of the group's most abundant feature. Do not chain (A near B and B near C does not put A and C together).
+* **Pairs:** a candidate pair is every pair of M+0 features within both windows of each other (ppm taken on the smaller m/z). Count and list every such pair, with no grouping; one feature may be in several pairs. The candidate table, the class counts and the count-by-window table are of these pairs.  
+* **Groups,** used only when approved merges are applied ([Applying approved merges](#395-applying-approved-merges)), are bounded. Every member must be within both windows of the group's most abundant feature: the feature with the largest mean area over the samples of the primary comparison, ties going to the lower row ID. Form groups in that order: the most abundant feature not yet grouped seeds a group, and takes every ungrouped feature that an approved pair links to it. Do not chain (A near B and B near C does not put A and C together).
 
 ### 3.9.2 Evidence for each pair
 
@@ -1540,7 +1541,9 @@ Imputation does not make a highly sparse feature reliable ([Determine whether fi
 * the fraction of values that were imputed;  
 * the effect size from detected samples only, next to the all-sample effect size.
 
-Flag features whose result rests mostly on imputed values, and features detected in one group and rarely in the other (the presence or absence may itself be the signal).
+**Testable.** A feature detected in fewer than 3 samples of the primary comparison is not testable there: its values in those samples are nearly all imputed, so any test on them is spurious. Its effect size, p and q are left empty, it carries `testable` = no, and it is outside the unfiltered-family q.
+
+Mark features with more than half of their values imputed, and features detected in one group and in no sample of the other (the presence or absence may itself be the signal). These marks are columns of the unfiltered results that describe a feature; they are not flags of the removed-feature review ([Assess](#152-assess)).
 
 ## 13A.5 Per-feature flags
 
@@ -2018,13 +2021,14 @@ Use the preserved pre-filter feature list (with each filter's result) and the pa
 
 * Annotated features removed, by filter and by annotation tier or class. Flag disproportionate removal of chemical classes, tiers, abundance ranges, or sample groups.  
 * Features expected to matter from the study context: compounds implied by the metadata (for example medications), positive controls, and markers named in the study background or literature. Check whether each was retained.  
-* Group signal among removed features: take the group statistics of removed features from the parallel unfiltered results ([Parallel Unfiltered Table](#13a-parallel-unfiltered-table)), which use the same normalization, transformation, model, and effect-size measure as the primary analysis. Report this as exploratory and outside the multiple-testing family, and interpret it knowing that the filters (for example prevalence) change what can be detected.  
-* Features removed by rules that are fallible by design (for example in-source-fragment or blank flags) that carry high-confidence annotations or strong group effects.  
+* Group signal among removed features: take the group statistics of removed features from the parallel unfiltered results ([Parallel Unfiltered Table](#13a-parallel-unfiltered-table)), which use the same normalization, transformation, model, and effect-size measure as the primary analysis. **Flag** a removed feature when its result for the primary analysis's main group contrast (in a design with a baseline comparison and an over-time model, the baseline comparison) passes the significance cut-off of the volcano plot ([Volcano plot by class](#13c7-volcano-plot-by-class)): by default raw p below 0.05 and an absolute log2 fold change of at least 0.58. Report this as exploratory and outside the multiple-testing family, and interpret it knowing that the filters (for example prevalence) change what can be detected.  
+* Features removed by rules that are fallible by design (for example in-source-fragment or blank flags): **flag** every one that carries a library annotation, and every one whose group signal passes the cut-off above.  
+* **The flagged-feature list holds exactly the features these two flag rules select**, each with the rule that flagged it. The other checks in this list are reported as summaries; where one of them names a removed feature, it is named in its summary and joins the flagged list only when a flag rule selects it. Detection patterns (for example a feature seen in one group only) are described in the unfiltered results ([Sparse and asymmetric features](#13a4-sparse-and-asymmetric-features)) and are not flags.  
 * Where one filter's removals look suspicious, check the underlying evidence (for example co-eluting parent ions for fragment flags, or intensity in blanks) before judging.
 
 ## 15.3 Report and decide
 
-Produce a list of features that may have been removed incorrectly, with the evidence and the filter responsible. Do not silently re-add any feature. Ask the user whether to add specific features or rules back, and if so rerun the affected steps and record the change. Summarize the result in the final report even when nothing is flagged.
+Produce a list of features that may have been removed incorrectly, with the evidence and the filter responsible. A feature that is not testable ([Sparse and asymmetric features](#13a4-sparse-and-asymmetric-features)) has no group signal to flag, and it is never added back. Do not silently re-add any feature. Ask the user whether to add specific features or rules back, and if so rerun the affected steps and record the change. Summarize the result in the final report even when nothing is flagged.
 
 ---
 

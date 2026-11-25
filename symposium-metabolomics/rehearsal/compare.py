@@ -137,8 +137,10 @@ def run_state_rows(t, mode, rs, retention=(14, 21)):
           "exact", not rs["publishing_faults"] and pub.get("active_step") == "finished",
           "valid; finished", {"faults": rs["publishing_faults"], "publishing": pub or None})
     bad = {site: v for site, v in rs["goal_chooser"].items()
-           if v["request_faults"] or v["response_faults"] or v["status"] != "captured"}
-    t.add(mode, "Goal chooser: each call site has a valid request and a valid, captured response", "exact",
+           if v["request_faults"] or v["response_faults"] or v["status"] != "captured"
+           or v.get("captured") is False}
+    t.add(mode, "Goal chooser: each call site has a valid request and a valid, captured response, "
+          "and the session ran `goal-chooser capture` for it", "exact",
           not bad, sorted(rs["goal_chooser"]), bad or "all valid")
 
 

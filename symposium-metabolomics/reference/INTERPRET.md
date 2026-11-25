@@ -332,7 +332,7 @@ Before any analysis, state the defaults below in a short block and ask the user 
 
 &nbsp;
 
-Ask the user explicitly, in this same intake and before any figure or report is made, whether 8 to 12 pages is acceptable for the main report, whether any null results should appear in the main report, and which colors to use for the groups. Do not assume answers; record them in the log. Ask also whether they approve the molecular-network discovery questions ([Molecular-Network Discovery Questions (asked against the question)](#5b-molecular-network-discovery-questions-asked-against-the-question)) as a default alongside the emerging patterns, and whether 3 items per question is right. Tell them that every emerging pattern the scan finds will be evaluated (no cap on the number) and then summarized, and ask only whether any area should be left out. Ask also whether the p-value thresholds above are acceptable, and whether they want to limit to features with MS/MS (recommended). If applicable, ask the user if they want to focus on adjusted or unadjusted data first, or look at both at the same time.
+Ask the user explicitly, in this same intake and before any figure or report is made, whether 8 to 12 pages is acceptable for the main report, whether any null results should appear in the main report, and which colors to use for the groups. Do not assume answers; record them in the log. Ask also whether they approve the molecular-network discovery questions ([Molecular-Network Discovery Questions (asked against the question)](#5b-molecular-network-discovery-questions-asked-against-the-question)) as a default alongside the emerging patterns, and whether 3 items per question is right. Tell them that every emerging pattern the scan finds will be evaluated (no cap on the number) and then summarized, and ask only whether any area should be left out. Ask also whether the p-value thresholds above are acceptable, and whether they want to limit to features with MS/MS (recommended). That limit applies to the features a report highlights and to the unannotated features proposed for structure or follow-up; set statistics, tiers and pattern counts are computed over all members whatever the answer. If applicable, ask the user if they want to focus on adjusted or unadjusted data first, or look at both at the same time.
 
 If the user changes a default, update the working file. If the user parks or defers an item, do not raise it again unless the user does.
 
@@ -350,7 +350,7 @@ Determine:
 4. What statistical models were used?  
 5. Which features survived filtering?  
 6. Which features are statistically associated with the primary question?  
-7. Which associations are robust to sensitivity analyses?  
+7. Which associations are robust to sensitivity analyses? Robust means what the analysis's own sensitivity label says; do not define robustness again.  
 8. Which metadata variables explain substantial variation?  
 9. Which findings change after covariate adjustment?  
 10. What molecular-network information is available?  
@@ -383,12 +383,14 @@ This is a **read-only review**. It does not change the analytical workflow. It i
 
 **Specifically look for:**
 
-* **Asymmetric presence.** A feature detected in one group and rarely in the other fails a prevalence rule in the group where it is absent, even though its presence or absence is the signal. Compare detection counts per group (the per-feature detection rates are in the detection-rate table per feature, [ANALYZE.md, "What this stage publishes (tables of its own)"](ANALYZE.md#13b5-what-this-stage-publishes-tables-of-its-own)), and report detected-only effect sizes separately from all-sample effect sizes.  
+* **Asymmetric presence.** A feature detected in one group and in no sample of the other fails a prevalence rule in the group where it is absent, even though its presence or absence is the signal. Compare detection counts per group (the per-feature detection rates are in the detection-rate table per feature, [ANALYZE.md, "What this stage publishes (tables of its own)"](ANALYZE.md#13b5-what-this-stage-publishes-tables-of-its-own)), and report detected-only effect sizes separately from all-sample effect sizes.  
 * **Retention-time edges.** Early-eluting polar compounds and late-eluting lipids are often excluded by the RT window.  
 * **In-source-fragment flags.** Flagged features may still carry real biology (for example a true metabolite flagged as a fragment of another ion). Check those with MS/MS before accepting the flag.  
 * **Blank-ratio exclusions.** Features removed for a high blank ratio may still be endogenous at lower levels; report them as uncertain rather than discarding.
 
-**Report** a short table: filter, number removed, number of removed features with a notable pattern, and the most biologically relevant examples. Features that would change an interpretation are written up as a proposal to add them back ([Additional Analysis Proposal Protocol](#14-additional-analysis-proposal-protocol)). The user approves. Rescued features are always labelled as rescued, and the original retained set is never altered. Removed features are outside the primary multiple-testing family: report their raw p with the labelled unfiltered-family q the analysis published, label them exploratory, and never merge them into the primary q.
+A removed feature has a **notable pattern** when its result for the primary analysis's main group contrast (in a design with a baseline comparison and an over-time model, the baseline comparison) passes the analysis's volcano cut-off (by default raw p below 0.05 and an absolute log2 fold change of at least 0.58; [ANALYZE.md, "Volcano plot by class"](ANALYZE.md#13c7-volcano-plot-by-class)), or when it carries a library annotation and was removed by the blank filter. A feature the analysis marks not testable has no result to read.
+
+**Report** a short table: filter, number removed, number of removed features with a notable pattern, number with asymmetric presence, and the most biologically relevant examples. Features that would change an interpretation are written up as a proposal to add them back ([Additional Analysis Proposal Protocol](#14-additional-analysis-proposal-protocol)). The user approves. Rescued features are always labelled as rescued, and the original retained set is never altered. Removed features are outside the primary multiple-testing family: report their raw p with the labelled unfiltered-family q the analysis published, label them exploratory, and never merge them into the primary q.
 
 ---
 
@@ -481,7 +483,7 @@ The first output of an interpretation is **not a report**. It is a clear summary
 **Then summarize clearly.** Present the result in this order:
 
 1. **Summary line:** the total number of patterns evaluated, and how many fall in each evidence tier and each tag (Observed, Inferred, Speculative).
-2. **Summary table:** one row per pattern: ID, pattern (one sentence, direction included), key features or family, evidence tier, one-line meaning, verdict (pursue, worth a look, weak or redundant, likely technical). Group rows by theme (for example lipids, amino-acid metabolism, microbial co-metabolites, unknowns) when there are many. Order by evidence tier, not by any combined score.
+2. **Summary table:** one row per pattern: ID, pattern (one sentence, direction included), key features or family, evidence tier, one-line meaning, verdict (pursue, worth a look, weak or redundant, likely technical). Each verdict carries its reason in a few words. A pattern is **likely technical** only where a named technical factor explains it — for example a shift no larger than the whole dataset's (its competitive set test is not significant), annotations that are synthetic or screening-library entries only, or a contaminant series — and that factor is the reason given. Group rows by theme (for example lipids, amino-acid metabolism, microbial co-metabolites, unknowns) when there are many. Order by evidence tier, not by any combined score.
 3. **One or two summary figures** (shown inline, [Key Figures in Chat](#24b-key-figures-in-chat); carried into the reports). Choose the two that fit the data best:
    * an **overview figure** of all patterns at once, for example a dot or bar plot with one row per pattern showing effect direction and size (or the share of members moving the same way), colored by evidence tier, with raw p and family or class q on the plot; or
    * a **network or class map** with the pattern members marked (nodes colored by pattern and by direction of change); or
@@ -492,7 +494,7 @@ The first output of an interpretation is **not a report**. It is a clear summary
 For each pattern:
 
 1. **Pattern**: one sentence naming what is changing and in which direction.  
-2. **Evidence in brief**: how many features, how many move the same way, the annotated versus unannotated mix, and the key p-values and q-values (one line, always including raw p).  
+2. **Evidence in brief**: how many features, how many move the same way, the annotated versus unannotated mix, and the key p-values and q-values (one line, always including raw p). Effect, direction and nominal p come from the primary analysis's main group contrast (in a design with a baseline comparison and an over-time model, the baseline comparison), and members lower and higher are counted over all members, significant or not.  
 3. **What it might mean**: the likely biological meaning, tagged Observed, Inferred or Speculative.  
 4. **Possible cause and possible consequence**, each in one line.  
 5. **Evidence tier** ([Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)).  
@@ -526,7 +528,7 @@ The molecular network often holds the leads that statistics on single features m
 * Answer all three every time the block is approved, in chat directly after the emerging-pattern list ([Phase 1 — Emerging Patterns Checkpoint](#5a-phase-1--emerging-patterns-checkpoint)) and in both reports ([REPORT.md, "Molecular-Network Discovery Questions Section (interpretation)"](REPORT.md#6a-molecular-network-discovery-questions-section-interpretation)).  
 * Work from the network tables the analysis published ([ANALYZE.md, "Molecular-Network Analysis"](ANALYZE.md#13c-molecular-network-analysis)): network families, family sizes, delta masses, nodes and edges, the compound-class assignments and composition, and the volcano by class. Use the per-feature results (including raw p and q) and the filter-loss review ([Filter-Loss Review](#4a-filter-loss-review)) for the statistics. Open specific families with the tools of [Step 3 — Interrogate the FBMN](#8-step-3--interrogate-the-fbmn).  
 * An item is a **molecular family, a link between an annotated and an unannotated node (with its delta mass), a compound class, or a set of connected nodes**, not a single feature on its own. A single feature qualifies only as the annotated anchor of a family. Name each item with its family or component ID, its size, and its annotated members (full feature names).  
-* Default: up to 3 items per question (confirm at intake, [Intake and Standing Preferences](#3a-intake-and-standing-preferences)). Each item follows [Response Structure (every response and report)](#24a-response-structure-every-response-and-report): the key interpretation first with its tag, one compact evidence line (members, how many move the same way, raw p and q for the family or class result, the evidence tier of [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)), the key figure ([Key Figures in Chat](#24b-key-figures-in-chat)), and what would test or overturn it.  
+* Default: up to 3 items per question (confirm at intake, [Intake and Standing Preferences](#3a-intake-and-standing-preferences)). Each item follows [Response Structure (every response and report)](#24a-response-structure-every-response-and-report): the key interpretation first with its tag, one compact evidence line (members, how many move the same way, both set tests' raw p and their q within the level for the family or class result, the evidence tier of [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)), the key figure ([Key Figures in Chat](#24b-key-figures-in-chat)), and what would test or overturn it.  
 * **Question 1.** Rank by how directly the item answers the prompt, not by p-value alone. Say what makes it interesting (size, direction coherence across members, annotated anchors, a delta mass that links a known compound to unannotated neighbors, novelty relative to the cited papers).  
 * **Question 2.** State the expectation and where it comes from (the prompt, the study background, a cited paper, a medication or diet record) and the network observation that violates it. Rule out technical explanations first (filtering, normalization, annotation level, contaminants such as PEG series, adducts, in-source fragments, a delta mass that equals a known adduct or isotope step) and say what was checked. An unexpected result is not automatically a discovery.  
 * **Question 3.** Include network findings outside the question, for example a large or coherent unannotated family, a drug or dietary exposure family, a contaminant family, a family tied to a strong metadata driver. State why each is outside the prompt and why it still deserves attention. Do not drop an item because it is off-prompt; park it only if the user says so.  
@@ -575,19 +577,33 @@ Do not restrict pattern-finding or interpretation to features that pass FDR.
 
 **Tiers (defaults; confirmed at intake)**
 
+**For a single feature**
+
 | Tier | Criterion | Use |
 | :---- | :---- | :---- |
 | Established statistically | q below the analysis threshold | Interpret directly |
-| Nominal feature signal | Single feature, raw p \< 0.05, q shown | Interpret as exploratory |
-| Family or class trend | Family, network-component or class score, raw p \< 0.1 | Interpret as exploratory |
-| Directional coherence | Most members of a family or class move the same way, with no member required to be significant | Investigate; report the counts |
+| Nominal feature signal | Raw p \< 0.05, q shown | Interpret as exploratory |
+
+**For a pattern** (a family, network component, class or other set of features), from its two set tests below and its members' q-values. Take the first row that applies:
+
+| Tier | Criterion | Use |
+| :---- | :---- | :---- |
+| Established | Both set tests give raw p \< 0.05, and at least one member has q below the analysis threshold | Interpret directly, as a set result |
+| Family or class trend | Either set test gives raw p \< 0.1 | Interpret as exploratory |
+| No evidence beyond noise | Neither set test gives raw p \< 0.1 | Report it with its counts; do not interpret it |
+
+The members lower and higher (directional coherence) are reported for every pattern; they describe the pattern and do not set its tier.
+
+**The two set tests.** Both run on the primary analysis's main group contrast (in a design with a baseline comparison and an over-time model, the baseline comparison). A set's **score** is the mean of its members' Welch t statistics; its reported **effect** is the mean of its members' log2 fold changes. The **self-contained test** shuffles the group labels 2,000 times, recomputing every member's t and the score each time; p is the share of shuffles whose score is at least as large in absolute value as the observed one. The **competitive test** asks whether the set moves more than the dataset as a whole: it draws 4,000 random sets from all testable features, matched on detection — the features are put into ten equal bins by how many samples of the primary comparison detect them, and each random set takes as many features from each bin as the set has there — and p is the share of random scores at least as far from the random scores' mean as the observed one. A set with fewer than 3 testable members is not tested. Record the number of shuffles, the number of random sets and the seeds.
+
+**Which features are counted.** A set's counts, score and tier are computed over all its testable members in the unfiltered results the analysis published, with the number of retained members stated beside them; members with q below the threshold are counted on the primary q. Patterns carry raw p with the number of patterns tested, and no q across patterns. Sets tested level by level ([Multi-Level Class Analysis](#7a-multi-level-class-analysis)) also carry a q within their level: Benjamini-Hochberg across the sets tested at that level, for each set test.
 
 &nbsp;
 
 **Rules**
 
 * **Always report raw p-values alongside q-values.** Never report q alone.  
-* **Test direction-coherence explicitly.** For a pre-specified family (a network component, a mass-defined class, a pathway-linked set), report the number of members lower, the number higher, and a family-level score (for example the mean z of members) with its raw p-value. A sign test is acceptable.  
+* **Test direction-coherence explicitly.** For a pre-specified family (a network component, a mass-defined class, a pathway-linked set), report the number of members lower, the number higher, the effect, and both set tests' raw p-values.  
 * **Pre-specify families before looking at the result.** Report how many families were tested, so a trend is not cherry-picked.  
 * **Label every nominal or trend result as exploratory**, show the effect size and direction, and state what would raise or lower confidence in it.  
 * **Biological pattern beats single-feature p-value.** A group of features such as pro-inflammatory mediators, bile-acid classes, or polyamine intermediates that shifts together is worth interpreting even if no single feature is significant.  
@@ -651,13 +667,14 @@ Do not stop at the broad chemical class. For every class that shows a signal, or
 
 **Rules**
 
-* Report, for each level: the number of features, the number lower and higher, a family-level score with raw p and q, and the effect size. Reuse the tiers and direction-coherence test in [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr).  
-* Pre-specify the levels before looking at results and report how many were tested. Sub-class results are exploratory unless they survive correction across the levels tested.  
+* **Members.** A class or sub-class is its annotated features, plus any molecular family taken in whole because its annotated members belong to the class; name each family taken in.  
+* Report, for each level: the number of features, the number lower and higher, the effect, both set tests' raw p and their q within the level, and the tier. Reuse the tiers and set tests in [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr).  
+* Pre-specify the levels before looking at results and report how many were tested. Sub-class results are exploratory unless they keep q below 0.05 within their level.  
 * Compare levels explicitly: if the sub-class effect is larger than the broad class, say so (and say what it implies biologically); if sub-classes move in opposite directions, say so, because that can cancel at the broad level.  
 * Check the complement. If oxidized members change, test the unmodified members too, and report whether the effect is specific to the modification or shared by the whole class.  
 * Note annotation confidence at each level (library match, mass-difference annotation, formula only). Sub-class labels that rest on mass differences are candidates, not identifications.  
 * Do not inflate a sub-class by choosing its boundary after the fact. Define sub-classes from chemistry, not from the result.  
-* Run class-level analyses on the retained table first. Where a class has members removed by filtering, repeat the analysis on the unfiltered table the analysis published and report both, labelled, so a signal that depends on removed members is visible.  
+* Count a class over all its testable members in the unfiltered results the analysis published, with the number retained beside it ([Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr), "Which features are counted"). Where a class has members removed by filtering, also give its result over the retained members alone, labelled, so a signal that depends on removed members is visible.  
 * For a notable class or sub-class, consider proposing a class balance score ([Class Balance Score (proposed follow-up for notable classes)](#13b-class-balance-score-proposed-follow-up-for-notable-classes)). It is a proposal that always needs user approval.
 
 ---
@@ -1020,19 +1037,19 @@ If the data are already on the natural-log scale, this is the mean of the log va
 | **C. VIP above 1, equal weights** | Features with VIP above 1, split by direction | Arbitrary cutoff; supervised selection; VIP is relative to the whole model, not to the class |
 | **D. VIP-weighted** | All class members, split by direction, each weighted by its VIP (weighted geometric mean); no cutoff | Supervised selection; VIP depends on the whole model |
 
-**Default plan when approved:** run A as the primary where a rationale exists, and run B, C, and D as sensitivity checks. Report all variants side by side. If only the VIP-based versions are significant and the pre-specified ratio is not, label the result **selection-sensitive**. If there is no pre-specified rationale, say so and treat B as primary, with C and D as checks.
+**Default plan when approved:** run A as the primary where a rationale exists, and run B, C, and D as sensitivity checks. Report all variants side by side. If only the VIP-based versions are significant and the pre-specified ratio is not, label the result **selection-sensitive** ([Statistics](#13b3-statistics)). If there is no pre-specified rationale, say so and treat B as primary, with C and D as checks.
 
 ## 13B.3 Statistics
 
-* Compare groups on the per-sample score using the model that matches the design (rank-sum for independent samples; a mixed model for repeated measures or longitudinal data). Report effect size (for example Cliff's delta), confidence interval, raw p, and n.  
-* **Circularity.** In variants B, C, and D, features are chosen using the same group labels that are then tested, so the naive p-value is optimistic. Report it, labelled optimistic, and give a **label-shuffle permutation p** that repeats the entire selection step (and VIP computation) on each shuffle. Record the number of permutations and the random seed.  
+* Compare groups on the per-sample score with a rank-sum test on one sample per person: in a design with a baseline comparison, the baseline samples. Report Cliff's delta with its confidence interval, raw p, and n per group. A mixed model over every time point may be added as a check, labelled as such.  
+* **Circularity.** In variants B, C, and D, features are chosen using the same group labels that are then tested, so the naive p-value is optimistic. Report it, labelled optimistic, and give a **label-shuffle permutation p** that repeats the entire selection step (and VIP computation) on each shuffle, with 200 shuffles by default. Record the number of permutations and the random seed. The result is **selection-sensitive** when variant A has p of 0.05 or more and a VIP-based variant (C or D) has permutation p below 0.05.  
 * Variant A has no selection step, so its test is valid as run; it is still classified under the tiers in [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr) (family or class level).  
 * Report how many classes and sub-classes were scored, so the result is not cherry-picked.  
 * Show the feature count in U and D before testing. Skip a class when U or D has too few features; start with at least 3 per side, state that this is a starting value, and ask the user to confirm it.
 
 ## 13B.4 Inputs and tables
 
-* Run on the retained table first. Where the class has members removed by filtering, repeat on the unfiltered table ([ANALYZE.md, "Parallel Unfiltered Table"](ANALYZE.md#13a-parallel-unfiltered-table)) and report both, labelled.  
+* Score the class's members as [Multi-Level Class Analysis](#7a-multi-level-class-analysis) counts them, over the unfiltered table ([ANALYZE.md, "Parallel Unfiltered Table"](ANALYZE.md#13a-parallel-unfiltered-table)); where the class has members removed by filtering, also give the score over the retained members alone, labelled.  
 * Take VIP values from what the analysis published. Do not refit the model without approval.  
 * Report the existing class composite next to the balance score when both are available.
 
@@ -1349,6 +1366,17 @@ CLOSED
 ```
 
 &nbsp;
+
+**The evidence state a finding is published with.** Beside its place in the queue, each hypothesis carries one evidence state, recorded in the working file and published with its finding:
+
+| State | When |
+| :---- | :---- |
+| PROPOSED | A biological hypothesis the data are consistent with. Approved adjustments that leave its effect unchanged are evidence for it, and it stays PROPOSED: nothing in this data tests the mechanism it names |
+| SUPPORTED_STATISTICALLY | A hypothesis that is itself a statistical claim (for example that a pattern replicates in another group, or that named confounders do not explain it), whose approved test passed |
+| UNTESTED | The data cannot test it, for example because the variable it concerns is confounded with another ([Negative and Contradictory Evidence](#27-negative-and-contradictory-evidence)) |
+| CONTRADICTED | Its test, or the evidence, runs against it |
+
+No hypothesis is called validated: nothing in the data validates it experimentally.
 
 Each iteration should record:
 
@@ -1756,6 +1784,8 @@ Ask:
 * Does another biological process explain the pattern better?
 
 Contradictory evidence should appear in the final interpretation.
+
+**When adjustment removes an association, read the overlap first.** Where the adjusting variable shares half or more of its variance with the variable of interest (R² of 0.5 or more; for example time point and plate run together), losing the association under adjustment cannot tell the two apart. Report the result as inconclusive, state the overlap (R² and VIF), and record the hypothesis as UNTESTED, never as contradicted. Where the overlap is smaller, a lost association is contradictory evidence.
 
 ---
 

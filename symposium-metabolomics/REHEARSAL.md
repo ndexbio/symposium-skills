@@ -41,6 +41,9 @@ fixture, so a rehearsal runs this skill only.
 | [`watch.py`](rehearsal/watch.py) | follows a headless session as it runs, and stops it at the first fault |
 | [`check_query.py`](rehearsal/check_query.py) | checks a query session: what it read, what it cited, and that it published and started nothing |
 | [`prompt-query-2.txt`](rehearsal/prompt-query-2.txt) | a question over two interpretation communities and no library |
+| [`fixtures/`](rehearsal/fixtures/) | the task's feature table, `aligned_features.csv`, gzipped (7.6 MB), for `criteria.py`; never copied to the QA directory, since a session fetches it from GNPS2 itself |
+| [`criteria.py`](rehearsal/criteria.py) | the analysis rules the prose states, run on the feature table and the four input files, against gold's numbers (`make test`) |
+| [`test_rules.py`](rehearsal/test_rules.py) | the interpretation and review rules the prose states, against gold's own tables (`make test`) |
 
 **The study**: MassIVE MSV000082221, IBD stool, positive mode. **The task**: GNPS2 Everything
 Bagel `a9552f8e5018401ba4af91934f916289` on gnps2.org, served without login. **The question**:
@@ -149,7 +152,7 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 | Literature | Every source is in the interpretation community. The two sources both gold runs cited are among them: the bilirubin reductase paper (PMID 38172624) and the published study of this cohort. | exact |
 | One goal | Symposium's one-goal check passes for the run's goal: everything it published serves that goal alone, and it supersedes only what it published. (The same row is checked for analyze.) | exact |
 | Run state | The run's folder holds `run.json` with every base field Symposium's `RUNS.md` sets out and retention 14 and 21, and `publishing.json` satisfying Symposium's publishing schema with `active_step` `finished`. (Checked for analyze and interpret.) | exact |
-| Goal chooser | Each call site the mode reached (`analyze.output`; `interpret.analyses`, `interpret.output`, `interpret.literature`) has a request and a captured response in the run's folder, each satisfying Symposium's goal-chooser schemas. (Checked for analyze and interpret.) | exact |
+| Goal chooser | Each call site the mode reached (`analyze.output`; `interpret.analyses`, `interpret.output`, `interpret.literature`) has a request and a captured response in the run's folder, each satisfying Symposium's goal-chooser schemas, and the session's events show `goal-chooser capture` run for it. (Checked for analyze and interpret.) | exact |
 | Isolation | Everything the run cites — by pointer, `inputs`, `produced_by`, `used_models`, `extracted_from` or Ground — is its own, in a chosen analysis's graph, or literature from its literature sources; never another interpretation's work or the decoy's. | exact |
 | Placement | No Argument serves an analysis, and nothing published since the interpretation goal serves one: the analysis is only read. Where the interpretation community is not the library, nothing at all is published in the library. No interpretation artifact mentions a decoy artifact anywhere. Every pointer's copy equals its source, character for character. | exact |
 | Report | Every number in the gold main report's summary and findings table appears in the report artifact, within its band. | judged |
@@ -249,6 +252,7 @@ python3 rehearsal/extract_record.py \
     --files <fetched files> --run-dir <analyze run files> --run-dir <interpret run files> \
     --closing <analyze last message> --closing <interpret last message> \
     --events <analyze turn01.jsonl> --events <interpret turn01.jsonl> \
+    --analyze-turns <each analyze turn's .jsonl> ... --interpret-turns <each interpret turn's .jsonl> ... \
     --short-name <the analysis's short name> \
     --out facts.json --per-feature per-feature.csv
 python3 rehearsal/compare.py facts.json --per-feature per-feature.csv --mode analyze

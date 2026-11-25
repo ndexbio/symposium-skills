@@ -86,10 +86,34 @@ def chooser_checker():
             goal_chooser.load_schema(reference, "publishing_schema.json"))
 
 
-def run_state(run_dir, call_sites):
+def chooser_captures(events):
+    """The call sites a session ran `goal-chooser capture` for, from its turns' event streams;
+    None when no event stream was given."""
+    if not events:
+        return None
+    sites = set()
+    for path in events:
+        if not pathlib.Path(path).is_file():
+            continue
+        for line in open(path, encoding="utf-8"):
+            if "goal-chooser" not in line:
+                continue
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            for c in (o.get("message") or {}).get("content") or []:
+                cmd = str((c.get("input") or {}).get("command", "")) if isinstance(c, dict) else ""
+                if c.get("type") == "tool_use" and re.search(r"goal-chooser\s+capture", cmd):
+                    sites.update(re.findall(r"--call-site[=\s]+['\"]?([\w.]+)", cmd))
+    return sites
+
+
+def run_state(run_dir, call_sites, captured=None):
     """What a run's folder holds, as RUNS.md, PUBLISHING_RUNS.md and GOAL_CHOOSER.md set out:
     the base fields and retention of run.json, publishing.json's fields and its schema faults, and
-    each call site's request and response checked against their schemas."""
+    each call site's request and response checked against their schemas, and whether the session
+    ran `goal-chooser capture` for it (None where no event stream was read)."""
     if not run_dir:
         return None
     d = pathlib.Path(run_dir)
@@ -108,6 +132,7 @@ def run_state(run_dir, call_sites):
             "request_faults": faults(req, request_schema) if req is not None else ["missing"],
             "response_faults": faults(resp, response_schema) if resp is not None else ["missing"],
             "status": (resp or {}).get("status"),
+            "captured": None if captured is None else site in captured,
         }
     return {
         "missing_base_fields": sorted(RUN_BASE_FIELDS - set(rj)),
@@ -520,6 +545,10 @@ def main():
     ap.add_argument("--analysis-goal", action="append", default=[],
                     help="an analyze goal: for analyze, the one compared; for interpret, read from analysis_sources when not given")
     ap.add_argument("--events", action="append", default=[])
+    ap.add_argument("--analyze-turns", action="append", default=[],
+                    help="every turn's event stream of the analyze session, for the goal-chooser captures")
+    ap.add_argument("--interpret-turns", action="append", default=[],
+                    help="every turn's event stream of the interpret session, for the goal-chooser captures")
     ap.add_argument("--out", required=True)
     ap.add_argument("--per-feature")
     a = ap.parse_args()
@@ -607,7 +636,8 @@ def main():
         "artifacts": len(lib),
         "stored_files": sum(1 for o in lib for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
         "conclusion": c1,
-        "run_state": run_state(a.run_dir[0] if a.run_dir else None, CALL_SITES["analyze"]),
+        "run_state": run_state(a.run_dir[0] if a.run_dir else None, CALL_SITES["analyze"],
+                               chooser_captures(a.analyze_turns)),
         "publish_timing": t1,
         "tenet": symposium(a.library, "check-goal", "--goal", analysis_goal) if analysis_goal else None,
         "first_text": first_text(a.events[0] if a.events else None),
@@ -745,7 +775,8 @@ def main():
             "artifacts": len(mine),
             "stored_files": sum(1 for o in mine for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
             "conclusion": c2,
-            "run_state": run_state(a.run_dir[1] if len(a.run_dir) > 1 else None, CALL_SITES["interpret"]),
+            "run_state": run_state(a.run_dir[1] if len(a.run_dir) > 1 else None, CALL_SITES["interpret"],
+                                   chooser_captures(a.interpret_turns)),
             "publish_timing": t2,
         }
     pathlib.Path(a.out).write_text(json.dumps(facts, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
