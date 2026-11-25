@@ -32,6 +32,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import signal
 import sys
 import time
@@ -57,7 +58,11 @@ def contexts(text):
     if m:
         var, items = m.groups()
         body = text[:m.start()] + text[m.end():]
-        for item in items.split():
+        try:
+            words = shlex.split(items)
+        except ValueError:
+            words = items.split()
+        for item in words:
             yield from contexts(re.sub(r"\$\{?" + var + r"\b\}?", lambda _m, v=item: v, body))
         return
     yield from CONTEXT.findall(text)

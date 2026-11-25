@@ -83,6 +83,7 @@ which mode is starting, before it does anything.
 | asks what an analysis means, for hypotheses, or to interpret, naming or implying an analysis already in a library | interpret | "Interpret the surgery analysis in `<library>` and publish into `<community>`." |
 | gives a task and asks a biological question in one prompt | analyze, then stop | "Investigate this IBD study, task `<id>`: how does surgery affect the metabolome?" |
 | asks about what an analysis or interpretation already published, without asking for new work | query | "Given the analysis `ibd_surgery_metabolome` in `<library>` and the interpretation in `<community>`, how strong is the bile-acid evidence?" |
+| asks to resume or continue a run | the run's own mode, carried on where it stopped | "Resume the metabolomics skill.", "Continue my surgery analysis.", "Carry on publishing." |
 | says none of these clearly | ask | a list: each free run to resume, a new analysis, a new interpretation, a question about published work |
 
 Three things hold whichever way you ask:
