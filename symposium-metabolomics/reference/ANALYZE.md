@@ -1270,6 +1270,8 @@ Examples include:
 
 Choose the exact implementation from the design and data, and record the model, software and parameters in the decision record. No separate statistical reference file is bundled with this skill.
 
+A model fitted feature by feature runs in a single process, or in a worker pool created under `if __name__ == "__main__":` in the script. On macOS each worker imports the script afresh, so this guard keeps the workers from running it again.
+
 ## 10.4 Assess model assumptions
 
 Before interpreting results, evaluate assumptions relevant to the selected method.
