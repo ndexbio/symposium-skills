@@ -26,6 +26,18 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 
 
+# each core source by any identifier it is cited by: PubMed ID, PMC ID, DOI or location
+CORE_SOURCES = {"bilirubin reductase (BilR), Nature Microbiology 2024": ("38172624", "10.1038/s41564-023-01549-x"),
+                "the published study of this cohort (UCSD surgery study)":
+                    ("03r944h7", "10.1093/ibd/izaa262", "33026068", "pmc8047854")}
+
+
+def core_sources_missing(urls):
+    """The core sources none of whose identifiers appears in any cited source."""
+    rref = {str(u).rstrip("/").lower() for u in urls}
+    return [k for k, ids in CORE_SOURCES.items() if not any(i.lower() in u for i in ids for u in rref)]
+
+
 def load(path):
     return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
 
@@ -305,13 +317,17 @@ def main():
     t.judged("interpret", "Findings: each gold hypothesis has a finding making the same claim at the same confidence",
              [h.get("title") for h in (gi_.get("hypotheses") or [])], [f.get("title") for f in (ri_.get("findings") or [])])
     gref = {x["url"].rstrip("/") for x in (gi_.get("key_references") or [])}
-    # each core source by any identifier it is cited by: PubMed ID, DOI or location
-    CORE = {"bilirubin reductase (BilR), Nature Microbiology 2024": ("38172624", "10.1038/s41564-023-01549-x"),
-            "the published study of this cohort (UCSD surgery study)": ("03r944h7",)}
-    rref = {str(u).rstrip("/").lower() for u in (ri_.get("interpretation_sources") or [])}
-    missing = [k for k, ids in CORE.items() if not any(i.lower() in u for i in ids for u in rref)]
+    missing = core_sources_missing(ri_.get("interpretation_sources") or [])
     t.add("interpret", "Literature: the two sources both gold runs cited are in the interpretation community", "exact",
-          not missing, sorted(CORE), f"missing: {missing}" if missing else "both present")
+          not missing, sorted(CORE_SOURCES), f"missing: {missing}" if missing else "both present")
+    fp = ri_.get("finding_profiles") or []
+    bad = [f["name"] for f in fp if f["missing"] or not f["state_ok"] or not f["genre_ok"]]
+    t.add("interpret", "Record shape: every finding carries evidence_state, evidence_tier, tag, genre and patterns, its verdict opening with the evidence state", "exact",
+          bool(fp) and not bad, "RECORD.md, \"A finding\"", bad or "all findings")
+    ps = ri_.get("pattern_scan") or {}
+    t.add("interpret", "Record shape: the pattern scan is published, with every `patterns` column and the `pattern_members` file", "exact",
+          bool(ps.get("present") and not ps.get("missing_columns") and ps.get("members_file")),
+          "data_pattern_scan", ps or "not found")
     gp = ri_.get("goal_profile") or {}
     t.add("interpret", "Record shape: the interpretation goal carries every property RECORD.md requires", "exact",
           bool(gp) and all(gp.values()),

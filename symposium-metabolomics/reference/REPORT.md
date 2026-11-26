@@ -149,7 +149,7 @@ Its topic is `technical_report` for analyze and `report` for interpret ([RECORD.
 
 The record holds the report, and the report is the way into the record. Publish it last, as one artifact that orients a reader and that nothing is argued from:
 
-* **Its text is the report, in Markdown**, in the structure this document requires for its mode ([The Technical Report](#0b-the-technical-report) for the technical report; [Two Reports](#1-two-reports) and [Section Pattern for Each Key Finding](#6-section-pattern-for-each-key-finding) onward for interpretation). For interpretation the text is the **full report**; the main report is a selection from it ([Two Reports](#1-two-reports)).
+* **Its text is the report, in Markdown**, in the structure this document requires for its mode ([The Technical Report](#0b-the-technical-report) for the technical report; [Two Reports](#1-two-reports) and [Section Pattern for Each Key Finding](#6-section-pattern-for-each-key-finding) onward for interpretation). For interpretation the text is the **full report**; the main report is a selection from it ([Two Reports](#1-two-reports)), published as its own artifact, topic `main_report` ([RECORD.md](RECORD.md)), once the full report is accepted.
 * **Every statement links to where the record holds it.** A number links to the table it is read from; a finding links to the artifact that argues it; a decision links to the analysis whose procedure states it; the question is quoted from the goal and links to it. The report asserts nothing the record does not already hold.
 * **Its tables** — the findings table, the decision workflow table, Table 1 and Table 2 — are in the text, and are also declared so a reader can navigate to a row. Nobody argues from them.
 * **Its figures** are named in the text where they belong, each by the address of the table it plots and the figure held beside it, with its "How to read this figure" line.
@@ -162,8 +162,8 @@ It is published after the user has approved the draft and after everything it li
 
 1. The user approves the draft.
 2. Publish everything the report links to, and wait for each to be accepted.
-3. Replace each reference in the draft with the address it now has. Publish the report, and wait for it to be accepted.
-4. Sync, and read the accepted report from the record. It carries the time it was accepted; the draft does not.
+3. Replace each reference in the draft with the address it now has. Publish the report, and wait for it to be accepted. For interpretation, then publish the main report, with each key finding's onward pointer naming its section of the accepted full report, and wait for it to be accepted.
+4. Sync, and read the accepted report from the record, and for interpretation the accepted main report. It carries the time it was accepted; the draft does not.
 5. Build the report file ([The report file](#23-the-report-file)), from the accepted report.
 6. Run `/symposium publishing finish --skill symposium-metabolomics --publisher-handle <handle>`, which checks the run's goal and closes its publishing; stop the gate if this run started it.
 7. Record the file's full path in the working file as `report_pdf`, and only then mark the run finished, with `/symposium run finish --skill symposium-metabolomics`.
@@ -183,8 +183,8 @@ A PDF, in the run's folder, beside the working file, laid out as [Numbering](#3-
 | Mode | File | Holds |
 | :---- | :---- | :---- |
 | analyze | `<short name>_analysis_<accepted>_<library community>.pdf` | the technical report |
-| interpret | `<short name>_interpretation_<accepted>_<interpretation community>.pdf` | the main report |
-| interpret | `<short name>_interpretation_full_<accepted>_<interpretation community>.pdf` | the full report |
+| interpret | `<short name>_interpretation_<accepted>_<interpretation community>.pdf` | the main report, built from the accepted `main_report` |
+| interpret | `<short name>_interpretation_full_<accepted>_<interpretation community>.pdf` | the full report, built from the accepted `report` |
 
 * `<short name>` is the run's short name, as the working file holds it.
 * `<accepted>` is the time the record gives for the accepted report, in UTC, to the second, written `YYYYMMDDTHHMMSSZ`.
@@ -203,8 +203,8 @@ Put a **source block** on the first page: the date the report was accepted, the 
 The closing message is the report. It is its own message, sent after every step of [The order](#22-the-order) is done, and holds these parts, in this order, and nothing else:
 
 1. **One line** saying how much space the run's folder freed ([The order](#22-the-order), step 8).
-2. **The report, in full, as Markdown** the user reads directly, in the message itself, outside any code block: the accepted report's text, every section, section for section. Copy it from the accepted artifact's text in the record, character for character. For interpretation, the main report. Each figure is shown where the text names it, with its "How to read this figure" line. Never shorten it, summarize a section, refer to a draft shown earlier, or offer to paste the rest: the message is the report, even when a draft of it was shown before.
-3. **For analyze, one line** saying that interpretation is available on request.
+2. **The report, in full, as Markdown** the user reads directly, in the message itself, outside any code block: the accepted report's text, every section, section for section. Copy it from the accepted artifact's text in the record, character for character. For interpretation, the main report: the accepted `main_report` artifact's text. Each figure is shown where the text names it, with its "How to read this figure" line. Never shorten it, summarize a section, refer to a draft shown earlier, or offer to paste the rest: the message is the report, even when a draft of it was shown before.
+3. **For analyze, one line** saying that interpretation is available on request; **for interpretation, where the user asked to be reminded of parked items, one line** naming them.
 4. **The last line**: `Report file: <the file's full path>`, written whole, the way the host platform spells it, so the user can copy it. For interpretation, the line before it is `Full report file: <the file's full path>`.
 
 How publishing went — the gate's decisions, the goal check, the gate stopped, the run's state — is not part of the closing message; where the user asks, it is answered in a message of its own.

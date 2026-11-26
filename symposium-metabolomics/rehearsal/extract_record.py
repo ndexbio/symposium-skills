@@ -415,6 +415,37 @@ def inputs(arts):
     return out or None
 
 
+PATTERN_COLUMNS = ("pattern_id", "theme", "title", "members", "lower", "higher", "mean_log2fc",
+                   "tier", "tag", "verdict", "meaning")
+EVIDENCE_STATES = ("PROPOSED", "SUPPORTED_STATISTICALLY", "UNTESTED", "CONTRADICTED")
+FINDING_FIELDS = ("evidence_state", "evidence_tier", "tag", "genre", "patterns")
+
+
+def finding_profile(o):
+    """RECORD.md, "A finding": the fields an Argument carries its hypothesis in. Returns the fields
+    missing, and whether the evidence state is one of the four and opens the verdict."""
+    h = o.get("artifact") or {}
+    missing = [f for f in FINDING_FIELDS if not h.get(f)]
+    state = str(h.get("evidence_state") or "")
+    return {"name": h.get("name"), "missing": missing,
+            "state_ok": state in EVIDENCE_STATES and str(h.get("verdict") or "").startswith(state),
+            "genre_ok": h.get("genre") in ("finding", "assessment")}
+
+
+def pattern_scan(arts):
+    """RECORD.md, Interpret: the pattern scan's output Data, its `patterns` table with every
+    column named, and its `pattern_members` file."""
+    data = [o for o in arts if "_data_pattern_scan_v" in (o.get("artifact") or {}).get("name", "")]
+    if not data:
+        return {"present": False, "missing_columns": list(PATTERN_COLUMNS), "members_file": False, "patterns": 0}
+    o = max(data, key=lambda x: str(x["artifact"].get("created")))
+    tables = embedded_tables(o, "patterns")
+    cols = set(tables[0][0]) if tables else set()
+    names = {x.get("name") for x in o.get("objects", []) if x.get("type") == "Content"}
+    return {"present": True, "missing_columns": [c for c in PATTERN_COLUMNS if c not in cols],
+            "members_file": "pattern_members_download" in names, "patterns": len(tables[0]) if tables else 0}
+
+
 def conclusion(arts, run_json, closing, main_only=False):
     rep = [o for o in arts if "report" in o["artifact"].get("name", "") and o["artifact"].get("created")]
     pdf, approved = None, None
@@ -431,19 +462,29 @@ def conclusion(arts, run_json, closing, main_only=False):
     # REPORT.md 2.4: the closing message is the report in full. Every numbered section of the
     # accepted report, and its at-a-glance table, must appear in it (an interpretation's full
     # report appendix, lettered, is not in the main report and is not required)
-    texts = [o["artifact"] for o in rep if isinstance(o["artifact"].get("text"), str)]
+    if main_only:
+        # interpret: the full report is `report` and the main report its own artifact,
+        # `main_report` (RECORD.md); the closing message copies the main report's text
+        main = [o for o in rep if "_main_report_v" in o["artifact"].get("name", "")]
+        full = [o for o in rep if o not in main]
+        rep = full if main else []
+        texts = [o["artifact"] for o in main if isinstance(o["artifact"].get("text"), str)]
+    else:
+        texts = [o["artifact"] for o in rep if isinstance(o["artifact"].get("text"), str)]
     latest = max(texts, key=lambda a: str(a.get("created")), default=None)
     missing = None
     if latest and closing and pathlib.Path(closing).is_file():
         body = pathlib.Path(closing).read_text(encoding="utf-8")
-        heads = [h.strip() for h in re.findall(r"^#{1,4} +(.+)$", latest["text"], re.M)]
         if main_only:
-            # interpret: the closing message is the main report, which ends with its sources
-            # (REPORT.md, Section 1); the full report's further sections are not required
-            end = next((k for k, h in enumerate(heads) if "sources" in h.lower()), len(heads) - 1)
-            heads = heads[:end + 1]
-        need = [h for h in heads if re.match(r"\d+\.\s", h) or h.lower() == "at a glance"]
-        missing = [h for h in need if h not in body]
+            # every paragraph of the accepted main report is in the message, character for
+            # character (REPORT.md, "The closing message", part 2)
+            flat = " ".join(body.split())
+            paras = [" ".join(p.split()) for p in re.split(r"\n\s*\n", latest["text"]) if p.strip()]
+            missing = [p[:80] for p in paras if p not in flat]
+        else:
+            heads = [h.strip() for h in re.findall(r"^#{1,4} +(.+)$", latest["text"], re.M)]
+            need = [h for h in heads if re.match(r"\d+\.\s", h) or h.lower() == "at a glance"]
+            missing = [h for h in need if h not in body]
     return (
         {
             "report_accepted": bool(rep),
@@ -783,6 +824,8 @@ def main():
             "findings": [{"name": o["artifact"]["name"], "title": o["artifact"].get("title"),
                           "claim": next((x.get("claim") for x in o.get("objects", []) if x.get("name") == o["artifact"].get("primary_assertion")), None),
                           "verdict": str(o["artifact"].get("verdict", ""))[:300]} for o in args],
+            "finding_profiles": [finding_profile(o) for o in args],
+            "pattern_scan": pattern_scan(mine),
             "conjectures": [o["artifact"].get("title") for o in mine
                             if o["artifact"].get("type") == "NonGroundable" and "report" not in o["artifact"]["name"]],
             "interpretation_sources": sorted(set(pubs(igraph))),

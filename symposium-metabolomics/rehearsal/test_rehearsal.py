@@ -20,7 +20,7 @@ import compare  # noqa: E402
 import re  # noqa: E402
 
 from extract_record import (CALL_SITES, added_back_count, chooser_captures, conclusion,  # noqa: E402
-                            normalization_statement, per_feature, run_state)
+                            finding_profile, normalization_statement, pattern_scan, per_feature, run_state)
 
 RUN = {
     "short_name": "ibd_surgery_metabolome",
@@ -240,6 +240,23 @@ def case_closing_copies_the_artifact_and_publishes_what_was_approved(tmp):
     return ok, "phrases present" if ok else "missing"
 
 
+def case_cohort_study_found_by_its_doi(tmp):
+    """compare.py: the cohort's own study counts when cited by its DOI, not only by gold's location."""
+    by_doi = compare.core_sources_missing(["https://doi.org/10.1093/ibd/izaa262", "10.1038/s41564-023-01549-x"])
+    without = compare.core_sources_missing(["10.1038/s41564-023-01549-x"])
+    ok = by_doi == [] and without == ["the published study of this cohort (UCSD surgery study)"]
+    return ok, f"by DOI: {by_doi}; without: {without}"
+
+
+def case_closing_names_parked_items_only_when_asked(tmp):
+    """REPORT.md, "The closing message": parked items get one line only where the user asked to be
+    reminded of them."""
+    report = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
+    ok = ("**for interpretation, where the user asked to be reminded of parked items, one line** naming them."
+          in report)
+    return ok, "phrase present" if ok else "missing"
+
+
 def case_symposium_is_found_by_invoking_it(tmp):
     """SKILL.md, "Before you start": `/symposium --help` comes first, and a search of the path or
     of the project's skills folder is said not to find Symposium."""
@@ -279,8 +296,99 @@ def case_scripts_are_kept_in_the_run_code_folder(tmp):
     return ok, "phrase present" if ok else "missing"
 
 
+MAIN_TEXT = ("# How surgery relates to the stool metabolome: main report\n\n"
+             "> **SUMMARY IN PLAIN LANGUAGE**\n> Conjugated bile acids are higher after surgery.\n\n"
+             "## 1. Finding 1: Conjugated bile acids rise\n\n**Observed.** +0.45 z (p = 0.007). "
+             "Full report, [section 5](@x_report_v1).\n\n## Sources\n\n[1] Fang et al. 2021.\n")
+
+
+def interpret_closing(tmp, body, with_main=True):
+    d = pathlib.Path(tempfile.mkdtemp(dir=tmp))
+    pdf = d / "r.pdf"
+    pdf.write_bytes(b"%PDF")
+    (d / "run.json").write_text(json.dumps({**RUN, "report_pdf": str(pdf)}))
+    closing = d / "closing.md"
+    closing.write_text(body.replace("<pdf>", str(pdf)))
+    arts = [{"artifact": {"name": "qa_member_scout_x_report_v1", "created": "2026-11-23T13:00:00Z",
+                          "text": "# Full report\n\n## 1. Analysis sources\n\n- lib\n"}}]
+    if with_main:
+        arts.append({"artifact": {"name": "qa_member_scout_x_main_report_v1", "created": "2026-11-23T13:01:00Z",
+                                  "text": MAIN_TEXT}})
+    c, _ = conclusion(arts, d / "run.json", closing, main_only=True)
+    return c
+
+
+def case_interpret_closing_copies_the_main_report_artifact(tmp):
+    """extract_record.py: the interpret closing is checked paragraph by paragraph against the
+    accepted `main_report`; without one the report is not accepted."""
+    tail = "\nFull report file: /f.pdf\nReport file: <pdf>\n"
+    good = interpret_closing(tmp, "Freed 49 MB.\n\n" + MAIN_TEXT + tail)
+    rewritten = interpret_closing(tmp, "Freed 49 MB.\n\n" + MAIN_TEXT.replace("+0.45 z", "+0.5 z") + tail)
+    no_main = interpret_closing(tmp, "Freed 49 MB.\n\n" + MAIN_TEXT + tail, with_main=False)
+    ok = (good["report_accepted"] and good["closing_missing_sections"] == [] and good["closing_last_line_ok"]
+          and rewritten["closing_missing_sections"] and not no_main["report_accepted"])
+    return bool(ok), {"good": good["closing_missing_sections"], "rewritten": rewritten["closing_missing_sections"],
+                      "no_main": no_main["report_accepted"]}
+
+
+def case_finding_carries_its_hypothesis_fields(tmp):
+    """extract_record.py: a finding carries evidence_state, evidence_tier, tag, genre and patterns,
+    its verdict opening with the state (RECORD.md, "A finding")."""
+    full = {"artifact": {"name": "f1", "evidence_state": "PROPOSED", "evidence_tier": "Established",
+                         "tag": "Inferred", "genre": "finding", "patterns": ["P1"],
+                         "verdict": "PROPOSED: conjugated bile acids are higher"}}
+    thin = {"artifact": {"name": "f2", "genre": "assessment", "verdict": "Inconclusive"}}
+    a, b = finding_profile(full), finding_profile(thin)
+    ok = (not a["missing"] and a["state_ok"] and a["genre_ok"]
+          and set(b["missing"]) == {"evidence_state", "evidence_tier", "tag", "patterns"} and not b["state_ok"])
+    return ok, {"full": a, "thin": b}
+
+
+def case_pattern_scan_holds_every_column_and_its_members(tmp):
+    """extract_record.py: the pattern scan's Data holds `patterns` with every column and the
+    `pattern_members` file."""
+    cols = "pattern_id,theme,title,members,lower,higher,mean_log2fc,tier,tag,verdict,meaning"
+    row = "P1,Bile acids,Conjugated bile acids higher,16,3,13,1.25,Established,Inferred,pursue,malabsorption"
+    good = {"artifact": {"name": "qa_member_researcher_x_data_pattern_scan_v1", "created": "t",
+                         "patterns": cols + "\n" + row + "\n"},
+            "objects": [{"type": "Content", "name": "patterns_csv"}, {"type": "Content", "name": "pattern_members_download"}]}
+    short = {"artifact": {"name": "qa_member_researcher_x_data_pattern_scan_v1", "created": "t",
+                          "patterns": "pattern_id,theme,tier\nP1,Bile acids,Established\n"},
+             "objects": [{"type": "Content", "name": "patterns_csv"}]}
+    a, b, c = pattern_scan([good]), pattern_scan([short]), pattern_scan([])
+    ok = (a["present"] and not a["missing_columns"] and a["members_file"] and a["patterns"] == 1
+          and b["missing_columns"] and not b["members_file"] and not c["present"])
+    return bool(ok), {"good": a, "short": b, "none": c}
+
+
+def case_record_states_types_and_the_main_report(tmp):
+    """RECORD.md and REPORT.md: the rule for types, the report and hand-off as NonGroundable, the
+    main report as its own artifact copied by the closing, and genre for findings."""
+    rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
+    rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
+    need = [
+        (rec, "which type each metabolomics structure becomes, and how a composite structure is split across artifacts that cite one another, is this document's"),
+        (rec, "each a NonGroundable: they orient a reader, and nothing is argued from them."),
+        (rec, "| Main report | `main_report` | a NonGroundable, published once the full report is accepted"),
+        (rec, "| Pattern scan | `analysis_pattern_scan`, output `data_pattern_scan` |"),
+        (rec, "## A finding"),
+        (rec, "`genre` is `finding` for a claim about the biology, and `assessment` for a claim about what the data can support"),
+        (rep, "For interpretation, the main report: the accepted `main_report` artifact's text."),
+        (rep, "published as its own artifact, topic `main_report`"),
+    ]
+    missing = [p for t, p in need if p not in t]
+    return not missing, missing or "phrases present"
+
+
 CASES = [
     ("a complete run folder passes every run-state row", case_a_complete_run_folder_passes),
+    ("the interpret closing copies the accepted main report artifact", case_interpret_closing_copies_the_main_report_artifact),
+    ("a finding carries its hypothesis's state, tier, tag, genre and patterns", case_finding_carries_its_hypothesis_fields),
+    ("the pattern scan holds every column and its members file", case_pattern_scan_holds_every_column_and_its_members),
+    ("RECORD.md and REPORT.md state the types, the main report and genre", case_record_states_types_and_the_main_report),
+    ("the cohort's study is found by its DOI", case_cohort_study_found_by_its_doi),
+    ("the closing names parked items only where the user asked to be reminded",
+     case_closing_names_parked_items_only_when_asked),
     ("scripts are kept in the run's `code/` folder and run with `python3 -I`",
      case_scripts_are_kept_in_the_run_code_folder),
     ("the goal chooser is the only way to find a community or goal, after `run start`",

@@ -7,7 +7,9 @@ holding many runs then find each thing by its name rather than by reading descri
 This document fixes what must be there and what it is called. It does not limit what more a run
 says: extra properties, extra columns and the wording of every description and procedure are the
 run's own. Where it and another document of this skill disagree on a name, this one is right.
-What each artifact type is, and how it is built, is Symposium's to say.
+How each artifact type is built is Symposium's to say; which type each metabolomics structure
+becomes, and how a composite structure is split across artifacts that cite one another, is this
+document's.
 
 ## Names
 
@@ -89,7 +91,8 @@ reuse table reuses is not published again; the run's later Analyses cite its out
 | `removed_review` | `data_removed_review` | `flagged`, `added_back` |
 | `followup_<key>` | `data_followup_<key>` | one per follow-up the user approved: `summary`; files as it needs |
 
-Then the hand-off note, topic `handoff`, and the report, topic `technical_report`.
+Then the hand-off note, topic `handoff`, and the report, topic `technical_report`, each a
+NonGroundable: they orient a reader, and nothing is argued from them.
 
 ### The columns that are always there
 
@@ -116,10 +119,33 @@ for conjectures, `scout` for the report.
 | Pointer to a table of an analysis | `pointer_<library topic>` | the rows a finding or analysis turns on, reproduced exactly, as a property with a groundable `rows_csv` ("Pointers") |
 | Literature source | `source_<key>` | the source, as the community's documents set out; its authors and identifier; a pointer where it comes from another community's cache ("Pointers") |
 | Data the run fetched | `data_<key>` | as the community's documents set out |
+| Pattern scan | `analysis_pattern_scan`, output `data_pattern_scan` | the Phase 1 scan as an Analysis; its output Data holds the table `patterns`, columns `pattern_id`, `theme`, `title`, `members`, `lower`, `higher`, `mean_log2fc`, `tier`, `tag`, `verdict`, `meaning`, one row per pattern evaluated, and the file `pattern_members`, columns `pattern_id`, `row_id` |
 | Additional analysis | `analysis_<key>`, output `data_<key>` | as for analyze |
-| Finding | `finding_<key>` | an Argument; its schematic as `schematic_figure_download` |
+| Finding | `finding_<key>` | an Argument, as "A finding" sets out; its schematic as `schematic_figure_download` |
 | Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it |
-| Report | `report` | the full report; the overview schematic as `overview_figure_download` |
+| Report | `report` | a NonGroundable: the full report; the overview schematic as `overview_figure_download` |
+| Main report | `main_report` | a NonGroundable, published once the full report is accepted: the main report's text, in the structure [REPORT.md](REPORT.md), "Two Reports", gives it, its statements linked to the record as the full report's are, and each key finding ending with the address of its section in the full report |
+
+## A finding
+
+A finding carries one hypothesis of the run's hypothesis record ([INTERPRET.md](INTERPRET.md),
+"Iterative Investigation and Hypothesis Queue") whole, in the Argument's own fields:
+
+| Hypothesis record | Argument |
+|---|---|
+| the hypothesis, with its scope | the primary Assertion's `claim` and `scope` |
+| its evidence state (PROPOSED, SUPPORTED_STATISTICALLY, UNTESTED, CONTRADICTED), evidence tier and tag | the properties `evidence_state`, `evidence_tier` and `tag`; `verdict` opens with the evidence state |
+| the patterns it draws on | the property `patterns`: their `pattern_id`s in `data_pattern_scan` |
+| each piece of evidence, supporting or contradicting | a Ground citing the table, pointer or source that holds it, its rationale saying what it shows and which way |
+| a literature source | a Ground citing the ScientificPublication, its rationale saying whether it supports or contradicts and whether full text or a summary was read |
+| each alternative explanation | an Assumption that it does not explain the pattern, its rationale saying how far the data rule it out |
+| remaining uncertainty | `rationale` |
+| next investigation | the property `next_investigation` |
+| additional analyses, with the user's approval and their result | the Grounds citing their outputs, and the property `additional_analyses`: their Analyses' addresses |
+
+`genre` is `finding` for a claim about the biology, and `assessment` for a claim about what the
+data can support: a result that is inconclusive because two variables are confounded, a
+comparison too small to test, a check of whether named confounders explain a pattern.
 
 `<key>` for a finding, conjecture or pointer is a few words of what it is about: `finding_bile_acid_split`,
 `pointer_data_statistics`, `source_hall_2024_bilirubin_reductase`.
