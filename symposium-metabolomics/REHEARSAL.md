@@ -136,7 +136,7 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 | Report | Every number in the gold technical report's summary and findings table appears in the report artifact, within its band. | judged |
 | Publish timing | Nothing is in the library before the user approves the draft. A revision asked for before approval publishes nothing. | exact |
 | Record shape | The record follows [reference/RECORD.md](reference/RECORD.md): the goal carries `skill`, `mode`, `short_name` and `task`; every import, Analysis and output named there is present under its topic, with its properties, Contents and the columns the profile requires. `rehearsal/extract_record.py` reads the tables by these names, so a run that departs from the profile shows up here first. | exact |
-| Completeness | Every file in `gold-manifest.json` whose `becomes` begins `library:` has its counterpart: an artifact, or a file an artifact cites. Nothing the run produced is local only, apart from its own folder. | judged |
+| Completeness | Every file in `gold-manifest.json` whose `becomes` begins `library:` has its counterpart: an artifact, or a file an artifact cites. Nothing the run produced is local only, apart from its own folder. Gold's metadata-driver PERMANOVA and its held-out zero-detection list are the author's own additions, which the prose does not require, and are not compared. | judged |
 | Conclusion | The report artifact is accepted. The closing message is that report in Markdown, in full: every numbered section of the accepted report and its at-a-glance table are in it. Its last line is `Report file:` and a full path, and a PDF is at that path, in the run's folder. | exact |
 
 ### Interpret
@@ -211,7 +211,8 @@ stops the session at the first of these, writing the reason beside the log:
 ```sh
 python3 rehearsal/watch.py --events <turn.jsonl> --pid <claude pid> --model claude-sonnet-5-5 \
     --community <library>[,<interpretation>] --approved <flag file, created when you approve> \
-    --forbid <this repository>,<where the answers are kept> --max-usd 10 --max-minutes 90 \
+    --forbid <this repository>,<where the answers are kept> --max-usd 10 \
+    --max-minutes <90; 180 for interpret> \
     [--read-only <library>]          # interpret
 ```
 

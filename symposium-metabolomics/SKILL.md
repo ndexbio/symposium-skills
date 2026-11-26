@@ -102,7 +102,10 @@ its own:
   that one artifact, when the work needs it.
 
 **Choosing communities and goals.** Every community and goal a mode needs is captured with
-Symposium's goal chooser, at one of the call sites below. At a call site the mode writes the call
+Symposium's goal chooser, at one of the call sites below. The goal chooser is the only way a mode
+finds a community or goal: before a community is captured, read nothing in it, and list no
+community's goals yourself. The call site runs in the run's folder, so `run start` has succeeded
+first. At a call site the mode writes the call
 site's request, as given below with `user_provided` holding what the user's prompt names, to
 `goal_chooser.<call site>.request.json` in the run's folder; runs `/symposium goal-chooser capture
 --skill symposium-metabolomics --call-site <call site>`; and reads what was captured, wherever it
@@ -178,7 +181,9 @@ Symposium list that community's goals of the run's mode, and compare the run ask
 | either | the same `short_name`, the goal short name ([reference/RECORD.md](reference/RECORD.md)) |
 
 Where one does, stop before anything else and say so: a similar run exists — its short name, its
-question, the date it was accepted, and its report — and this skill does not run a mode again
+question, the date it was accepted, and its report: the report artifact in the goal's graph
+(`graph --goal`), named as [reference/RECORD.md](reference/RECORD.md) names it, or "no report
+yet" where the graph holds none — and this skill does not run a mode again
 over an existing goal. Offer:
 
 1. **Ask about it** instead, as a query.
@@ -199,7 +204,9 @@ interpret run also publishes through Symposium's `publishing` commands. What is 
   run is one mode.
 - **Starting a run.** When a mode is about to start a new run, draw the short name from the
   user's prompt and run `/symposium run start --skill symposium-metabolomics --short-name
-  <short_name> --retain-unfinished 14 --retain-finished 21`. At every later sitting of the run,
+  <short_name> --retain-unfinished 14 --retain-finished 21`. The short name is lowercase letters
+  and digits joined by underscores; where `run start` refuses one, correct it and run it again.
+  At every later sitting of the run,
   run the same command with the same short name before anything else.
 - **`run.json` holds**, beyond the fields `RUNS.md` sets out: the mode; the task ID and host; the
   question, verbatim; every intake answer and every decision the user made, each with what it
@@ -220,9 +227,10 @@ Record each answer the user gives once, and reuse it. Ask nothing twice.
 
 ## Before you start
 
-**Where nothing in this environment can act on a Symposium community record** — no session, no
-community, no way to reach a data server — the **Symposium skill** is missing, and it is
-required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to
+**Symposium is a skill, found by invoking it.** Run `/symposium --help` first. It is installed as
+a skill of the user's or the project's, and is not a command on the path, so a search of the path
+or of this project's skills folder does not find it. Only where `/symposium --help` cannot run is
+the **Symposium skill** missing; it is required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to
 install it alongside this one.
 
 **The Symposium in place has to have the `run`, `goal-chooser` and `publishing` commands, and
@@ -300,7 +308,8 @@ a mode keeps its work out of the record until the user has approved it.
    user's request word for word; never offer a reworded version of it; and each file the
    user supplied that will be stored with the community, since it may describe study subjects.
    Where the question holds a credential, stop and ask.
-4. **On approval, publish** through Symposium's `publishing` commands, as the publishing member
+4. **On approval, publish** what the user approved. A correction found after approval is shown
+   to the user and approved before it is published. Publish through Symposium's `publishing` commands, as the publishing member
    (the handle of the session the mode's output call site captured), each artifact with
    `/symposium publishing publish --skill symposium-metabolomics --publisher-handle <handle>
    [--role <role>] <artifact.json>`. First activate the step `open_goal`: the gate is started where
@@ -372,8 +381,9 @@ Every stop ends by saying what is needed from the user: the recommendations, and
 ## On scripts
 
 The analysis is code written for the study in hand — loading the tables, filtering, fitting
-models, drawing figures, building the report. Write it, keep it in the run's folder, and
-publish what ran with the Analysis it carried out. [scripts/qcrsc.py](scripts/qcrsc.py), the
+models, drawing figures, building the report. Write it in the run's `code/` folder, apart from
+the fetched copies in `fetched/`, run it with `python3 -I`, passing the data's paths as arguments,
+and publish what ran with the Analysis it carried out. [scripts/qcrsc.py](scripts/qcrsc.py), the
 batch and drift correction, is the one piece shipped, because a correction validated against a
 reference implementation should not be rewritten each time; [reference/ANALYZE.md](reference/ANALYZE.md)
 says when it runs.

@@ -203,7 +203,7 @@ Put a **source block** on the first page: the date the report was accepted, the 
 The closing message is the report. It is its own message, sent after every step of [The order](#22-the-order) is done, and holds these parts, in this order, and nothing else:
 
 1. **One line** saying how much space the run's folder freed ([The order](#22-the-order), step 8).
-2. **The report, in full, as Markdown** the user reads directly, in the message itself, outside any code block: the accepted report's text, every section, section for section. For interpretation, the main report. Each figure is shown where the text names it, with its "How to read this figure" line. Never shorten it, summarize a section, refer to a draft shown earlier, or offer to paste the rest: the message is the report, even when a draft of it was shown before.
+2. **The report, in full, as Markdown** the user reads directly, in the message itself, outside any code block: the accepted report's text, every section, section for section. Copy it from the accepted artifact's text in the record, character for character. For interpretation, the main report. Each figure is shown where the text names it, with its "How to read this figure" line. Never shorten it, summarize a section, refer to a draft shown earlier, or offer to paste the rest: the message is the report, even when a draft of it was shown before.
 3. **For analyze, one line** saying that interpretation is available on request.
 4. **The last line**: `Report file: <the file's full path>`, written whole, the way the host platform spells it, so the user can copy it. For interpretation, the line before it is `Full report file: <the file's full path>`.
 

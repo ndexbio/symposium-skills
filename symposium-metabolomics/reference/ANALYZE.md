@@ -1547,6 +1547,15 @@ Imputation does not make a highly sparse feature reliable ([Determine whether fi
 
 Mark features with more than half of their values imputed, and features detected in one group and in no sample of the other (the presence or absence may itself be the signal). These marks are columns of the unfiltered results that describe a feature; they are not flags of the removed-feature review ([Assess](#152-assess)).
 
+**How much of the result is detection.** The technical report states, for the primary comparison:
+
+* how many of its features at q < 0.05 have at least half their values imputed over every sample of the primary population, at every time point, and how many of those also differ in detection frequency between the groups (Fisher's exact test, p < 0.05) in the same direction;  
+* the Spearman correlation of the first principal component with features detected per sample, counted over every feature of the table;  
+* features detected per sample, by group and time point, as a table;  
+* the median log2 fold change, signed, over every tested feature of the primary family.
+
+Where the hits are mostly imputed features, effect sizes reflect presence against absence, and the report says so in its findings.
+
 ## 13A.5 Per-feature flags
 
 Every row in the unfiltered results carries: retained (yes or no); every filter that removed it (all that apply, not only the first); the filter metrics (QC CV, blank ratio, prevalence by group); the rescue flag and the group that rescued it; the annotation tier and name; and `batch_corrected` (yes, partial, no or reverted) with its reason ([Step 2: Correct](#3105-step-2-correct)).
@@ -2082,6 +2091,8 @@ List recommended technical and statistical follow-up analyses. Each one must:
 
 * Be tied to a documented limitation, open decision, or diagnostic from this run, and state that trigger.  
 * Be a statistical or data-quality action (for example a covariate-adjusted model, a stratified comparison, a threshold sensitivity analysis, a rerun after an add-back decision).
+
+A stratified comparison, once run, reports each stratum against the common reference and compares the strata with each other: the Pearson correlation of their per-feature effects over the testable features.
 
 These are recommendations only. None runs without the user's approval. Do not include biological follow-up (pathways, mechanisms, literature comparison, validation experiments); that belongs to interpretation.
 

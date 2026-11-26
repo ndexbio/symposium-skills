@@ -55,7 +55,11 @@ one thing. Where you find such a pair, cite the earlier, and name the pair in th
 3. **The removed-feature review and the technical follow-ups**
    ([ANALYZE.md](ANALYZE.md), "Post-Analysis Review of Filtered-Out Features" and "Recommended
    next steps"): the features flagged as possibly removed in error, and the follow-ups
-   recommended. This is a stop of its own, after the analysis and before the draft is written;
+   recommended. Read "Post-Analysis Review of Filtered-Out Features" in full before the review
+   is computed. The flagged list holds exactly what its flag rules select, and the review's
+   procedure states those rules with their cut-offs. Its summaries, the annotated features
+   removed by class and the compounds expected from the study context, are published beside
+   the flagged list. This is a stop of its own, after the analysis and before the draft is written;
    it is never folded into the questions that come with the draft.
 4. **The draft technical report.**
 5. **What leaves this machine**, before publishing.

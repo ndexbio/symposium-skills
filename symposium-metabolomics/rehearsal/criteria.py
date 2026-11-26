@@ -137,6 +137,57 @@ def asymmetric_reading(areas, linked, filt):
     return asym & filt.blank_pass & ~filt.prev_pass
 
 
+def detection_statement(raw, areas, linked, final, fres, hits):
+    """"Sparse and asymmetric features", how much of the result is detection: the hits with at
+    least half their CD values imputed, those of them whose detection differs by Fisher's exact
+    test at baseline in the same direction, the Spearman correlation of PC1 (gold's own scores,
+    `pca_scores_CD_v3.csv`) with features detected per sample over the whole table, and the
+    signed median log2 fold change over the tested family."""
+    cd = linked[linked.disease == "cd"]
+    imputed = (areas.loc[final, cd.index] == 0).mean(axis=1) >= 0.5
+    first = cd[cd.time_point_month == "0"]
+    y, n = first.index[first.has_surgery == "y"], first.index[first.has_surgery == "n"]
+    sparse = [f for f in hits if imputed[f]]
+    agree = 0
+    for f in sparse:
+        a, c = int((areas.loc[f, y] > 0).sum()), int((areas.loc[f, n] > 0).sum())
+        p = stats.fisher_exact([[a, len(y) - a], [c, len(n) - c]])[1]
+        agree += p < 0.05 and np.sign(a / len(y) - c / len(n)) == np.sign(fres.lfc[f])
+    pc = pd.read_csv(HERE / "gold/handoff_part1_v3/tables/pca_scores_CD_v3.csv").set_index("base")
+    detected = (raw[pc.index].astype(float) > 0).sum()
+    rho = stats.spearmanr(pc.PC1, detected[pc.index])[0]
+    return len(sparse), agree, rho, float(fres.lfc.median())
+
+
+def baseline_only_imputed(areas, linked, final, hits):
+    """The reading "How much of the result is detection" does not take: imputation counted over
+    the baseline samples only (analyze run i9's reading)."""
+    cd = linked[linked.disease == "cd"]
+    first = cd[cd.time_point_month == "0"]
+    imputed = (areas.loc[final, first.index] == 0).mean(axis=1) >= 0.5
+    return int(imputed[list(hits)].sum())
+
+
+def strata_correlation(areas, linked, final):
+    """"Recommended next steps", a stratified comparison: each surgery type against the same
+    no-surgery baseline samples, and the Pearson correlation of the two types' log2 fold changes
+    over the testable features."""
+    tic = areas.loc[final].sum(axis=0)
+    norm = areas.loc[final] * (tic.median() / tic)
+    half = norm.where(norm > 0).min(axis=1) / 2
+    logv = np.log2(norm.where(norm > 0, half, axis=0))
+    cd = linked[linked.disease == "cd"]
+    first = cd[cd.time_point_month == "0"]
+    none = first.index[first.has_surgery == "n"]
+
+    def lfc(kind):
+        s = first.index[(first.has_surgery == "y") & (first.surgery_type == kind)]
+        return logv[s].mean(axis=1) - logv[none].mean(axis=1)
+
+    testable = (areas.loc[final, cd.index] > 0).sum(axis=1) >= MIN_TESTABLE
+    return stats.pearsonr(lfc("colectomy")[testable], lfc("ileocolonic")[testable])[0]
+
+
 def candidate_pairs(raw):
     """"Candidate pairs": every pair of M+0 features within both windows of each other, ppm
     taken on the smaller m/z, with no grouping."""
@@ -181,6 +232,9 @@ def run():
     jac = len(hits & gold) / len(hits | gold)
     lower = int(((q < 0.05) & (fres.lfc < 0)).sum())
     higher = len(hits) - lower
+    n_sparse, n_agree, rho, median_lfc = detection_statement(raw, areas, linked, final, fres, sorted(hits))
+    n_baseline_imputed = baseline_only_imputed(areas, linked, final, hits)
+    strata_r = strata_correlation(areas, linked, final)
     pairs = candidate_pairs(raw)
     asym_added = int(asymmetric_reading(areas, linked, filt).sum())
 
@@ -203,6 +257,14 @@ def run():
         ("lower and higher each within 5% of 1,228 and 312", within(lower, 1228, 5) and within(higher, 312, 5), f"{lower}/{higher}"),
         ("baseline hits Jaccard with gold at least 0.90", jac >= 0.90, round(jac, 3)),
         ("merge candidates: 166 pairs, the same pairs as gold's table", len(pairs) == 166 and pairs == gold_pairs(), len(pairs)),
+        ("detection: 727 of 752 mostly-imputed hits also differ in detection", (n_agree, n_sparse) == (727, 752),
+         f"{n_agree} of {n_sparse}"),
+        ("detection: PC1 against features detected per sample, Spearman -0.82", abs(rho + 0.82) < 0.01, round(rho, 3)),
+        ("detection: signed median log2FC over the tested family -0.44", abs(median_lfc + 0.44) < 0.01, round(median_lfc, 3)),
+        ("detection: imputation counted over baseline samples only does not give gold's 752 (the stated rule decides it)",
+         n_baseline_imputed != n_sparse, f"{n_baseline_imputed} against {n_sparse}"),
+        ("surgery types: colectomy and ileocolonic effects correlate at Pearson 0.62", abs(strata_r - 0.62) < 0.01,
+         round(strata_r, 3)),
     ]
     return cases
 

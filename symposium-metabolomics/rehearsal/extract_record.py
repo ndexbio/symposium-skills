@@ -296,13 +296,44 @@ def keyed_first(table, value_cols=None):
     return L.keyed(table, key, value_cols)
 
 
+def added_back_count(filter_table):
+    """The features the review added back, from the filter table's `added_back` column
+    (RECORD.md); a table without it falls back to a rescue column."""
+    c = L.col(filter_table[0], "added_back", "added back", "rescued")
+    if not c:
+        return None
+    return sum(str(r[c]).strip().lower() in ("true", "1", "yes", "y") for r in filter_table)
+
+
+def normalization_statement(procedures):
+    """The normalization the run applied: the procedure paragraph headed NORMALIZATION (as the
+    processing Analysis states it), before any procedure that only mentions a normalization,
+    such as a sensitivity analysis's. A heading on a line of its own is read with the lines
+    under it."""
+    for proc in procedures:
+        lines = [x.strip() for x in re.split(r"\n+", proc or "")]
+        for i, line in enumerate(lines):
+            if re.match(r"\W*normali[sz]ation\b", line, re.I):
+                text = line
+                if len(line.rstrip(":").split()) <= 2:
+                    body = []
+                    for nxt in lines[i + 1:]:
+                        if re.fullmatch(r"[\w ]+:", nxt) or re.match(r"[A-Z_]{4,}[.:]", nxt):
+                            break  # the next heading
+                        body.append(nxt)
+                    text = " ".join([line] + body)
+                return text[:400]
+    return procedures[-1][:400] if procedures else None
+
+
 def per_feature(table, out_csv):
     if not table:
         return None
-    # a table that also carries removed features marks the retained ones; keep those
-    rc = next((k for k in table[0] if k.strip().lower() in ("retained", "in_primary_family", "primary_family")), None)
-    if rc and len(table) > 1:
-        kept = [r for r in table if str(r[rc]).strip().lower() in ("true", "1", "yes", "y")]
+    # a table that also carries removed features marks the primary family: the features
+    # retained by the filters and those added back by the review; keep those
+    marks = [k for k in table[0] if k.strip().lower() in ("retained", "added_back", "in_primary_family", "primary_family")]
+    if marks and len(table) > 1:
+        kept = [r for r in table if any(str(r[k]).strip().lower() in ("true", "1", "yes", "y") for k in marks)]
         table = kept or table
     r0 = table[0]
 
@@ -574,9 +605,9 @@ def main():
     fc = None
     if filt:
         fc = {"features_in": len(filt)}
-        c = L.col(filt[0], "rescued", "added back", "added_back")
-        if c:
-            fc["added_back"] = sum(str(r[c]).strip().lower() in ("true", "1", "yes", "y") for r in filt)
+        n = added_back_count(filt)
+        if n is not None:
+            fc["added_back"] = n
     status = None
     cs = prop_table(by_topic(lib, "data_batch"), "check_summary")
     if cs:
@@ -591,7 +622,8 @@ def main():
                 status = "not possible"
             elif status is None and "batch" in words(o):
                 status = "check run"
-    norm = [o["artifact"].get("procedure", "") for o in lib if o["artifact"].get("type") == "Analysis" and "normaliz" in words(o)]
+    norm = normalization_statement([o["artifact"].get("procedure", "") for o in lib
+                                    if o["artifact"].get("type") == "Analysis" and "normaliz" in words(o)])
     mmap = prop_table(by_topic(lib, "data_merges"), "merge_map") or T(["merge"], prop="map")
     has_map = mmap is not None or any("merge" in words(o) and "map" in words(o) for o in lib)
     # the primary per-feature results are the table, among those the record holds, that carries a
@@ -619,7 +651,7 @@ def main():
         "procedures": [o["artifact"]["name"] for o in lib if o["artifact"].get("type") == "Analysis"] or None,
         "filter_counts": fc,
         "batch_correction_check": {"status": status} if status else None,
-        "normalization": (norm[-1][:400] if norm else None),
+        "normalization": norm,
         "feature_merge_candidates": len(prop_table(P("data_merges"), "candidates") or T(["merge"], prop="candidate") or T(["merge", "candidate"]) or []) or None,
         "feature_merge_map_rows": len(mmap or []) if has_map else None,
         "per_feature": per_feature(pf, a.per_feature),

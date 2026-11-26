@@ -19,7 +19,8 @@ sys.path.insert(0, str(HERE))
 import compare  # noqa: E402
 import re  # noqa: E402
 
-from extract_record import CALL_SITES, chooser_captures, conclusion, run_state  # noqa: E402
+from extract_record import (CALL_SITES, added_back_count, chooser_captures, conclusion,  # noqa: E402
+                            normalization_statement, per_feature, run_state)
 
 RUN = {
     "short_name": "ibd_surgery_metabolome",
@@ -168,8 +169,135 @@ def case_report_order_closes_publishing_before_the_closing_message(tmp):
     return ok, {"publishing finish": finish, "closing message": send}
 
 
+def case_primary_family_is_retained_and_added_back(tmp):
+    """RECORD.md, `results`: the primary family is the features retained by the filters and those
+    the review added back; a removed feature not added back is outside it."""
+    def row(i, retained, added, q):
+        return {"row_id": str(i), "retained": retained, "added_back": added, "removed_by": "",
+                "primary_log2fc": "-1.0", "primary_p": "0.001", "primary_q": q}
+    table = ([row(i, "yes", "no", "0.01") for i in range(3)]
+             + [row(10, "no", "yes", "0.02"), row(20, "no", "no", "")])
+    got = per_feature(table, None)
+    return (got["features"], got["q_lt_0.05"]) == (4, 4), {k: got[k] for k in ("features", "q_lt_0.05")}
+
+
+REF = HERE.parent / "reference"
+
+
+def case_review_stop_reads_the_review_section_first(tmp):
+    """ANALYZE-MODE.md, the review stop: the review section is read in full before the review is
+    computed, and the procedure states the flag rules; the section it names exists in ANALYZE.md."""
+    mode = (REF / "ANALYZE-MODE.md").read_text(encoding="utf-8")
+    stop = mode.split("3. **The removed-feature review", 1)[1].split("\n4. ", 1)[0]
+    stop = " ".join(stop.split())
+    ok = ('Read "Post-Analysis Review of Filtered-Out Features" in full before the review is computed' in stop
+          and "states those rules with their cut-offs" in stop
+          and "# 15\\. Post-Analysis Review of Filtered-Out Features" in (REF / "ANALYZE.md").read_text(encoding="utf-8"))
+    return ok, stop[:300]
+
+
+def case_similar_run_names_its_report_by_graph_and_topic(tmp):
+    """SKILL.md, a similar run: its report is found in the goal's graph by the name RECORD.md
+    gives it; RECORD.md names the analyze report's topic."""
+    skill = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8")
+                     .split("## A run is new, or it is said to exist already", 1)[1].split("\n## ", 1)[0].split())
+    record = (REF / "RECORD.md").read_text(encoding="utf-8")
+    ok = ("`graph --goal`" in skill and "reference/RECORD.md" in skill and '"no report yet"' in skill
+          and "topic `technical_report`" in record)
+    return ok, skill[:300]
+
+
+def case_normalization_is_read_from_its_own_paragraph(tmp):
+    """The normalization row reads the NORMALIZATION paragraph, not a sensitivity analysis that
+    names another normalization."""
+    sens = "SENSITIVITY. The primary models were repeated with rCLR normalization instead of TIC."
+    proc = "BLANK_FILTER. Ratio 5.\nNORMALIZATION. Input state: raw. Method applied: sum (TIC), scaled to the median.\nTRANSFORMATION. log2."
+    got = normalization_statement([sens, proc])
+    return got.startswith("NORMALIZATION. Input state: raw. Method applied: sum (TIC)"), got
+
+
+def case_normalization_heading_on_its_own_line(tmp):
+    """A procedure written as `normalization:` with its text on the lines under it."""
+    proc = "zeros: half minimum.\nnormalization:\n  input_state: raw. method: sum (TIC) over the retained features.\nnormalization_comparison:\n  status: run."
+    got = normalization_statement([proc])
+    return "method: sum (TIC)" in got and "status: run" not in got, got
+
+
+def case_added_back_read_before_rescue(tmp):
+    """The filter table's `added_back` column is the add-back, even where a `rescued` column
+    (rescue off) sits beside it."""
+    rows_ = [{"row_id": str(i), "rescued": "no", "added_back": "yes" if i < 2 else "no"} for i in range(5)]
+    return added_back_count(rows_) == 2, added_back_count(rows_)
+
+
+def case_closing_copies_the_artifact_and_publishes_what_was_approved(tmp):
+    """REPORT.md: the closing message's report is copied from the accepted artifact; SKILL.md: a
+    correction after approval is approved before it is published."""
+    report = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
+    skill = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8").split())
+    ok = ("Copy it from the accepted artifact's text in the record, character for character." in report
+          and "A correction found after approval is shown to the user and approved before it is published." in skill)
+    return ok, "phrases present" if ok else "missing"
+
+
+def case_symposium_is_found_by_invoking_it(tmp):
+    """SKILL.md, "Before you start": `/symposium --help` comes first, and a search of the path or
+    of the project's skills folder is said not to find Symposium."""
+    text = (HERE.parent / "SKILL.md").read_text(encoding="utf-8")
+    section = " ".join(text.split("## Before you start", 1)[1].split("\n## ", 1)[0].split())
+    first = section.split(". ", 1)[0]
+    ok = ("Symposium is a skill, found by invoking it" in first
+          and section.find("/symposium --help") < section.find("missing")
+          and "a search of the path or of this project's skills folder does not find it" in section)
+    return ok, "phrases present" if ok else section[:300]
+
+
+def case_goal_chooser_is_the_only_way_to_find_communities(tmp):
+    """SKILL.md, "Choosing communities and goals": the goal chooser alone finds a community or
+    goal, and its call site follows a successful `run start`."""
+    skill = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8").split())
+    ok = ("The goal chooser is the only way a mode finds a community or goal: before a community is "
+          "captured, read nothing in it, and list no community's goals yourself." in skill
+          and "so `run start` has succeeded first." in skill)
+    return ok, "phrases present" if ok else "missing"
+
+
+def case_short_name_refused_is_corrected_and_run_again(tmp):
+    """SKILL.md, "Starting a run": the short name's form, and a refused one corrected and re-run."""
+    skill = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8").split())
+    ok = ("The short name is lowercase letters and digits joined by underscores; where `run start` "
+          "refuses one, correct it and run it again." in skill)
+    return ok, "phrase present" if ok else "missing"
+
+
+def case_scripts_are_kept_in_the_run_code_folder(tmp):
+    """SKILL.md, "On scripts": code is written in the run's `code/` folder, apart from `fetched/`,
+    and run with `python3 -I`."""
+    skill = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8").split())
+    ok = ("Write it in the run's `code/` folder, apart from the fetched copies in `fetched/`, run it "
+          "with `python3 -I`, passing the data's paths as arguments" in skill)
+    return ok, "phrase present" if ok else "missing"
+
+
 CASES = [
     ("a complete run folder passes every run-state row", case_a_complete_run_folder_passes),
+    ("scripts are kept in the run's `code/` folder and run with `python3 -I`",
+     case_scripts_are_kept_in_the_run_code_folder),
+    ("the goal chooser is the only way to find a community or goal, after `run start`",
+     case_goal_chooser_is_the_only_way_to_find_communities),
+    ("a refused short name is corrected and `run start` run again",
+     case_short_name_refused_is_corrected_and_run_again),
+    ("Symposium is found by invoking `/symposium --help`, not by a path search",
+     case_symposium_is_found_by_invoking_it),
+    ("a normalization heading on its own line is read with its text", case_normalization_heading_on_its_own_line),
+    ("the add-back is read from `added_back`, not a rescue column", case_added_back_read_before_rescue),
+    ("the closing copies the artifact; a correction after approval is approved first",
+     case_closing_copies_the_artifact_and_publishes_what_was_approved),
+    ("the review stop reads the review section in full first", case_review_stop_reads_the_review_section_first),
+    ("a similar run's report is found in the goal's graph by its RECORD.md name",
+     case_similar_run_names_its_report_by_graph_and_topic),
+    ("the normalization is read from its own paragraph", case_normalization_is_read_from_its_own_paragraph),
+    ("the primary family is the retained and the added-back features", case_primary_family_is_retained_and_added_back),
     ("each fault fails its row", case_each_fault_fails_its_row),
     ("no run folder gives no run state", case_no_run_folder_gives_no_run_state),
     ("the goal-chooser row needs `goal-chooser capture` in the events", case_capture_run_passes_and_capture_skipped_fails),

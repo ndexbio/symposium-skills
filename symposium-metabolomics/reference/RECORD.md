@@ -95,7 +95,7 @@ Then the hand-off note, topic `handoff`, and the report, topic `technical_report
 
 | Table | Columns, by these names |
 |---|---|
-| `results` and `results_unfiltered` | `row_id`, `mz`, `rt_min`, `retained`, `added_back`, `removed_by`, `primary_log2fc`, `primary_p`, `primary_q`; and, where an over-time model ran, `group_beta`, `group_p`, `group_q`, `time_beta`, `time_p`, `time_q`, `interaction_beta`, `interaction_p`, `interaction_q`. `primary_*` is the primary comparison; `q` is within the primary family, empty for a feature outside it |
+| `results` and `results_unfiltered` | `row_id`, `mz`, `rt_min`, `retained`, `added_back`, `removed_by`, `primary_log2fc`, `primary_p`, `primary_q`; and, where an over-time model ran, `group_beta`, `group_p`, `group_q`, `time_beta`, `time_p`, `time_q`, `interaction_beta`, `interaction_p`, `interaction_q`. `retained` is yes for a feature that passed the filters, and `added_back` is yes for a removed feature the review added back; the primary family is the features with either. `primary_*` is the primary comparison; `q` is within the primary family, empty for a feature outside it |
 | `filter_table` | `row_id`, `retained`, `added_back`, `removed_by` |
 | `bins`, `cumulative` | `bin`, `features`, `features_with_msms`, `features_with_library_match` |
 | `summary` of `network_classes` | `item`, `value`, with the items `nodes`, `edges`, `families`, `singletons`, `msms_features`, `largest_family`, `delta_same_mass`, `delta_assigned`, `delta_unassigned` |
