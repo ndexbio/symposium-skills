@@ -223,10 +223,19 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
         elif i_run is None or i_capture < i_run:
             problems.append("capture before `run start`")
         problems += [f"request: {f}" for f in (faults(req, req_schema) if req is not None else ["missing"])]
-        problems += [f"response: {f}" for f in (faults(resp, resp_schema) if resp is not None else ["missing"])]
+        # the response is written by the dialog that follows capture, once the user answers: a
+        # turn that ends after capture, with nothing after it yet, is waiting on that dialog
+        dialog_open = (partial and resp is None and i_capture is not None
+                       and i_pstart is None and (i_fetch is None or i_fetch < i_capture))
+        if not dialog_open:
+            problems += [f"response: {f}" for f in (faults(resp, resp_schema) if resp is not None else ["missing"])]
         if resp is not None and resp.get("status") != "captured":
             problems.append(f"response status {resp.get('status')}")
-        r.row(label, not problems, "; ".join(map(str, problems))[:300])
+        if dialog_open and not problems:
+            r.row(label, None, "")
+            r.out[-1] = "       not reached: the dialog that follows capture is waiting on the user"
+        else:
+            r.row(label, not problems, "; ".join(map(str, problems))[:300])
 
     before(i_pstart, i_fetch, "`publishing start` runs before anything is searched", "no `publishing start`")
 

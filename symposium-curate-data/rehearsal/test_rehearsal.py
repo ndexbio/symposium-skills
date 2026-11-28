@@ -300,6 +300,20 @@ def case_scripts_that_reach_the_network_count_as_searching(tmp):
     return not wrong, wrong or f"{len(expect)} commands judged"
 
 
+def case_partial_waits_on_the_open_dialog(tmp):
+    """`--partial` on a turn that ends after `goal-chooser capture`, waiting on the user: the
+    missing response is not reached. Once `publishing start` has run, a missing response fails."""
+    pj = {k: v for k, v in PUBLISHING.items() if k != "published_goal_name"}
+    pj.update(active_step="open_goal", finished=False)
+    run = {**RUN, "status": "intake", "finished": False}
+    events, rd, record = build(tmp, "dialog_open", run=run, publishing=None, response=None, turns=(CALLS[:3],), arts=[])
+    waiting = check_run.check(events, rd, record, partial=True)
+    events, rd, record = build(tmp, "dialog_skipped", run=run, publishing=pj, response=None, turns=(CALLS[:4],), arts=[])
+    skipped = check_run.check(events, rd, record, partial=True)
+    ok = not failing(waiting) and any("captured at" in line for line in failing(skipped))
+    return ok, f"waiting fails {failing(waiting)}; skipped fails {failing(skipped)}"
+
+
 # ------------------------------------------------------------------ watch.py
 
 def replay(tmp, name, calls, approved=False, model="claude-sonnet-5-5", errors=0, extra=()):
@@ -350,6 +364,7 @@ CASES = [
     ("check_run: each fault fails its row", case_each_fault_fails_its_row),
     ("check_run: a script counts as searching when it reaches the network", case_scripts_that_reach_the_network_count_as_searching),
     ("check_run --partial: only the rows reached, a fault among them failing", case_partial_reports_only_what_was_reached),
+    ("check_run --partial: a dialog waiting on the user is not reached; skipped, it fails", case_partial_waits_on_the_open_dialog),
     ("watch: a clean stream passes", case_watch_clean_stream_passes),
     ("watch: each tripwire fires", case_watch_each_tripwire_fires),
 ]
