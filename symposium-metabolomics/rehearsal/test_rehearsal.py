@@ -20,7 +20,8 @@ import compare  # noqa: E402
 import re  # noqa: E402
 
 from extract_record import (CALL_SITES, added_back_count, chooser_captures, conclusion,  # noqa: E402
-                            finding_profile, normalization_statement, pattern_scan, per_feature, run_state)
+                            finding_profile, normalization_statement, pattern_scan, per_feature, pointer_mismatch,
+                            pointer_sources, run_state)
 
 RUN = {
     "short_name": "ibd_surgery_metabolome",
@@ -235,7 +236,7 @@ def case_closing_copies_the_artifact_and_publishes_what_was_approved(tmp):
     correction after approval is approved before it is published."""
     report = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
     skill = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8").split())
-    ok = ("Copy it from the accepted artifact's text in the record, character for character." in report
+    ok = ("Copy it from the accepted artifact's text in the record, character for character:" in report
           and "A correction found after approval is shown to the user and approved before it is published." in skill)
     return ok, "phrases present" if ok else "missing"
 
@@ -255,6 +256,19 @@ def case_closing_names_parked_items_only_when_asked(tmp):
     ok = ("**for interpretation, where the user asked to be reminded of parked items, one line** naming them."
           in report)
     return ok, "phrase present" if ok else "missing"
+
+
+def case_mode_line_is_the_first_text_even_after_a_tool_call(tmp):
+    """SKILL.md and QUERY-MODE.md: the mode line is the first text; where a tool call came first,
+    it is written before the next one."""
+    skill = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8").split())
+    query = " ".join((REF / "QUERY-MODE.md").read_text(encoding="utf-8").split())
+    need = [(skill, "**Your first text is one line, written from the request alone:"),
+            (skill, "Where a tool call has already come first, write it before the next one.**"),
+            (query, "Your first text is one line, from the request alone: `Starting query:`"),
+            (query, "Write it before any tool call; where one has already come first, write it before the next.")]
+    missing = [p for t, p in need if p not in t]
+    return not missing, missing or "phrases present"
 
 
 def case_symposium_is_found_by_invoking_it(tmp):
@@ -336,7 +350,7 @@ def case_finding_carries_its_hypothesis_fields(tmp):
     its verdict opening with the state (RECORD.md, "A finding")."""
     full = {"artifact": {"name": "f1", "evidence_state": "PROPOSED", "evidence_tier": "Established",
                          "tag": "Inferred", "genre": "finding", "patterns": ["P1"],
-                         "verdict": "PROPOSED: conjugated bile acids are higher"}}
+                         "verdict": "Conjugated bile acids are higher"}}
     thin = {"artifact": {"name": "f2", "genre": "assessment", "verdict": "Inconclusive"}}
     a, b = finding_profile(full), finding_profile(thin)
     ok = (not a["missing"] and a["state_ok"] and a["genre_ok"]
@@ -380,8 +394,79 @@ def case_record_states_types_and_the_main_report(tmp):
     return not missing, missing or "phrases present"
 
 
+def case_same_community_pointer_is_found_and_compared(tmp):
+    """extract_record.py: a pointer naming its source by an `@` link or in `inputs` is found, and
+    its rows are compared cell by cell with the source's stored file."""
+    d = pathlib.Path(tempfile.mkdtemp(dir=tmp))
+    src_name = "qa_member_analyst_x_data_statistics_v1"
+    (d / f"{src_name}.results_download").write_text("row_id\tprimary_q\tclass\n15\t0.007\tbile acid\n16\t0.2\tlipid\n")
+    src = {"artifact": {"name": src_name}, "objects": [{"type": "Content", "name": "results_download"}]}
+    names = {src_name: src}
+    by_link = {"artifact": {"name": "p1", "import_method": f"Pointer to [the statistics](@{src_name})",
+                            "rows": "row_id,primary_q\n15,0.007\n"}}
+    by_inputs = {"artifact": {"name": "p2", "inputs": [f"@{src_name}"], "rows": "row_id,primary_q\n15,0.007\n"}}
+    changed = {"artifact": {"name": "p3", "inputs": [f"@{src_name}"], "rows": "row_id,primary_q\n15,0.01\n"}}
+    ok = (pointer_sources(by_link, names) == [src_name] and pointer_sources(by_inputs, names) == [src_name]
+          and pointer_mismatch(by_link, src, d) == 0 and pointer_mismatch(changed, src, d) == 1)
+    return ok, {"link": pointer_sources(by_link, names), "changed": pointer_mismatch(changed, src, d)}
+
+
+def case_closing_is_pasted_and_corrections_approved(tmp):
+    """REPORT.md: the freed line comes first, the report is pasted as read from the record, and a
+    change found while replacing references is approved before the report is published;
+    RECORD.md: the evidence state is a property of its own."""
+    rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
+    rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
+    need = [(rep, "1. **The first line**: how much space the run's folder freed"),
+            (rep, "read it from your copy of the record and paste it as read; do not write it again."),
+            (rep, "A change to the approved text found while doing so is shown to the user, and approved, before the report is published."),
+            (rec, "| the properties `evidence_state`, `evidence_tier` and `tag` |")]
+    missing = [p for t, p in need if p not in t]
+    return not missing, missing or "phrases present"
+
+
+def case_pointer_tables_matched_to_their_own_files(tmp):
+    """extract_record.py: a pointer copying two tables that share row_ids is compared with each
+    table's own source file, and a changed cell is still caught."""
+    d = pathlib.Path(tempfile.mkdtemp(dir=tmp))
+    n = "qa_member_analyst_x_data_followup_surgery_type_v1"
+    (d / f"{n}.colectomy_baseline_download").write_text("row_id\tlog2fc\n15\t2.3\n16\t-0.4\n")
+    (d / f"{n}.ileocolonic_baseline_download").write_text("row_id\tlog2fc\n15\t1.3\n16\t0.1\n")
+    src = {"artifact": {"name": n}, "objects": [{"type": "Content", "name": "colectomy_baseline_download"},
+                                                 {"type": "Content", "name": "ileocolonic_baseline_download"}]}
+    good = {"artifact": {"name": "p", "colectomy_baseline": "row_id,log2fc\n15,2.3\n16,-0.4\n",
+                         "ileocolonic_baseline": "row_id,log2fc\n15,1.3\n16,0.1\n"}}
+    bad = {"artifact": {"name": "p", "colectomy_baseline": "row_id,log2fc\n15,2.3\n16,-0.4\n",
+                        "ileocolonic_baseline": "row_id,log2fc\n15,1.4\n16,0.1\n"}}
+    a, b = pointer_mismatch(good, src, d), pointer_mismatch(bad, src, d)
+    return a == 0 and b == 1, {"good": a, "bad": b}
+
+
+def case_approval_time_capture_state_and_full_closing(tmp):
+    """SKILL.md: the approval time is written first, and every call site runs capture; RECORD.md: a
+    result the data cannot settle is UNTESTED; REPORT.md: the closing is never shortened and nothing
+    comes between the freed line and the report."""
+    skill = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8").split())
+    rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
+    rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
+    need = [(skill, "the time the user's approval arrived, in UTC, as `draft_approved_at`, written before anything else is done on approval;"),
+            (skill, "Every call site runs `goal-chooser capture`, also where the user's prompt already names all it asks; only the dialog that follows capture writes a response."),
+            (rec, "`evidence_state` is exactly one of the four; a result the data cannot settle, such as a time effect confounded with plate, is UNTESTED."),
+            (rep, "nothing comes between it and the report."),
+            (rep, "Never shorten it, whatever its length;")]
+    missing = [p for t, p in need if p not in t]
+    return not missing, missing or "phrases present"
+
+
 CASES = [
     ("a complete run folder passes every run-state row", case_a_complete_run_folder_passes),
+    ("a pointer's tables are matched to their own source files", case_pointer_tables_matched_to_their_own_files),
+    ("approval time first, capture at every call site, UNTESTED, the closing never shortened",
+     case_approval_time_capture_state_and_full_closing),
+    ("a same-community pointer is found by its link and compared with its file",
+     case_same_community_pointer_is_found_and_compared),
+    ("the closing is pasted from the record, freed line first; changes after approval are approved",
+     case_closing_is_pasted_and_corrections_approved),
     ("the interpret closing copies the accepted main report artifact", case_interpret_closing_copies_the_main_report_artifact),
     ("a finding carries its hypothesis's state, tier, tag, genre and patterns", case_finding_carries_its_hypothesis_fields),
     ("the pattern scan holds every column and its members file", case_pattern_scan_holds_every_column_and_its_members),
@@ -395,6 +480,8 @@ CASES = [
      case_goal_chooser_is_the_only_way_to_find_communities),
     ("a refused short name is corrected and `run start` run again",
      case_short_name_refused_is_corrected_and_run_again),
+    ("the mode line is the first text, written before the next tool call where one came first",
+     case_mode_line_is_the_first_text_even_after_a_tool_call),
     ("Symposium is found by invoking `/symposium --help`, not by a path search",
      case_symposium_is_found_by_invoking_it),
     ("a normalization heading on its own line is read with its text", case_normalization_heading_on_its_own_line),

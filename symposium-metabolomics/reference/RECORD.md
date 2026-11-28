@@ -134,7 +134,7 @@ A finding carries one hypothesis of the run's hypothesis record ([INTERPRET.md](
 | Hypothesis record | Argument |
 |---|---|
 | the hypothesis, with its scope | the primary Assertion's `claim` and `scope` |
-| its evidence state (PROPOSED, SUPPORTED_STATISTICALLY, UNTESTED, CONTRADICTED), evidence tier and tag | the properties `evidence_state`, `evidence_tier` and `tag`; `verdict` opens with the evidence state |
+| its evidence state (PROPOSED, SUPPORTED_STATISTICALLY, UNTESTED, CONTRADICTED), evidence tier and tag | the properties `evidence_state`, `evidence_tier` and `tag` |
 | the patterns it draws on | the property `patterns`: their `pattern_id`s in `data_pattern_scan` |
 | each piece of evidence, supporting or contradicting | a Ground citing the table, pointer or source that holds it, its rationale saying what it shows and which way |
 | a literature source | a Ground citing the ScientificPublication, its rationale saying whether it supports or contradicts and whether full text or a summary was read |
@@ -142,6 +142,9 @@ A finding carries one hypothesis of the run's hypothesis record ([INTERPRET.md](
 | remaining uncertainty | `rationale` |
 | next investigation | the property `next_investigation` |
 | additional analyses, with the user's approval and their result | the Grounds citing their outputs, and the property `additional_analyses`: their Analyses' addresses |
+
+`evidence_state` is exactly one of the four; a result the data cannot settle, such as a time
+effect confounded with plate, is UNTESTED.
 
 `genre` is `finding` for a claim about the biology, and `assessment` for a claim about what the
 data can support: a result that is inconclusive because two variables are confounded, a

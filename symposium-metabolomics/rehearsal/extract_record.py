@@ -421,14 +421,53 @@ EVIDENCE_STATES = ("PROPOSED", "SUPPORTED_STATISTICALLY", "UNTESTED", "CONTRADIC
 FINDING_FIELDS = ("evidence_state", "evidence_tier", "tag", "genre", "patterns")
 
 
+def pointer_sources(o, names):
+    """The source a pointer names: in `import_method` by name in backticks or by an `@` link, or
+    in `inputs` (RECORD.md, "Pointers"); only names in `names` count."""
+    h = o.get("artifact") or {}
+    text = str(h.get("import_method", ""))
+    found = re.findall(r"`([A-Za-z0-9_\-]+)`", text) + re.findall(r"@([A-Za-z0-9_\-]+)", text)
+    inputs = h.get("inputs") or []
+    found += [str(i).lstrip("@") for i in (inputs if isinstance(inputs, list) else [inputs])]
+    return [n for n in dict.fromkeys(found) if n in names]
+
+
+def pointer_mismatch(o, s, files):
+    """Whether a pointer's copy differs from its source. A copied table is compared cell by cell,
+    by `row_id`, with the source's stored file whose Content name begins with the copy's property
+    name, or else with any one of the source's files it matches exactly; an embedded copy is
+    compared line by line with the source."""
+    copies = {k: rows for k in (o.get("artifact") or {}) for rows in embedded_tables(o, k)[:1]
+              if k not in ("description", "import_method", "title", "name", "type")}
+    sources = {}
+    for c in contents(s):
+        t = file_tables(s, files, c.get("name"))
+        if t:
+            sources[c.get("name")] = {r.get("row_id"): r for r in t[0] if r.get("row_id") is not None}
+    if sources and copies:
+        def same(rows, src):
+            return all(src.get(r.get("row_id"), {}).get(k) == v for r in rows for k, v in r.items())
+        for prop, rows in copies.items():
+            named = [n for n in sources if n.startswith(prop)]
+            if not any(same(rows, sources[n]) for n in (named or sources)):
+                return 1
+        return 0
+    held = " ".join(v for v in s["artifact"].values() if isinstance(v, str))
+    for k, v in o["artifact"].items():
+        if isinstance(v, str) and k not in ("description", "import_method", "title", "name", "type") and len(v) > 40:
+            if not all(x in held for x in v.splitlines() if x.strip()):
+                return 1
+    return 0
+
+
 def finding_profile(o):
     """RECORD.md, "A finding": the fields an Argument carries its hypothesis in. Returns the fields
-    missing, and whether the evidence state is one of the four and opens the verdict."""
+    missing, and whether the evidence state is one of the four."""
     h = o.get("artifact") or {}
     missing = [f for f in FINDING_FIELDS if not h.get(f)]
     state = str(h.get("evidence_state") or "")
     return {"name": h.get("name"), "missing": missing,
-            "state_ok": state in EVIDENCE_STATES and str(h.get("verdict") or "").startswith(state),
+            "state_ok": state in EVIDENCE_STATES,
             "genre_ok": h.get("genre") in ("finding", "assessment")}
 
 
@@ -730,19 +769,11 @@ def main():
         libnames = {o["artifact"]["name"]: o for o in load_record(a.library, "")}
         mismatches = checked = 0
         for o in (x for x in itp if "_pointer_" in x["artifact"]["name"]):
-            named = re.findall(r"`([A-Za-z0-9_\-]+)`", str(o["artifact"].get("import_method", "")))
-            src = [n for n in named if n in libnames]
+            src = pointer_sources(o, libnames)
             if not src:
                 continue
             checked += 1
-            s = libnames[src[0]]
-            if file_tables(s, F):
-                continue  # rows cut from a file: compared by the driver against the file itself
-            held = " ".join(v for v in s["artifact"].values() if isinstance(v, str))
-            for k, v in o["artifact"].items():
-                if isinstance(v, str) and k not in ("description", "import_method", "title", "name", "type") and len(v) > 40:
-                    if not all(x in held for x in v.splitlines() if x.strip()):
-                        mismatches += 1
+            mismatches += pointer_mismatch(o, libnames[src[0]], F)
         # The interpretation run is its goal. Which analyses and literature it may read is
         # INTERPRET-MODE.md's "What interpret reads"; every graph is Symposium's.
         full = load_record(a.library, "")

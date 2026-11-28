@@ -11,9 +11,9 @@ holds its goal-chooser files. What all modes share is in [SKILL.md](../SKILL.md)
 
 ## 1. Say what is starting
 
-Before any tool call, write one line, from the request alone: `Starting query:`, then the
-question in brief and the sources it will read where they are known
-([SKILL.md](../SKILL.md)). Then start the query's run, as [SKILL.md](../SKILL.md), "The run, and
+Your first text is one line, from the request alone: `Starting query:`, then the question in
+brief and the sources it will read where they are known ([SKILL.md](../SKILL.md)). Write it
+before any tool call; where one has already come first, write it before the next. Then start the query's run, as [SKILL.md](../SKILL.md), "The run, and
 its working file", sets out.
 
 ## 2. Gather the sources
@@ -32,7 +32,8 @@ can be a source of both kinds.
   several, ask which, with the list.
 
 Before reading, state the sources back in one table: community, kind, and the goals, or "every
-goal of that kind". A follow-up question in the same session keeps them unless the user changes
+goal of that kind". The answer gives that table again, as a table, straight after its answer in
+plain words. A follow-up question in the same session keeps them unless the user changes
 them.
 
 ## 3. Read only those sources

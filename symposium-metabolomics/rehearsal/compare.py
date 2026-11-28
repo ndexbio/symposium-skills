@@ -322,7 +322,7 @@ def main():
           not missing, sorted(CORE_SOURCES), f"missing: {missing}" if missing else "both present")
     fp = ri_.get("finding_profiles") or []
     bad = [f["name"] for f in fp if f["missing"] or not f["state_ok"] or not f["genre_ok"]]
-    t.add("interpret", "Record shape: every finding carries evidence_state, evidence_tier, tag, genre and patterns, its verdict opening with the evidence state", "exact",
+    t.add("interpret", "Record shape: every finding carries evidence_state (one of the four), evidence_tier, tag, genre and patterns", "exact",
           bool(fp) and not bad, "RECORD.md, \"A finding\"", bad or "all findings")
     ps = ri_.get("pattern_scan") or {}
     t.add("interpret", "Record shape: the pattern scan is published, with every `patterns` column and the `pattern_members` file", "exact",

@@ -9,12 +9,13 @@ metadata:
 
 # Metabolomics in a Symposium community
 
-**Before any tool call — before opening another file or running anything — write one line,
-from the request alone:
+**Your first text is one line, written from the request alone:
 `Starting analyze: task <task ID> into <community>`,
 `Starting interpret: <analyses> into <community>` or
 `Starting query: <the question in brief>`.
-Where a part is not given yet, write `not chosen yet`.**
+Where a part is not given yet, write `not chosen yet`. Write it before any tool call — before
+opening another file or running anything. Where a tool call has already come first, write it
+before the next one.**
 [Which mode a request starts](#which-mode-a-request-starts) says how to choose.
 
 Three modes. **Analyze** takes one GNPS2 Everything Bagel task and a question, and leaves in a
@@ -105,7 +106,8 @@ its own:
 Symposium's goal chooser, at one of the call sites below. The goal chooser is the only way a mode
 finds a community or goal: before a community is captured, read nothing in it, and list no
 community's goals yourself. The call site runs in the run's folder, so `run start` has succeeded
-first. At a call site the mode writes the call
+first. Every call site runs `goal-chooser capture`, also where the user's prompt already names all
+it asks; only the dialog that follows capture writes a response. At a call site the mode writes the call
 site's request, as given below with `user_provided` holding what the user's prompt names, to
 `goal_chooser.<call site>.request.json` in the run's folder; runs `/symposium goal-chooser capture
 --skill symposium-metabolomics --call-site <call site>`; and reads what was captured, wherever it
@@ -211,8 +213,8 @@ interpret run also publishes through Symposium's `publishing` commands. What is 
 - **`run.json` holds**, beyond the fields `RUNS.md` sets out: the mode; the task ID and host; the
   question, verbatim; every intake answer and every decision the user made, each with what it
   decides; for analyze, the reuse table as approved; for interpret, its `analysis_sources` and
-  `literature_sources`, and the patterns with their state; the time the user approved the draft,
-  in UTC, as `draft_approved_at`; and, once it is built, the report file's full path as
+  `literature_sources`, and the patterns with their state; the time the user's approval arrived,
+  in UTC, as `draft_approved_at`, written before anything else is done on approval; and, once it is built, the report file's full path as
   `report_pdf`. Its `status` is one of `intake`, `analysis`, `draft`, `publishing`, `closed`.
 - **`publishing.json`** is written by Symposium's `publishing` commands; the skill reads it with
   `/symposium publishing status --skill symposium-metabolomics`.
