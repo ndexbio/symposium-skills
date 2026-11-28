@@ -1,6 +1,7 @@
 # symposium-curate-data — lint ← build
 #
 #   make lint                  frontmatter, foreign references, links, orphans
+#   make test                  the offline checks in rehearsal/: prose, check_run.py, watch.py
 #   make build                 lint, then dist/<skill>_skill-0.0.0-dev.zip
 #   make build VERSION=0.1.0   dist/<skill>_skill-0.1.0.zip, stamped 0.1.0 — what release.yml
 #                              passes from the tag
@@ -16,11 +17,15 @@ SKILL   := symposium-curate-data
 VERSION ?= 0.0.0-dev
 ZIP     := dist/$(SKILL)_skill-$(VERSION).zip
 SKILLS  ?= $(HOME)/.claude/skills
+PYTHON  ?= python3
 
-.PHONY: lint build deploy-local clean
+.PHONY: lint test build deploy-local clean
 
 lint:
 	@./lint.sh
+
+test:
+	@$(PYTHON) rehearsal/test_rehearsal.py
 
 build: lint
 	@rm -rf dist && mkdir -p dist/$(SKILL)

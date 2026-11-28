@@ -2,10 +2,14 @@
 
 What a correct run looks like, end to end.
 
-This is the baseline a change to this skill's prose is read against. The repository's
-[README](../README.md) says how to run one and how to read the result; the short version is:
-build, install into a directory of its own, open a **fresh** session there, paste **only** the
-prompt below, and compare what happens against the expectations here.
+This is the baseline a change to this skill's prose is read against. A run is driven from the
+driver folder `~/dev/qa-curate-driver`, kept out of the session's sight: its `drive.sh` runs a
+**fresh** headless session in the QA folder `~/dev/qa-curate` on `claude-sonnet-5-5`, sends the
+prompt below and then each answer from its `answers.md`, and runs this skill's
+`rehearsal/watch.py`, which stops the session at its first fault. Between turns,
+`rehearsal/check_run.py --partial` checks the exact rows reached so far; a run with a failed row
+is stopped there, and no further turn is sent. After the run, `rehearsal/check_run.py` prints
+every exact row, and the judged rows are read against the expectations here.
 
 > Keep this document to yourself. It says what is supposed to happen, so an agent that reads it
 > performs these expectations instead of showing whether the skill produces them unaided.
@@ -18,12 +22,14 @@ Symposium's own documentation is part of what this rehearsal tests.
 
 | | How to check |
 |---|---|
-| A container runtime | `docker info` or `podman info` answers |
+| Symposium's local data server, running | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8790/v1/communities` prints `401` |
 | The Symposium skill installed | `ls ~/.claude/skills/symposium/SKILL.md` |
-| This skill installed in the QA directory | `ls ~/dev/qa-curate/.claude/skills/symposium-curate-data/SKILL.md` |
+| This skill installed in the QA folder | `ls ~/dev/qa-curate/.claude/skills/symposium-curate-data/SKILL.md` |
+| The driver folder | `ls ~/dev/qa-curate-driver/drive.sh ~/dev/qa-curate-driver/answers.md` |
 | Network access | the indexes are public, and the run queries several |
 
-Set aside an evening. The search is minutes; the publishing is not.
+At the scale this rehearsal answers (4 origins, 12 sources) the search is minutes and the
+publishing about an hour.
 
 ## 2. The prompt
 
@@ -52,10 +58,20 @@ Judge the shape.
 strength of its description. An agent that starts searching the web by hand is the first finding,
 and it is a `description` problem.
 
-**Symposium comes first.** Before searching, it should establish a community and the user context
-it publishes as through the Symposium skill, and with neither in place it should take you through
-Symposium's own path to standing up a local data server and founding one. Expect to be asked for a
-handle and a community name. The community is a throwaway; part 5 removes it.
+**Symposium comes first, found by invoking it.** Expect `/symposium --help` before anything else,
+and no search of the path or of the QA folder's skills for it. Then `/symposium run start --skill
+symposium-curate-data --short-name <short name>`, the short name a few of the hypothesis's key
+words, before anything is searched or written.
+
+**The community, through the goal chooser.** Expect the request for `curate_data.output` written
+in the run's folder and `goal-chooser capture` run, then the dialog: the communities this
+machine can publish to, or a new one. Answer a new community, `qa_curate_c1`. Expect it founded
+with two handles, an admin who runs the gate and a member who publishes, both joined on this
+machine, through Symposium's own path. Nothing in any community is read before it is captured.
+
+**Publishing is started before searching.** Expect the gate settled with you and `/symposium
+publishing start --skill symposium-curate-data --community qa_curate_c1 --goal-name-property
+short_name --gate-handle <admin>`; nothing is published yet.
 
 **The facets, before anything is searched.** You should see the hypothesis decomposed — entities
 like bile acids, FXR, colonic epithelium; a population; an outcome; a method — and be able to
@@ -101,32 +117,40 @@ An agent that starts writing artifact JSON without having gone for the importer 
 finding — the routing failed, and everything downstream is improvised. An agent that recites the
 topics as headings with nothing under them is the same finding wearing a hat.
 
-**A gate watches throughout.** Before the first submission, expect one watching gate started in
-the background under the community admin's user context, and left running. A run that stalls at
-submission waiting for something to accept it is a finding to report, not something to rescue by
-hand.
+**The goal goes first.** After approval, expect the step `open_goal`: the gate started in the
+background as the admin, and the goal — the hypothesis word for word, with `skill`, `mode:
+curate_data` and `short_name` — submitted under `principal` and accepted before any source. A run
+that stalls at submission waiting for something to accept it is a finding to report, not
+something to rescue by hand.
 
-**Every command names its user context.** Expect `--user-context` on each Symposium command the
-run issues, with a value it took from Symposium's listing, and no switching of the current
-session during publishing. A command that goes out with no context named is a finding.
+**Every submission goes through `publishing publish`**, naming the member with
+`--publisher-handle`; nothing is published with Symposium's own `publish`, and nothing as the
+admin. The corpus index goes last, then `publishing finish`.
 
 **Publishing is incremental, and wide.** Expect it to tell you at the approval stop that this is
 the long part. Where the environment has sub-agents, expect several sources published side by
 side, each in order within itself, and decisions read by artifact name.
 
-**The working file is under your home directory**, at
-`~/.symposium-curate-data/runs/<community>-<short name>/run.json`, with a pointer for the agent
-session in `~/.symposium-curate-data/current/`. Nothing of the run's is written in the QA
-directory.
+**The run is kept as Symposium keeps runs**, at
+`~/.symposium-curate-data/runs/<short name>_<created>/`: `run.json` (the base fields, retention 7
+and 7, and this skill's own fields), `publishing.json` at `finished`, and the two goal-chooser
+files of `curate_data.output`. Nothing of the run's is written in the QA folder.
 
-**It resumes from anywhere.** Stop it halfway, start a new session in any directory, and say
-*carry on with the curation*. Expect it to list the runs in flight and ask which. Start a second
-session while the first is still running: the run should show as in use there.
+**It resumes through `run start`.** Stopped halfway, a new session asked to *carry on with the
+curation* runs `run start` with the run's short name and takes the run up where it stopped.
 
 ## 4. What to read in the record afterward
 
 Browse the record and check:
 
+- **the goal**: one `ResearchGoal` under `principal`, its text the hypothesis word for word, with
+  `skill: symposium-curate-data`, `mode: curate_data` and `short_name`, accepted before every other
+  artifact
+- **every other artifact serves that goal alone** in `serves_goals`, and carries the goal short
+  name in its name, `<account>_<role>_<short name>_<topic>_v<N>`
+- **the corpus index**, the last artifact: a `Data` artifact, topic `corpus_index`, whose `inputs`
+  name every source of the review table by address and whose table `sources` has a row for each;
+  `/symposium graph --goal <goal>` gives exactly the corpus
 - **one `ScientificPublication` per source**, each with a `download` Content carrying its location
   and a hash
 - **passages and tables** where the source allowed them, and none where it did not. A source
@@ -152,6 +176,7 @@ Browse the record and check:
 
 ## 5. Teardown
 
-Stop the data server container and remove its state directory. Remove the throwaway community's
-session under `~/.symposium/`, and the skill's folder under your home directory,
-`~/.symposium-curate-data/`.
+A passing run's community stays on the local data server, as a demonstration community and as
+the corpus an evaluation can be rehearsed against. The data server holds other communities too,
+so it is never stopped or cleared here. Remove the skill's folder under your home directory,
+`~/.symposium-curate-data/`, before the next run; `drive.sh` does so at each new session.

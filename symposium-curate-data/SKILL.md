@@ -36,101 +36,123 @@ Five documents share this vocabulary. It is fixed here.
 | **location** | a URL, DOI or accession where a document lives |
 | **address** | a Symposium artifact reference, written `@name` |
 | **the record** | the Symposium community record being published to |
+| **goal** | the run's `ResearchGoal`: the hypothesis, which every artifact the run publishes serves |
+| **corpus index** | the run's last artifact, naming every source of the corpus by address |
 
-## The working file
+## The run, and its working file
 
-A run holds more than fits in a conversation, and the review table is redrawn after every action.
-So a run keeps one folder of its own, and one file in it:
+Every run is kept as Symposium's `RUNS.md` sets out, with its `run` commands, and publishes
+through Symposium's `publishing` commands. What is this skill's own:
 
-- **`<user home>/.symposium-curate-data/runs/<run>/run.json`** — under a directory of this
-  skill's own in the user's home directory, written the way the host platform spells that path.
-  `<run>` is the community the run publishes to and the run's **short name**, joined by a
-  hyphen. The short name is a few of the hypothesis's key words, lowercase, joined by
-  underscores; it also goes in the topic part of every artifact name the run publishes, so two
-  runs in one community stay apart. Anything else the run keeps — fetched copies, drafts, what a
-  sub-agent returns — goes in that folder beside the file.
-- **JSON**, because it is updated a field at a time across a long run. One object holding the
-  hypothesis, the short name, the facets, the scale, **the user context this run publishes as
-  and the one its gate runs as**, every source with everything known about it, and the decisions
-  and publications recorded against each.
+- **What its runs are about** is the hypothesis. Each run's short name is a few of its key words,
+  lowercase, joined by underscores.
+- **Starting a run.** When a new curation is about to start, draw the short name from the
+  hypothesis and run `/symposium run start --skill symposium-curate-data --short-name
+  <short_name>`. The short name is lowercase letters and digits joined by underscores; where `run
+  start` refuses one, correct it and run it again. At every later sitting of the run, run the same
+  command with the same short name before anything else. Runs are kept for Symposium's default
+  retention.
+- **`run.json` holds**, beyond the fields `RUNS.md` sets out: the hypothesis, word for word; the
+  facets; the scale; every source with everything known about it; the decisions and publications
+  recorded against each; and the handle of the member who publishes. Its `status` is one of
+  `intake`, `search`, `review`, `publishing`, `closed`.
+- **`publishing.json`** is written by Symposium's `publishing` commands; read it with
+  `/symposium publishing status --skill symposium-curate-data`.
+- **The run's folder holds** its goal-chooser files, fetched copies, drafts, and what each
+  sub-agent returns.
+- **A finished run** is one whose closing report has been given; `/symposium run finish` marks
+  it.
 
-Render the table from that file rather than from memory. Write each action to it before redrawing.
-A run that stops for any reason — the review loop, the hand-off, a lost session — resumes by
-reading it.
+The review table is redrawn after every action, so render it from `run.json` rather than from
+memory, and write each action to it before redrawing. A run that stops for any reason — the
+review loop, the hand-off, a lost session — resumes by reading it.
 
-**You are the one writer of that file.** A sub-agent returns what it did as a file of its own in
+**You are the one writer of `run.json`.** A sub-agent returns what it did as a file of its own in
 the run's folder, named for the artifact, and you record it.
 
-### Which run this agent session is working
+## Before you start
 
-Runs belong to the machine, and an agent session works one of them. An **agent session** is what
-Symposium defines it to be, and Symposium reports the two values that identify it: `pid` and
-`started`. Ask Symposium for them; work nothing out yourself.
+**Symposium is a skill, found by invoking it.** Run `/symposium --help` first. It is installed as
+a skill of the user's or the project's, and is not a command on the path, so a search of the path
+or of this project's skills folder does not find it. Only where `/symposium --help` cannot run is
+the **Symposium skill** missing; it is required. Say so, and point the user at
+**https://github.com/ndexbio/symposium/releases** to install it alongside this one.
 
-The choice is kept in **`<user home>/.symposium-curate-data/current/<pid>.json`**, holding the
-run's name and `started`. At the start of every sitting:
+**The Symposium in place has to have the `run`, `goal-chooser` and `publishing` commands, and
+document goals and their graphs.** `/symposium --help` lists its commands, and its own routing of
+what to read says what it documents. Where either is missing, tell the user to update it from the
+same releases page before going on.
 
-1. Ask Symposium for this agent session.
-2. Read your own pointer. Where it names a run and carries this agent session's `started`, that
-   is your run: carry on with it.
-3. Otherwise read the run folders and the other pointers. A pointer holds its run **in use**
-   while Symposium reports the agent session it names as running, with the same `started`.
-   Remove a pointer whose agent session has ended.
-4. Put the choice to the user as a list: each run that is free, named by its hypothesis, its
-   community and the stage it reached, to resume; and a new run. Show a run in use with the
-   agent session that holds it; it is another agent's to work.
-5. Write your pointer.
+**Then run `/symposium run start …`** ([The run, and its working file](#the-run-and-its-working-file))
+before you search or write anything.
 
-Where Symposium reports no agent session, keep no pointer and put the list to the user at each
-start.
+## Where the corpus is published
 
-**A run belongs to the machine it was started on.** Its folder is there and it is resumed there.
-Two machines working one run, or a run folder on a drive they share, is unsafe: nothing
-coordinates them.
+Everything this run produces goes into a **Symposium community record** — append-only, and
+decided by a gate. So settle where, before searching anything, at this skill's one goal-chooser
+call site.
 
-## Before you start: establish where you are publishing
+**The goal chooser is the only way the run finds its community:** before a community is
+captured, read nothing in it. The call site runs in the run's folder, so `run start` has
+succeeded first. It runs `goal-chooser capture` also where the user's prompt already names the
+community; only the dialog that follows capture writes a response. Write the request below, with
+`user_provided` holding what the user's prompt names, to
+`goal_chooser.curate_data.output.request.json` in the run's folder; run `/symposium goal-chooser
+capture --skill symposium-curate-data --call-site curate_data.output`; and read what was captured,
+wherever it is needed, with `/symposium goal-chooser response --skill symposium-curate-data
+--call-site curate_data.output`.
 
-Everything this run produces goes into a **Symposium community record** — append-only, reached
-through a session, and decided by a gate. So settle two things before searching anything:
+`curate_data.output` — the community the corpus is published to:
 
-1. **The community you are a member of and will publish to.**
-2. **The user context you publish as**: a session this machine holds in that community, taken
-   from Symposium's listing of them and recorded in the working file exactly as it is printed
-   there.
+```json
+{"call_site": "curate_data.output", "purpose": "the community the corpus is published to",
+ "skill": "symposium-curate-data", "access": "publish", "communities": "exactly_one",
+ "new_community": true, "goals_per_community": "none"}
+```
 
-Where there is no community yet, there is a path through it: standing up a data server, founding a
-community with a `community.json`, and joining it with an invite file. Take the user through that
-path rather than working around it. Keys and invites move as files; a key, a passphrase or an
-invite belongs in a file, and the chat is somewhere it may not go.
+**A community to be created** is founded with two handles: its admin, who runs the gate and
+publishes nothing, and one member, who publishes every artifact. Take the user through
+Symposium's path for it — standing up a data server where there is none, founding the community
+with both handles, and joining both on this machine — rather than working around it. Keys and
+invites move as files; a key, a passphrase or an invite belongs in a file, and the chat is
+somewhere it may not go.
 
-**Where nothing in this environment can act on a Symposium community record** — no session, no
-community, no way to reach a data server — the **Symposium skill** is missing, and it is required.
-Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to install it
-alongside this one. Searching and curating still work if they want the corpus now and the record
-later; step 7 waits until it is there.
+**In an existing community**, the member who publishes is the session the call site captured.
 
-That attempt is the whole of the check. Asking for a session and a community is work this run
-needs regardless, and what comes back — or what fails to — says whether the record is reachable.
+**Then start publishing, before searching**, as "The flow at a call site" of Symposium's
+`publishing` commands sets out: settle the gate with the user, then run `/symposium publishing
+start --skill symposium-curate-data --community <community> --goal-name-property short_name
+(--gate-handle <h> | --no-gate)`. Where it refuses because the short name is taken, ask the user
+for another and run it again with `--goal-short-name <n>`. This checks the short name and the
+gate; nothing is published until the review table is approved.
 
-**The Symposium in place has to let a command name its user context**, with `--user-context`, and
-has to report the agent session. Its own help says whether it does. Where it does not, tell the
-user to update it from the same releases page before going on.
+## What the run publishes, and under which names
 
-### Who a command runs as
+**The goal anchors the corpus.** Each run opens one `ResearchGoal`, publishing role `principal`,
+topic `goal`, its text the hypothesis word for word, carrying these properties:
 
-**Every Symposium command this run issues names the user context it runs as**, with
-`--user-context`. That is the one way a run chooses who acts, so the run works whatever the agent
-session's current context is, and several runs and sub-agents work side by side.
+| Property | Value |
+|---|---|
+| `skill` | `symposium-curate-data` |
+| `mode` | `curate_data` |
+| `short_name` | the goal short name: `goal_short_name_default` in `/symposium publishing status` |
 
-- **A value comes from Symposium's listing of the user contexts this machine holds**, where each
-  entry prints it as `user_context`. Record it in the working file and pass it back as it was
-  printed. A value from anywhere else is a guess, and Symposium refuses it.
-- **Read `session` in each command's report** to confirm it ran as the context you named.
-- **Where a command is refused for a context this machine does not hold**, the refusal carries
-  the listing. Correct the working file from it and tell the user what changed.
-- **Listing the contexts changes nothing.** Joining a community and founding one are done as
-  Symposium provides them, and each makes its session the agent session's current one; the run
-  carries on unaffected, because each of its commands names its own.
+**Every other artifact names that goal alone in `serves_goals`**: each `ScientificPublication`,
+its passages and tables, its Argument, and the corpus index.
+
+**Every artifact is named `<account>_<role>_<short name>_<topic>_v<N>`**, as Symposium names
+artifacts, with the goal short name as `<short name>`; `_v2` is a correction that supersedes
+`_v1`.
+
+**A source the community already holds is cited by address**, and not published again.
+
+**The corpus index is the last artifact.** One `Data` artifact, publishing role `importer`, topic
+`corpus_index`, whose `inputs` name every source of the corpus by address — those this run
+published and those it reused — and whose table `sources` holds one row per source, with the
+columns `address`, `identifier`, `title` and `status` (the source's status in the review table).
+A goal's graph is what serves the goal and what those artifacts cite, so through the index the
+goal's graph is exactly the corpus, reused sources included. That graph is how an evaluation
+finds this corpus.
 
 ## Step 1 — Read the hypothesis
 
@@ -259,26 +281,17 @@ every result that bears on a clause, the contrary ones included, because whoever
 hypothesis against this record has only what was taken — and how to render a source that arrived
 as plain HTML or a flat PDF.
 
-**6. Publish into the record**, which owns submission, ordering and the gate.
+**6. Publish into the record**, through Symposium's `publishing` commands, as the member, each
+artifact with `/symposium publishing publish --skill symposium-curate-data --publisher-handle
+<member> --role <role> <artifact.json>`. Validate each before submitting it. First activate the
+step `open_goal`: the gate is started where it runs on this host, and the goal is submitted under
+`principal` and accepted. Then, at `ready`, publish the sources under `importer`, the corpus
+index last; once it is accepted, run `/symposium publishing finish --skill symposium-curate-data
+--publisher-handle <member>`.
 
-**Name the publishing context on every command**, as [who a command runs as](#who-a-command-runs-as)
-sets out, and read `session` in the report. An artifact published under the wrong handle conforms
-perfectly; what it carries is a false statement about who brought the material in, in a record
-that cannot withdraw it.
-
-**A gate watches for the whole of publishing.** Before the first submission, start Symposium's
-watching gate as a background command, under a user context that holds the `gate` grant, and
-leave it running; Symposium's own instructions for commands that keep running say how to follow
-it. Symposium keeps one gate deciding for a community on a machine: where another is already
-watching, yours stands by and watches from the moment that one ends, so start yours without
-looking for another.
-
-- **Which context**: from Symposium's listing, the contexts in the publishing community whose
-  roles are `community-admin` or `gate-keeper`. One: use it, and record it. Several: ask the
-  user, as a pick list. None: the gate runs from another machine; say so, publish, and wait for
-  its decisions.
-- **A community's gate runs from one machine.** Where the user says it already runs elsewhere,
-  start none here.
+An artifact published under the wrong handle conforms perfectly; what it carries is a false
+statement about who brought the material in, in a record that cannot withdraw it. So every
+submission names the member, as recorded in `run.json`.
 
 **Read each decision by the artifact's name.** Accepted, the artifact is in the publishing
 context's copy of the record after a sync. Rejected, it is among the gate's replies to that
@@ -296,9 +309,10 @@ great deal of judgment — passage selection, an Argument, two method properties
 fresh.
 
 **Where the environment has sub-agents, publish sources side by side.** Give each sub-agent a
-few sources, the publishing user context exactly as recorded, the `importer` publishing role, and
-the artifact names it owns. It builds, validates and publishes its sources in order, and returns
-a file per source saying what was accepted. You record those in the working file. One sub-agent
+few sources, the member's handle as recorded, the `importer` publishing role, the goal's name for
+`serves_goals`, and the artifact names it owns. It builds, validates and publishes its sources in
+order with `publishing publish`, and returns a file per source saying what was accepted. You
+record those in the working file. One sub-agent
 to a source: two working one source publish the same name twice, and the second is refused.
 
 The risk is not failure but decay. An agent forty sources deep settles into a template, and a
@@ -363,10 +377,11 @@ cannot withdraw what it has accepted.
 
 ## Where this stops and asks
 
-Two places:
+Three places:
 
-1. **The scale**, in step 2, before anything is searched.
-2. **The review table**, in step 6, before any of the corpus becomes artifacts.
+1. **The community**, at the goal-chooser call site, before anything is searched.
+2. **The scale**, in step 2, before anything is searched.
+3. **The review table**, in step 6, before any of the corpus becomes artifacts.
 
 ## On scripts
 

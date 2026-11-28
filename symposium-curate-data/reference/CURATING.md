@@ -200,7 +200,7 @@ nothing.
 
 ## Three parts, and nothing after them
 
-Where the working file lives, where fetched copies are cached, which user context or server the run
+Where the working file lives, where fetched copies are cached, which member or server the run
 works with, what you did to get here — that is plumbing. The review stop is the one moment in the
 run where the user's whole attention belongs on the corpus, and a status report under the choices
 buries them.

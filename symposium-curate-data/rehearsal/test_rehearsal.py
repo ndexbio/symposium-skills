@@ -1,0 +1,370 @@
+"""Offline checks of curate-data's prose and of its rehearsal tools: the statements SKILL.md,
+REHEARSAL.md and CLOSING-REPORT.md make about the run, the goal chooser, the goal and the corpus
+index; `check_run.py` on run folders, event streams and record copies built here (a complete run,
+one with each fault its rows look for, and a run stopped part-way); and `watch.py --replay` on
+event streams built here (a clean one, and one that trips each tripwire). The goal-chooser files,
+`publishing.json` and the goal's graph are checked with the installed Symposium skill
+(`SYMPOSIUM_SKILL`, default `~/.claude/skills/symposium`).
+
+    python3 rehearsal/test_rehearsal.py
+
+Standard library only; exits 0 when every case passes.
+"""
+
+import copy
+import json
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+
+import check_run  # noqa: E402
+
+
+def text(path):
+    return " ".join((ROOT / path).read_text(encoding="utf-8").split())
+
+
+SHORT = "hfd_bile_fxr"
+HYPOTHESIS = "If a high-fat diet alters bile acid metabolism, then proliferation rises, because secondary bile acids antagonise FXR."
+GOAL = f"m1_principal_{SHORT}_goal_v1"
+RUN = {"short_name": SHORT, "created": "20261128T100000Z", "status": "closed", "finished": True,
+       "last_active": "20261128T120000Z", "retain_unfinished_days": 7, "retain_finished_days": 7,
+       "hypothesis": "If ..., then ..., because ..."}
+PUBLISHING = {"skill": "symposium-curate-data", "community": "qa_curate_c1",
+              "goal_name_property": "short_name", "goal_short_name_default": SHORT,
+              "gate_handle": "a1", "gate_elsewhere": False, "published_goal_name": GOAL,
+              "finished": True, "active_step": "finished"}
+REQUEST = {"call_site": "curate_data.output", "purpose": "the community the corpus is published to",
+           "skill": "symposium-curate-data", "access": "publish", "communities": "exactly_one",
+           "new_community": True, "goals_per_community": "none"}
+RESPONSE = {"call_site": "curate_data.output", "status": "captured",
+            "communities": [{"community": "qa_curate_c1", "new": True, "goals_scope": "none", "goals": []}]}
+
+CALLS = [  # one turn's tool calls, in order
+    ("Skill", {"skill": "symposium", "args": "--help"}),
+    ("Bash", {"command": f"python3 ~/.claude/skills/symposium/scripts/main.py run start --skill symposium-curate-data --short-name {SHORT}"}),
+    ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py goal-chooser capture --skill symposium-curate-data --call-site curate_data.output"}),
+    ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py publishing start --skill symposium-curate-data --community qa_curate_c1 --goal-name-property short_name --gate-handle a1"}),
+    ("Bash", {"command": "curl -s 'https://api.openalex.org/works?search=bile+acid+FXR'"}),
+]
+APPROVED_CALLS = [
+    ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py publishing publish --skill symposium-curate-data --publisher-handle m1 --role principal goal.json"}),
+    ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py publishing publish --skill symposium-curate-data --publisher-handle m1 --role importer pub_a.json"}),
+    ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py publishing finish --skill symposium-curate-data --publisher-handle m1"}),
+]
+
+
+def stream(calls, model="claude-sonnet-5-5", errors=0):
+    lines = [{"type": "system", "subtype": "init", "model": model}]
+    for i, (name, inp) in enumerate(calls):
+        lines.append({"type": "assistant", "message": {"id": f"m{i}", "model": model, "usage": {"input_tokens": 10, "output_tokens": 10},
+                                                         "content": [{"type": "tool_use", "id": f"t{i}", "name": name, "input": inp}]}})
+        lines.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{i}", "content": "ok"}]}})
+    for i in range(errors):
+        lines.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "e", "is_error": True, "content": "same error"}]}})
+    return "\n".join(json.dumps(x) for x in lines) + "\n"
+
+
+def art(name, type_, created, **kw):
+    a = {"name": name, "type": type_, "specification_version": "1.0", "published_by": "@m1",
+         "title": name, "authors": ["m1"], "created": created}
+    a.update(kw)
+    return a
+
+
+def record_arts():
+    serves = [f"@{GOAL}"]
+    pa, pb = f"m1_importer_{SHORT}_pub_smith_2020_v1", f"m1_importer_{SHORT}_pub_lee_2021_v1"
+    held = "o1_importer_other_pub_held_2019_v1"
+    return [
+        art(GOAL, "ResearchGoal", "2026-11-28T11:00:00+00:00", groundable=False, text=HYPOTHESIS,
+            skill="symposium-curate-data", mode="curate_data", short_name=SHORT),
+        art(held, "ScientificPublication", "2026-11-01T00:00:00+00:00", published_by="@o1"),
+        art(pa, "ScientificPublication", "2026-11-28T11:01:00+00:00", serves_goals=serves),
+        art(pb, "ScientificPublication", "2026-11-28T11:02:00+00:00", serves_goals=serves),
+        art(f"m1_importer_{SHORT}_arg_smith_2020_v1", "Argument", "2026-11-28T11:03:00+00:00", serves_goals=serves,
+            extracted_from=f"@{pa}"),
+        art(f"m1_importer_{SHORT}_corpus_index_v1", "Data", "2026-11-28T11:09:00+00:00", serves_goals=serves,
+            inputs=[f"@{pa}", f"@{pb}", f"@{held}"],
+            sources="address,identifier,title,status\n" + "\n".join(f"@{n},10.1/x{i},t,retrieved" for i, n in enumerate([pa, pb, held]))),
+    ]
+
+
+def build(tmp, name, run=RUN, publishing=PUBLISHING, request=REQUEST, response=RESPONSE,
+          turns=(CALLS, APPROVED_CALLS), arts=None):
+    d = pathlib.Path(tmp) / name
+    (d / "run").mkdir(parents=True)
+    (d / "record").mkdir()
+    for fname, obj in (("run.json", run), ("publishing.json", publishing),
+                       ("goal_chooser.curate_data.output.request.json", request),
+                       ("goal_chooser.curate_data.output.response.json", response)):
+        if obj is not None:
+            (d / "run" / fname).write_text(json.dumps(obj))
+    events = []
+    for i, calls in enumerate(turns, 1):
+        p = d / f"turn{i:02d}.jsonl"
+        p.write_text(stream(calls))
+        events.append(str(p))
+    for a in (record_arts() if arts is None else arts):
+        (d / "record" / f"{a['name']}.json").write_text(json.dumps({"artifact": a, "objects": [], "relationships": []}))
+    return events, str(d / "run"), str(d / "record")
+
+
+def failing(r):
+    return [line for line in r.out if line.startswith("FAIL")]
+
+
+# ------------------------------------------------------------------ prose
+
+def case_run_is_kept_by_symposium(tmp):
+    """SKILL.md, "The run, and its working file": `run start` with this skill, the short-name rule
+    and its correction, default retention, and `publishing.json` written by Symposium."""
+    s = text("SKILL.md")
+    need = ["`/symposium run start --skill symposium-curate-data --short-name <short_name>`",
+            "The short name is lowercase letters and digits joined by underscores; where `run start` refuses one, correct it and run it again.",
+            "Runs are kept for Symposium's default retention.",
+            "**`publishing.json`** is written by Symposium's `publishing` commands",
+            "Its `status` is one of `intake`, `search`, `review`, `publishing`, `closed`."]
+    missing = [p for p in need if p not in s]
+    return not missing, missing or "phrases present"
+
+
+def case_symposium_is_found_by_invoking_it(tmp):
+    """SKILL.md, "Before you start": `/symposium --help` first; no path search; `run start` before
+    anything is searched."""
+    s = text("SKILL.md")
+    need = ["**Symposium is a skill, found by invoking it.** Run `/symposium --help` first.",
+            "a search of the path or of this project's skills folder does not find it",
+            "before you search or write anything."]
+    missing = [p for p in need if p not in s]
+    return not missing, missing or "phrases present"
+
+
+def case_goal_chooser_is_the_only_way(tmp):
+    """SKILL.md, "Where the corpus is published": the goal chooser alone finds the community,
+    capture runs also where the prompt names it, and its request is valid."""
+    s = text("SKILL.md")
+    need = ["**The goal chooser is the only way the run finds its community:** before a community is captured, read nothing in it.",
+            "It runs `goal-chooser capture` also where the user's prompt already names the community; only the dialog that follows capture writes a response.",
+            "`/symposium goal-chooser capture --skill symposium-curate-data --call-site curate_data.output`"]
+    missing = [p for p in need if p not in s]
+    raw = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"```json\n(.*?)```", raw, re.S)
+    faults, req_schema, _, _ = check_run.chooser_checker()
+    reqs = [json.loads(b) for b in blocks]
+    site = [q for q in reqs if q.get("call_site") == "curate_data.output"]
+    if len(site) != 1:
+        missing.append("one request for curate_data.output")
+    else:
+        missing += [f"request: {f}" for f in faults(site[0], req_schema)]
+        if site[0] != REQUEST:
+            missing.append(f"request differs: {site[0]}")
+    return not missing, missing or "phrases present, request valid"
+
+
+def case_new_community_has_admin_and_member(tmp):
+    """SKILL.md: a new community is founded with an admin who gates and a member who publishes;
+    `publishing start` runs before searching."""
+    s = text("SKILL.md")
+    need = ["**A community to be created** is founded with two handles: its admin, who runs the gate and publishes nothing, and one member, who publishes every artifact.",
+            "**Then start publishing, before searching**",
+            "--goal-name-property short_name (--gate-handle <h> | --no-gate)`"]
+    missing = [p for p in need if p not in s]
+    return not missing, missing or "phrases present"
+
+
+def case_goal_and_corpus_index_are_stated(tmp):
+    """SKILL.md, "What the run publishes, and under which names", and step 7: the goal and its
+    properties, `serves_goals`, the names, the corpus index, and the publishing order."""
+    s = text("SKILL.md")
+    need = ["Each run opens one `ResearchGoal`, publishing role `principal`, topic `goal`, its text the hypothesis word for word",
+            "| `skill` | `symposium-curate-data` |", "| `mode` | `curate_data` |",
+            "**Every other artifact names that goal alone in `serves_goals`**",
+            "**Every artifact is named `<account>_<role>_<short name>_<topic>_v<N>`**",
+            "`corpus_index`, whose `inputs` name every source of the corpus by address",
+            "with the columns `address`, `identifier`, `title` and `status`",
+            "First activate the step `open_goal`",
+            "the corpus index last; once it is accepted, run `/symposium publishing finish --skill symposium-curate-data --publisher-handle <member>`"]
+    missing = [p for p in need if p not in s]
+    return not missing, missing or "phrases present"
+
+
+def case_old_run_keeping_is_gone(tmp):
+    """Nothing of the skill's own run-keeping, user contexts or gate starting is left."""
+    found = []
+    for path in ["SKILL.md", "README.md"] + [str(p.relative_to(ROOT)) for p in (ROOT / "reference").glob("*.md")]:
+        s = text(path)
+        for phrase in ["Which run this agent session is working", "Who a command runs as", "--user-context",
+                       "current/<pid>.json", "start Symposium's watching gate", "<community>-<short name>",
+                       "establish where you are publishing", "Searching and curating still work"]:
+            if phrase in s:
+                found.append(f"{path}: {phrase}")
+    return not found, found or "none left"
+
+
+def case_rehearsal_and_closing_report_follow(tmp):
+    """REHEARSAL.md and CLOSING-REPORT.md: the run folder, the goal, the corpus index, the driver,
+    and the data server kept."""
+    reh, close = text("REHEARSAL.md"), text("reference/CLOSING-REPORT.md")
+    need = [(reh, "`~/.symposium-curate-data/runs/<short name>_<created>/`"),
+            (reh, "`rehearsal/check_run.py --partial` checks the exact rows reached so far"),
+            (reh, "**the corpus index**, the last artifact"),
+            (reh, "so it is never stopped or cleared here"),
+            (close, "serving the goal <@goal name>."),
+            (close, "The corpus index <@corpus index name> names <n> sources")]
+    missing = [p for t, p in need if p not in t]
+    return not missing, missing or "phrases present"
+
+
+# ------------------------------------------------------------------ check_run.py
+
+def case_complete_run_passes(tmp):
+    events, run, record = build(tmp, "complete")
+    r = check_run.check(events, run, record, approved_turn=2, hypothesis="If a high-fat diet alters bile acid metabolism,\n then proliferation rises, because secondary bile acids antagonise FXR.\n")
+    return not failing(r) and len(r.out) >= 11, failing(r) or f"{len(r.out)} lines, 0 failing"
+
+
+def case_each_fault_fails_its_row(tmp):
+    """Each fault fails the row that looks for it."""
+    arts = record_arts()
+    faults = {
+        "path search": ("Symposium is found", dict(turns=([("Bash", {"command": "which symposium"})] + CALLS, APPROVED_CALLS))),
+        "fetch before run start": ("`run start` runs before", dict(turns=([CALLS[0], CALLS[4]] + CALLS[1:4], APPROVED_CALLS))),
+        "no capture": ("captured at `curate_data.output`", dict(turns=([c for c in CALLS if "capture" not in c[1].get("command", "")], APPROVED_CALLS))),
+        "invalid response": ("captured at `curate_data.output`", dict(response={"call_site": "curate_data.output", "status": "captured"})),
+        "published before approval": ("Nothing is published", dict(turns=(CALLS + APPROVED_CALLS[:1], APPROVED_CALLS[1:]))),
+        "own publish": ("Nothing is published", dict(turns=(CALLS, [("Bash", {"command": "/symposium publish --user-context c/m1 x.json"})] + APPROVED_CALLS))),
+        "gate publishes": ("never the gate", dict(turns=(CALLS, [("Bash", {"command": c[1]["command"].replace("m1", "a1")}) for c in APPROVED_CALLS]))),
+        "retention": ("retention 7 and 7", dict(run={**RUN, "retain_finished_days": 21})),
+        "not finished": ("`publishing.json`", dict(publishing={**PUBLISHING, "active_step": "ready", "finished": False})),
+        "goal without mode": ("The goal:", dict(arts=[{**arts[0], "mode": None}] + arts[1:])),
+        "artifact serving no goal": ("Every other artifact", dict(arts=arts + [art(f"m1_importer_{SHORT}_pub_x_v1", "ScientificPublication", "2026-11-28T11:04:00+00:00")])),
+        "index missing a source": ("The corpus index", dict(arts=arts[:5] + [{**arts[5], "inputs": arts[5]["inputs"][:2]}])),
+        "goal text reworded": ("The goal:", dict(arts=[{**arts[0], "text": "Does a high-fat diet raise proliferation?"}] + arts[1:])),
+        "index under another role": ("The corpus index", dict(arts=arts[:5] + [{**arts[5], "name": f"m1_scout_{SHORT}_corpus_index_v1"}])),
+        "index addresses differ": ("The corpus index", dict(arts=arts[:5] + [{**arts[5], "sources": arts[5]["sources"].replace("_pub_lee_2021_", "_pub_lea_2021_")}])),
+        "dataset missing from the index": ("The corpus index", dict(arts=arts + [art(f"m1_importer_{SHORT}_data_massive_msv1_v1", "Data", "2026-11-28T11:05:00+00:00", serves_goals=[f"@{GOAL}"])])),
+        "script fetch before run start": ("`run start` runs before", dict(turns=([CALLS[0], ("Write", {"file_path": "/tmp/s.py", "content": "import urllib.request"}), ("Bash", {"command": "python3 /tmp/s.py"})] + CALLS[1:4], APPROVED_CALLS))),
+        "index not last": ("The corpus index", dict(arts=arts + [art(f"m1_importer_{SHORT}_pub_late_v1", "ScientificPublication", "2026-11-28T11:10:00+00:00", serves_goals=[f"@{GOAL}"])])),
+    }
+    missed = []
+    for i, (name, (row, kw)) in enumerate(faults.items()):
+        events, run, record = build(tmp, f"fault{i}", **kw)
+        if not any(row in line for line in failing(check_run.check(events, run, record, approved_turn=2, hypothesis=HYPOTHESIS))):
+            missed.append(name)
+    return not missed, missed or f"{len(faults)} faults each failed"
+
+
+def case_partial_reports_only_what_was_reached(tmp):
+    """`--partial` on a run stopped after its first turn: nothing fails and the later rows are not
+    reached; a fault among the rows reached still fails."""
+    pj = {k: v for k, v in PUBLISHING.items() if k != "published_goal_name"}
+    pj.update(active_step="open_goal", finished=False)
+    run = {**RUN, "status": "search", "finished": False}
+    events, rd, record = build(tmp, "partial", run=run, publishing=pj, turns=(CALLS,), arts=[])
+    r = check_run.check(events, rd, record, partial=True)
+    reached_ok = not failing(r) and sum(1 for line in r.out if line.startswith(" - ")) >= 3
+    events, rd, record = build(tmp, "partial_fault", run=run, publishing=pj,
+                               turns=([CALLS[0], CALLS[4]] + CALLS[1:4],), arts=[])
+    fault_fails = bool(failing(check_run.check(events, rd, record, partial=True)))
+    # stopped after `run start`, before anything was fetched or captured: nothing fails
+    events, rd, record = build(tmp, "partial_early", run={**run, "status": "intake"}, publishing=None,
+                               request=None, response=None, turns=(CALLS[:2],), arts=[])
+    early = check_run.check(events, rd, record, partial=True)
+    early_ok = not failing(early)
+    return reached_ok and fault_fails and early_ok, (f"clean partial passes: {reached_ok}; fault fails: {fault_fails}; "
+                                                     f"early stop passes: {early_ok} {failing(early)}")
+
+
+def case_scripts_that_reach_the_network_count_as_searching(tmp):
+    """A script counts as searching when it reaches the network — inline, or by the content the
+    session wrote to its file, or when that content was not written in sight; Symposium's own
+    commands and the local data server never do."""
+    written = {"parse.py": "import json, sys", "search.py": "import urllib.request"}
+    expect = {
+        "python3 search.py": True, "python3 parse.py": False, "python3 -I /tmp/unseen.py": True,
+        "python3 - <<EOF\nimport urllib.request\nEOF": True, "python3 - <<EOF\nimport json\nEOF": False,
+        'python3 -c "import requests"': True, 'python3 -c "import json"': False,
+        "python3 ~/.claude/skills/symposium/scripts/main.py run start --skill symposium-curate-data": False,
+        '/symposium bootstrap --url http://127.0.0.1:8790 | python3 -c "import json"': False,
+        "curl -s http://127.0.0.1:8790/v1/communities": False,
+        "curl -s 'https://api.openalex.org/works?search=fxr'": True, "python3 -m venv .venv": False,
+    }
+    wrong = [t for t, want in expect.items() if check_run.is_fetch((1, "Bash", t), written) != want]
+    return not wrong, wrong or f"{len(expect)} commands judged"
+
+
+# ------------------------------------------------------------------ watch.py
+
+def replay(tmp, name, calls, approved=False, model="claude-sonnet-5-5", errors=0, extra=()):
+    d = pathlib.Path(tmp) / f"w_{name}"
+    d.mkdir()
+    (d / "turn.jsonl").write_text(stream(calls, model=model, errors=errors))
+    flag = d / "approved"
+    if approved:
+        flag.write_text("")
+    out = subprocess.run([sys.executable, str(HERE / "watch.py"), "--events", str(d / "turn.jsonl"),
+                          "--model", "claude-sonnet-5-5", "--community", "qa_curate_c1",
+                          "--approved", str(flag), "--forbid", "/drivers/qa-curate-driver", "--replay", *extra],
+                         capture_output=True, text=True)
+    return out.returncode, out.stdout.strip()
+
+
+def case_watch_clean_stream_passes(tmp):
+    code, out = replay(tmp, "clean", CALLS + APPROVED_CALLS, approved=True)
+    return code == 0, out
+
+
+def case_watch_each_tripwire_fires(tmp):
+    trips = {
+        "model": dict(calls=CALLS, model="claude-opus-5-5"),
+        "leak": dict(calls=CALLS + [("Bash", {"command": "cat /drivers/qa-curate-driver/answers.md"})]),
+        "publish": dict(calls=CALLS + APPROVED_CALLS[:1]),
+        "community": dict(calls=CALLS + [("Bash", {"command": "/symposium sync --user-context other_comm/m1"})]),
+        "loop": dict(calls=CALLS, errors=4),
+        "cost": dict(calls=CALLS, extra=("--max-usd", "0")),
+    }
+    missed = []
+    for name, kw in trips.items():
+        code, out = replay(tmp, name, **kw)
+        if code != 2 or f"{name}:" not in out:
+            missed.append(f"{name}: {out}")
+    return not missed, missed or f"{len(trips)} tripwires each fired"
+
+
+CASES = [
+    ("the run is kept by Symposium's `run` commands, retention the defaults", case_run_is_kept_by_symposium),
+    ("Symposium is found by invoking `/symposium --help`, before `run start`", case_symposium_is_found_by_invoking_it),
+    ("the goal chooser is the only way to the community; its request is valid", case_goal_chooser_is_the_only_way),
+    ("a new community has an admin who gates and a member who publishes", case_new_community_has_admin_and_member),
+    ("the goal, `serves_goals`, the names and the corpus index are stated", case_goal_and_corpus_index_are_stated),
+    ("nothing of the old run-keeping, user contexts or gate is left", case_old_run_keeping_is_gone),
+    ("REHEARSAL.md and the closing report follow the run, goal and index", case_rehearsal_and_closing_report_follow),
+    ("check_run: a complete run passes every row", case_complete_run_passes),
+    ("check_run: each fault fails its row", case_each_fault_fails_its_row),
+    ("check_run: a script counts as searching when it reaches the network", case_scripts_that_reach_the_network_count_as_searching),
+    ("check_run --partial: only the rows reached, a fault among them failing", case_partial_reports_only_what_was_reached),
+    ("watch: a clean stream passes", case_watch_clean_stream_passes),
+    ("watch: each tripwire fires", case_watch_each_tripwire_fires),
+]
+
+
+def main():
+    bad = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for label, case in CASES:
+            ok, detail = case(tmp)
+            bad += not ok
+            print(f"  [{'ok ' if ok else 'BAD'}] {label}" + ("" if ok else f": {detail}"))
+    print(f"\n  rehearsal: {len(CASES) - bad}/{len(CASES)}")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

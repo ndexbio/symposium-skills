@@ -8,7 +8,28 @@ frontmatter, as `metadata.version`. The repository's
 
 ## Unreleased
 
+Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` commands.
+
+### Added
+
+- **A goal anchors each corpus.** Each run opens a `ResearchGoal` holding the hypothesis, marked
+  with `skill`, `mode: curate_data` and `short_name`; every other artifact serves it alone and
+  carries the goal short name in its name.
+- **The corpus index.** Each run's last artifact names every source of the corpus by address,
+  reused sources included, so the goal's graph is exactly the corpus.
+- **`make test`** runs the skill's offline checks in `rehearsal/`: prose, run state, the run
+  check script and the watcher.
+
 ### Changed
+
+- **Runs are kept as Symposium keeps runs**, with `/symposium run start`, in
+  `~/.symposium-curate-data/runs/<short name>_<created>/`.
+- **The community is chosen with Symposium's goal chooser**, at the call site
+  `curate_data.output`; a new community is founded with an admin who runs the gate and a member
+  who publishes.
+- **Publishing goes through Symposium's `publishing` commands**: the short name and the gate are
+  checked before searching, the goal goes first, and every submission names its member.
+- **Symposium is found by invoking `/symposium --help`.**
 
 - **The README stays in the repository.** The zip holds what the agent reads: `SKILL.md`,
   `reference/` and the licence. The README is documentation for people, read here before
