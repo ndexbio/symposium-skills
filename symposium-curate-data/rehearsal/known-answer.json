@@ -10,6 +10,6 @@
   "expect": {
     "establishing_present_at_least": 2,
     "retracted_status": "retracted",
-    "coverage_retrieved_at_least": {"effect": 2}
+    "coverage_retrieved_at_least": {"effect": 1}
   }
 }

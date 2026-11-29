@@ -19,8 +19,16 @@ Six rungs. The first four are alternative routes to the same document, so take t
 answers. The fifth is a different object and is worth checking **even when the first rung
 answered**. The sixth is what you are left holding.
 
+**Look up each source's open copies first**, in an index that lists where a work can be read
+free: OpenAlex's `open_access` and the `locations` it marks `is_oa`, or Unpaywall's `oa_locations`.
+A search index's own open-access flag is not that list: it misses a publisher's free-to-read copy
+and PMC copies it has not linked. Each copy the lookup lists counts at its rung: a free copy at the
+publisher at rung 1, a PMC copy at rung 2, a preprint at rung 3, a repository deposit at rung 4. A
+source is closed only where neither that lookup nor the PMC mirror holds a copy.
+
 **1. The publisher's open full text.** Where the index says the work is open, it names the licence
-too. Record both.
+too. Record both. A copy free to read at the publisher without a licence is read here too; record
+it as free to read, with no licence.
 
 **2. The PMC or Europe PMC mirror.** Frequently open where the publisher is closed, and often the
 *better* copy: structured JATS rather than publisher HTML, and structure is what makes passages
@@ -48,6 +56,7 @@ reason to skip its data availability statement.** Check this rung for every sour
 | `200` with a sign-in form or an "institutional access" interstitial | account required | next rung |
 | `302` to a login or SSO host | account required | next rung |
 | `429`, or a `Retry-After` header | rate limited — the one temporary failure here | back off, honour the header, try again |
+| `5xx` from a mirror | the mirror failed, not the document | the other mirror (Europe PMC or NCBI's PMC), then the next rung |
 | `503`, a bot-mitigation interstitial, a captcha | the host is declining automated requests | leave that host alone, next rung |
 | a `robots.txt` exclusion covering the path | the host has asked you not to | next rung, or the host's own API |
 | `404` on a DOI | link rot | re-resolve through the DOI resolver and look for a replacement |

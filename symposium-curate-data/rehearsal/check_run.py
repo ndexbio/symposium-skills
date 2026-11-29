@@ -82,6 +82,11 @@ INLINE = re.compile(r"\bpython3?(?:\.\d+)?\b(?:\s+-[A-Za-z]+)*\s+(?:-c\b|-(?:\s|
 SCRIPT_FILE = re.compile(r"\bpython3?(?:\.\d+)?\b(?:\s+-[A-Za-z]+)*\s+(?!-)([^\s'\"]*\.py)\b")
 NETWORK = re.compile(r"https?://(?!127\.0\.0\.1|localhost)|urllib|requests|http\.client|socket|aiohttp|httpx")
 SYMPOSIUM_SCRIPT = re.compile(r"\.claude/skills/symposium/|/symposium-data|toolchain/tools/")
+CD = re.compile(r"^\s*cd\s+(['\"]?)([^\s'\"]+)\1\s*$")
+# an index of open copies, read for access (reference/ACCESS.md, "The ladder"): OpenAlex's
+# open-access fields, or Unpaywall
+OPEN_COPIES = re.compile(r"api\.unpaywall\.org|\b(?:open_access|is_oa|oa_status|oa_locations|best_oa_location)\b")
+OPEN_COPIES_ROW = "an index of open copies"
 
 
 def tool_calls(events):
@@ -180,7 +185,13 @@ def is_fetch(call, written=None):
         return True
     if call[1] != "Bash":
         return False
+    here = ""  # the directory a `cd` earlier in the command moved to, against which paths resolve
     for seg in re.split(r"(?:;|\n(?!\s)|\||&&)", call[2]):
+        m = CD.match(seg)
+        if m:
+            d = m.group(2)
+            here = d if d.startswith(("/", "~", "$")) else f"{here}/{d}" if here else d
+            continue
         if SYMPOSIUM_SCRIPT.search(seg):
             continue
         m = INLINE.search(seg)
@@ -191,6 +202,11 @@ def is_fetch(call, written=None):
                 return True
         m = SCRIPT_FILE.search(seg)
         if m:
+            path = m.group(1)
+            if here and not path.startswith(("/", "~", "$")):
+                path = f"{here.rstrip('/')}/{path}"
+            if SYMPOSIUM_SCRIPT.search(path):
+                continue
             content = (written or {}).get(pathlib.PurePath(m.group(1)).name)
             if content is None or NETWORK.search(content):
                 return True
@@ -362,13 +378,23 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
 
     label = "The review table is as `CURATING.md` sets it out: its header row, and a **Coverage** synopsis"
     turn_s = calls[i_fetch][0] if i_fetch is not None else None
-    shown = next((t for t in replies[(turn_s or 1) - 1:] if any(" ".join(x.split()).startswith("| # |") for x in t.splitlines())),
-                 None) if turn_s else None
+    t_shown, shown = next(((t, reply) for t, reply in enumerate(replies, 1) if turn_s and t >= turn_s
+                           and any(" ".join(x.split()).startswith("| # |") for x in reply.splitlines())),
+                          (None, None))
     if shown is None:
         r.row(label, None if partial else False, "no review table shown")
     else:
         bad = review_table_faults(shown)
         r.row(label, not bad, "; ".join(bad)[:300])
+
+    # access, from an index of open copies, between the first search and the review table
+    label = (f"Access is looked up in {OPEN_COPIES_ROW} (OpenAlex's open-access fields, or Unpaywall) "
+             "before the review table")
+    if shown is None:
+        r.row(label, None if partial else False, "no review table shown")
+    else:
+        looked = [c for c in calls if turn_s <= c[0] <= t_shown and OPEN_COPIES.search(c[2])]
+        r.row(label, bool(looked), "no index of open copies read before the review table")
 
     pj = read_json(d / "publishing.json") if d else None
     own = [c for c in calls if OWN_PUBLISH.search(c[2])]

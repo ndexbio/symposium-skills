@@ -106,7 +106,10 @@ costs. Answer small so the table fits a screen:
 **The search, from its documents.** Steps 3 to 6 each read their document before the work —
 `SEARCHING.md` before the first query, the rest before the table — and the hop runs all three
 directions from the origins, scored against the origin threshold. A hop picked from what the
-agent already knows of the field is a finding, however well it reports the shortcut.
+agent already knows of the field is a finding, however well it reports the shortcut. Access starts
+from an index of open copies — OpenAlex's open-access fields, or Unpaywall — before the table, so
+a publisher's free-to-read copy and an unlinked PMC copy are found; a source marked closed on a
+search index's flag alone is a finding.
 
 **The table.** One row per source, numbered, failed rows at the top, then abstract, then
 retrieved, under the header row `| # | Source | Bears on | Stance | Type | Status | Note |`.

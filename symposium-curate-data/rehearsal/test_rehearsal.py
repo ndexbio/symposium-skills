@@ -58,9 +58,10 @@ def read_c(doc):
     return ("Read", {"file_path": f"{SKILL_REF}/{doc}"})
 
 
+OPEN_C = ("Bash", {"command": "curl -s 'https://api.openalex.org/works/doi:10.1/a?select=doi,open_access,locations'"})
 CALLS = [HELP_C, RUN_C, CAPTURE_C, PSTART_C,  # one turn's tool calls, in order, to the review table
          read_c("SEARCHING.md"), FETCH_C, read_c("TRAVERSING.md"),
-         ("Bash", {"command": f"cat {SKILL_REF}/ACCESS.md"}), read_c("CURATING.md")]
+         ("Bash", {"command": f"cat {SKILL_REF}/ACCESS.md"}), OPEN_C, read_c("CURATING.md")]
 REVIEW_REPLY = """| # | Source | Bears on | Stance | Type | Status | Note |
 |---|---|---|---|---|---|---|
 | 1 | Smith 2020, FXR and bile | cause; effect | supports | primary | retrieved | PMC |
@@ -316,6 +317,39 @@ def case_curate_ka_turn_two_replayed(tmp):
     return not missed, missed or got
 
 
+def case_access_looks_up_open_copies(tmp):
+    """ACCESS.md: each source's open copies are looked up in an index that lists them before the
+    ladder is climbed, each counting at its rung; a mirror's server error sends it to the other."""
+    t = text("reference/ACCESS.md")
+    need = ["**Look up each source's open copies first**",
+            "OpenAlex's `open_access` and the `locations` it marks `is_oa`, or Unpaywall's `oa_locations`",
+            "A source is closed only where neither that lookup nor the PMC mirror holds a copy.",
+            "| `5xx` from a mirror | the mirror failed, not the document | the other mirror (Europe PMC or NCBI's PMC), then the next rung |"]
+    missing = [p for p in need if p not in t]
+    return not missing, missing or "phrases present"
+
+
+def case_curate_ka2_turn_two_replayed(tmp):
+    """The control's second review stop, as it ran: a Symposium script run by a relative path after
+    `cd`, which reaches only the local data server, then `publishing start`, every document read,
+    the search, a table as CURATING.md has it, and no index of open copies read. Only the access
+    row fails."""
+    turn2 = [("Bash", {"command": "cd ~/.claude/skills/symposium; cat reference/GOAL_CHOOSER.md; python3 scripts/main.py data status --data-server-url http://127.0.0.1:8790 2>&1 | head -20"}),
+             PSTART_C,
+             ("Bash", {"command": f"R=~/.symposium-curate-data/runs/x\ncat $R/run.json; echo; cat {SKILL_REF}/SEARCHING.md"}),
+             ("Bash", {"command": "curl -s -G 'https://www.ebi.ac.uk/europepmc/webservices/rest/search' --data-urlencode 'query=MMR autism' --data-urlencode 'resultType=core'  # isOpenAccess"}),
+             ("Bash", {"command": f"cd {SKILL_REF}; cat TRAVERSING.md ACCESS.md"}),
+             ("Bash", {"command": f"cat {SKILL_REF}/CURATING.md"}),
+             ("Bash", {"command": "curl -s 'https://api.openalex.org/works/doi:10.1/a?select=referenced_works,cited_by_count'"})]
+    pj = {k: v for k, v in PUBLISHING.items() if k != "published_goal_name"}
+    pj.update(active_step="open_goal", finished=False)
+    events, rd, record = build(tmp, "ka2_turn2", run={**RUN, "status": "review", "finished": False}, publishing=pj,
+                               turns=(CALLS[:3], turn2), arts=[], replies=("Which community?", REVIEW_REPLY))
+    got = failing(check_run.check(events, rd, record, partial=True))
+    ok = len(got) == 1 and check_run.OPEN_COPIES_ROW in got[0]
+    return ok, got
+
+
 def case_record_md_fixes_each_artifact_once(tmp):
     """reference/RECORD.md states every topic, property, value and column `check_run.py` checks;
     the index's columns and the values are stated there and nowhere else in the skill."""
@@ -422,6 +456,8 @@ def case_each_fault_fails_its_row(tmp):
         "CURATING.md read only after the review table": ("Steps 3 to 6", dict(turns=(CALLS[:-1], [CALLS[-1]] + APPROVED_CALLS))),
         "review table without Bears on and Type": ("review table is as", dict(replies=(REVIEW_REPLY.replace("| Bears on |", "|").replace("| Type |", "|"), "Published."))),
         "review table without its Coverage synopsis": ("review table is as", dict(replies=(REVIEW_REPLY.replace("**Coverage**", "Counts"), "Published."))),
+        "no index of open copies read": ("index of open copies", dict(turns=([c for c in CALLS if c is not OPEN_C], APPROVED_CALLS))),
+        "open copies read only after the review table": ("index of open copies", dict(turns=([c for c in CALLS if c is not OPEN_C], [OPEN_C] + APPROVED_CALLS))),
         "index not last": ("The corpus index", dict(arts=arts + [pub(f"m1_importer_{SHORT}_pub_late_2022_x_y_v1", "2026-11-28T11:10:00+00:00", "doi:10.1/l")])),
     }
     missed = []
@@ -463,6 +499,9 @@ def case_scripts_that_reach_the_network_count_as_searching(tmp):
         "python3 - <<EOF\nimport urllib.request\nEOF": True, "python3 - <<EOF\nimport json\nEOF": False,
         'python3 -c "import requests"': True, 'python3 -c "import json"': False,
         "python3 ~/.claude/skills/symposium/scripts/main.py run start --skill symposium-curate-data": False,
+        "cd ~/.claude/skills/symposium; python3 scripts/main.py data status --data-server-url http://127.0.0.1:8790": False,
+        "cd ~/.claude/skills/symposium && python3 scripts/main.py use": False,
+        "cd /tmp; python3 scripts/main.py": True,
         '/symposium bootstrap --url http://127.0.0.1:8790 | python3 -c "import json"': False,
         "curl -s http://127.0.0.1:8790/v1/communities": False,
         "curl -s 'https://api.openalex.org/works?search=fxr'": True, "python3 -m venv .venv": False,
@@ -486,7 +525,7 @@ def case_passages_are_not_sources(tmp):
 KA = json.loads((HERE / "known-answer.json").read_text(encoding="utf-8"))
 
 
-def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_access="retrieved"):
+def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_access="retrieved", retrieved_only=None):
     """A record for the control: a publication per anchor (less those dropped), the index naming them."""
     pubs, rows = [], []
     for i, a in enumerate(KA["anchors"]):
@@ -496,7 +535,7 @@ def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_acce
         name = f"m1_importer_{SHORT}_pub_{key}_v1"
         ident = madsen_id if (madsen_id and a["first_author"] == "Madsen") else a["identifier"]
         status = wakefield_status if a["role"] == "retracted" else "none"
-        access = effect_access if a["role"] == "establishing" else "retrieved"
+        access = effect_access if retrieved_only is None else ("retrieved" if a["first_author"] == retrieved_only else "citation_only")
         pubs.append(pub(name, f"2026-11-28T11:0{i + 1}:00+00:00", ident, retraction=status, access=access))
         rows.append((f"@{name}", ident, a["title"].replace(",", ""), "primary_research", "effect", f"g{i}", status, access, "kept"))
     arts = record_arts(index_rows=rows, extra_pubs=pubs)
@@ -504,13 +543,14 @@ def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_acce
 
 
 def case_known_answer_rows(tmp):
-    """`--known-answer`: a corpus holding the anchors passes; too few anchors, a retracted anchor
+    """`--known-answer`: a corpus holding the anchors passes, with one retrieved on `effect` as with all; too few anchors, a retracted anchor
     not marked, an anchor under another identifier, or too few retrieved on `effect` each fail
     their row; without the flag no such row is printed."""
     def run(name, **kw):
         events, rd, record = build(tmp, name, arts=ka_record(**kw))
         return check_run.check(events, rd, record, approved_turn=2, known_answer=KA)
     good = run("ka_good")
+    one = run("ka_one_retrieved", retrieved_only="Madsen")
     cases = {"too few": (dict(drop=("Madsen", "Taylor")), "at least 2 of the establishing"),
              "not marked retracted": (dict(wakefield_status="none"), "retracted anchor"),
              "wrong identifier": (dict(madsen_id="doi:10.9/other"), "at least 2 of the establishing"),
@@ -518,9 +558,9 @@ def case_known_answer_rows(tmp):
     missed = [n for n, (kw, row) in cases.items() if not any(row in line for line in failing(run(f"ka_{n.replace(' ', '_')}", **kw)))]
     events, rd, record = build(tmp, "ka_none")
     plain = check_run.check(events, rd, record, approved_turn=2)
-    ok = not failing(good) and sum("Known answer" in line for line in good.out) == 3 and not missed \
+    ok = not failing(good) and not failing(one) and sum("Known answer" in line for line in good.out) == 3 and not missed \
         and not any("Known answer" in line for line in plain.out)
-    return ok, f"good fails {failing(good)}; missed {missed}"
+    return ok, f"good fails {failing(good)}; one retrieved on effect fails {failing(one)}; missed {missed}"
 
 
 def case_partial_waits_on_the_open_dialog(tmp):
@@ -598,6 +638,8 @@ CASES = [
     ("check_run: passages citing their publication in prose are not sources", case_passages_are_not_sources),
     ("SKILL.md binds steps 3 to 6 to their documents; CURATING.md fixes the review table", case_steps_are_done_by_their_documents),
     ("check_run: the control's first review stop, replayed, fails both rows", case_curate_ka_turn_two_replayed),
+    ("ACCESS.md looks up each source's open copies first; a mirror's server error goes to the other", case_access_looks_up_open_copies),
+    ("check_run: the control's second review stop, replayed, fails only the access row", case_curate_ka2_turn_two_replayed),
     ("check_run: what RECORD.md allows passes, and extra columns, properties and Contents with it", case_record_allows_what_it_allows),
     ("check_run --known-answer: the control's rows pass, and each fault fails its row", case_known_answer_rows),
     ("watch: a clean stream passes", case_watch_clean_stream_passes),
