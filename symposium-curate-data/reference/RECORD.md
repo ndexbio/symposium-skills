@@ -67,7 +67,7 @@ own property where this run published it, and what curation found for a source i
 
 | Column | Holds |
 |---|---|
-| `address` | the source's address, `@<name>` |
+| `address` | the source by address, as a link: `[<key>](@<name>)` |
 | `identifier` | as on the source |
 | `title` | the work's title |
 | `source_kind` | as on the source |

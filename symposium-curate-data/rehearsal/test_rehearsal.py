@@ -134,9 +134,9 @@ def index_tables(rows):
     return sources, "\n".join(cov)
 
 
-INDEX_ROWS = [(f"@{PA}", "doi:10.1/a", "Smith FXR", "primary_research", "cause;effect", "g1", "none", "retrieved", "kept"),
-              (f"@{PB}", "doi:10.1/b", "Lee colon", "primary_research", "effect", "g2", "none", "retrieved", "kept"),
-              (f"@{HELD}", "doi:10.1/h", "Held rationale", "review", "rationale", "g3", "none", "citation_only", "kept")]
+INDEX_ROWS = [(f"[smith_2021_fxr](@{PA})", "doi:10.1/a", "Smith FXR", "primary_research", "cause;effect", "g1", "none", "retrieved", "kept"),
+              (f"[lee_2021_colon](@{PB})", "doi:10.1/b", "Lee colon", "primary_research", "effect", "g2", "none", "retrieved", "kept"),
+              (f"[held_2020_rationale](@{HELD})", "doi:10.1/h", "Held rationale", "review", "rationale", "g3", "none", "citation_only", "kept")]
 
 
 def record_arts(index_rows=INDEX_ROWS, extra_pubs=()):
@@ -153,7 +153,7 @@ def record_arts(index_rows=INDEX_ROWS, extra_pubs=()):
         art(f"m1_importer_{SHORT}_arg_smith_2020_fxr_bile_v1", "Argument", "2026-11-28T11:03:00+00:00", serves_goals=serves,
             extracted_from=f"@{PA}", clauses=["cause", "effect"], genre="finding"),
         art(INDEX, "Data", "2026-11-28T11:09:00+00:00", serves_goals=serves,
-            inputs=[r[0] for r in index_rows] if index_rows is INDEX_ROWS else [r[0] for r in index_rows],
+            inputs=["@" + r[0].split("(@")[1].rstrip(")") for r in index_rows],
             sources=sources, coverage=coverage, _objects=INDEX_CONTENTS),
     ]
 
@@ -396,7 +396,7 @@ def case_record_allows_what_it_allows(tmp):
     }
     wrong = []
     for i, (name, extra) in enumerate(variants.items()):
-        rows = INDEX_ROWS + [(f"@{a['name']}", a["identifier"], "t", a["source_kind"], "effect", f"x{i}", "none", a["access"], "kept") for a in extra]
+        rows = INDEX_ROWS + [(f"[k{i}](@{a['name']})", a["identifier"], "t", a["source_kind"], "effect", f"x{i}", "none", a["access"], "kept") for a in extra]
         events, run, record = build(tmp, f"allow{i}", arts=record_arts(index_rows=rows, extra_pubs=extra))
         bad = [line for line in failing(check_run.check(events, run, record, approved_turn=2, hypothesis=HYPOTHESIS)) if row in line or "sets out" in line]
         if bad:
@@ -431,6 +431,7 @@ def case_each_fault_fails_its_row(tmp):
         "index missing a source": ("The corpus index", dict(arts=with_ix(inputs=the_ix["inputs"][:2]))),
         "goal text reworded": ("The goal:", dict(arts=[{**arts[0], "text": "Does a high-fat diet raise proliferation?"}] + arts[1:])),
         "index under another role": ("The corpus index", dict(arts=with_ix(name=f"m1_scout_{SHORT}_corpus_index_v1"))),
+        "index address written bare": ("The corpus index", dict(arts=with_ix(sources=the_ix["sources"].replace(f"[lee_2021_colon](@{PB})", f"@{PB}")))),
         "index addresses differ": ("The corpus index", dict(arts=with_ix(sources=the_ix["sources"].replace("_pub_lee_2021_", "_pub_lea_2021_")))),
         "publication without its licence": ("as `RECORD.md` fixes it", dict(arts=with_art("_pub_smith_", licence=None))),
         "publication with an unknown kind": ("as `RECORD.md` fixes it", dict(arts=with_art("_pub_smith_", source_kind="article"))),
@@ -537,7 +538,7 @@ def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_acce
         status = wakefield_status if a["role"] == "retracted" else "none"
         access = effect_access if retrieved_only is None else ("retrieved" if a["first_author"] == retrieved_only else "citation_only")
         pubs.append(pub(name, f"2026-11-28T11:0{i + 1}:00+00:00", ident, retraction=status, access=access))
-        rows.append((f"@{name}", ident, a["title"].replace(",", ""), "primary_research", "effect", f"g{i}", status, access, "kept"))
+        rows.append((f"[k{i}](@{name})", ident, a["title"].replace(",", ""), "primary_research", "effect", f"g{i}", status, access, "kept"))
     arts = record_arts(index_rows=rows, extra_pubs=pubs)
     return [a for a in arts if a["name"] not in (PA, PB) and "_smith_" not in a["name"]]
 

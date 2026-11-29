@@ -68,6 +68,7 @@ for doc in $(find . -name '*.md' -not -path './dist/*' | sed 's|^\./||' | LC_ALL
 		t=${t%%#*}
 		[ -n "$t" ] || continue
 		case "$t" in
+		@*) continue ;;
 		/*) bad "$doc links to an absolute path: $t" ; continue ;;
 		esac
 		resolved=$(cd "$dir" && readlink -f "$t" 2>/dev/null || true)

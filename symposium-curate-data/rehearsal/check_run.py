@@ -284,6 +284,15 @@ def bare(x):
     return str(x).lstrip("@")
 
 
+ADDRESS_LINK = re.compile(r"^\[[^\]]+\]\(@([A-Za-z0-9_]+)\)$")
+
+
+def address_of(cell):
+    """The name an index row's `address` links, `[<key>](@<name>)`; None for any other form."""
+    m = ADDRESS_LINK.match(str(cell or "").strip())
+    return m.group(1) if m else None
+
+
 class Rows:
     def __init__(self):
         self.out, self.failed = [], 0
@@ -530,8 +539,11 @@ def record_rows(r, record, pj, partial, hypothesis=None, known_answer=None):
     rows, cols = table(ix.get("sources"))
     if len(rows) != len(inputs):
         problems.append(f"{len(rows)} rows for {len(inputs)} inputs")
-    addresses = {bare(row.get("address", "")) for row in rows}
-    if rows and addresses != set(inputs):
+    unlinked = [row.get("address") for row in rows if address_of(row.get("address")) is None]
+    if unlinked:
+        problems.append(f"`sources` addresses not written as `[<key>](@<name>)`: {unlinked[:3]}")
+    addresses = {address_of(row.get("address")) for row in rows} - {None}
+    if rows and not unlinked and addresses != set(inputs):
         problems.append(f"`sources` addresses differ from `inputs`: {sorted(addresses ^ set(inputs))[:3]}")
     own_sources = {n for n in mine if is_source(n, mine[n], short)}
     if own_sources - set(inputs):
@@ -620,7 +632,7 @@ def index_table_faults(ix, objs, rows, cols, arts, mine):
         cl = [c.strip() for c in str(row.get("clauses") or "").split(";") if c.strip()]
         if [c for c in cl if c not in CLAUSES]:
             problems.append(f"{row.get('address')}: `clauses` {row.get('clauses')!r}")
-        src = mine.get(bare(row.get("address", "")))
+        src = mine.get(address_of(row.get("address")))
         for p in ("identifier", "retraction_status", "source_kind", "access"):
             if src is not None and src.get(p) not in (None, "") and str(src.get(p)) != str(row.get(p)):
                 problems.append(f"{row.get('address')}: `{p}` {row.get(p)!r}, the source says {src.get(p)!r}")
