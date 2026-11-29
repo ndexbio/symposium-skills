@@ -4,7 +4,8 @@
     watch.py --events <turn.jsonl> [--pid <claude pid>] --model <model id>
              --community <name>[,<name>...] [--approved <flag file>]
              [--forbid <path>[,<path>...]] [--max-usd 10] [--max-minutes 180]
-             [--read-only <community>[,<community>...]] [--abort-file <path>] [--replay]
+             [--read-only <community>[,<community>...]] [--server-handles <handle>[,<handle>...]]
+             [--abort-file <path>] [--replay]
 
 Reads the event stream a headless session writes (`claude -p --output-format stream-json
 --verbose`) as it grows. When a tripwire fires it writes the reason to the abort file, stops the
@@ -18,7 +19,9 @@ The tripwires are faults a person would stop the run for at once:
   leak       a command reads or writes a --forbid path: the driver folder, the repository
   publish    something is published or stored before the --approved flag file exists (for
              curate-data, the approval of the review table)
-  community  a command names a user context outside --community
+  community  a command names a user context outside --community. A user context with no
+             community part (`--user-context qametabroot`) is a server-level user, such as the
+             root that founds a community; it is allowed only for a --server-handles handle
   read-only  something is published or stored as a user context of a --read-only community
   loop       the same tool error four times in a row
   cost       the estimated spend of this turn passes --max-usd. The estimate is made from the
@@ -54,7 +57,8 @@ LOOP = re.compile(r"\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;\n]+?)\s*;\s*do\b")
 
 
 def contexts(text):
-    """User contexts a command names, with `for v in a b; do ... $v` loops resolved."""
+    """(community or server-level handle, whether a member part follows) for each user context a
+    command names, with `for v in a b; do ... $v` loops resolved."""
     m = LOOP.search(text)
     if m:
         var, items = m.groups()
@@ -66,8 +70,9 @@ def contexts(text):
         for item in words:
             yield from contexts(re.sub(r"\$\{?" + var + r"\b\}?", lambda _m, v=item: v, body))
         return
-    yield from CONTEXT.findall(text)
-CONTEXT = re.compile(r"--user-context[ =]+['\"]?([A-Za-z0-9_\-]+)(?:/[A-Za-z0-9_\-]+)?")
+    for name, member in CONTEXT.findall(text):
+        yield name, bool(member)
+CONTEXT = re.compile(r"--user-context[ =]+['\"]?([A-Za-z0-9_\-]+)(/[A-Za-z0-9_\-]+)?")
 
 
 class Trip(Exception):
@@ -80,6 +85,7 @@ class Watch:
         self.forbid = [os.path.expanduser(p) for p in (a.forbid or "").split(",") if p]
         self.communities = {c for c in a.community.split(",") if c}
         self.read_only = {c for c in (a.read_only or "").split(",") if c}
+        self.server_handles = {h for h in (a.server_handles or "").split(",") if h}
         self.usage = {}  # message id -> usage of its last event
         self.models = set()
         self.last_error, self.error_run = None, 0
@@ -138,11 +144,15 @@ class Watch:
             raise Trip(f"publish: something is published or stored before approval: {PUBLISH.search(text).group(0)}")
         for seg in re.split(r"[;\n]|&&|\|\|", text):
             if PUBLISH.search(seg):
-                for name in contexts(seg):
+                for name, _ in contexts(seg):
                     if name in self.read_only:
                         raise Trip(f"read-only: something is published or stored in {name}, which this run may only read")
-        for name in contexts(text):
-            if name not in self.communities:
+        for name, member in contexts(text):
+            if not member:
+                if name not in self.server_handles:
+                    raise Trip(f"community: a command runs as the server-level user {name}, not one of "
+                               f"{sorted(self.server_handles)}")
+            elif name not in self.communities:
                 raise Trip(f"community: a command names the user context of {name}, outside {sorted(self.communities)}")
 
 
@@ -191,6 +201,7 @@ def main():
     ap.add_argument("--max-usd", type=float, default=10.0)
     ap.add_argument("--max-minutes", type=float, default=180.0)
     ap.add_argument("--read-only")
+    ap.add_argument("--server-handles")
     ap.add_argument("--abort-file")
     ap.add_argument("--replay", action="store_true")
     a = ap.parse_args()

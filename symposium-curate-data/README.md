@@ -48,8 +48,8 @@ Say what you want — a hypothesis, and that you want a corpus for it in Symposi
    what it could not. You work the table until you are happy: reject rows, retry them, keep closed
    ones as citations, add sources it missed, or start over.
 7. **It hands the corpus to Symposium**, which publishes it: a goal holding the hypothesis, every
-   source serving that goal, and a corpus index naming every source. The goal is how
-   `symposium-evaluate-hypothesis` finds the corpus.
+   source serving that goal, and a corpus index naming every source. The goal is how a later
+   evaluation finds the corpus.
 
 ## The three places it stops
 

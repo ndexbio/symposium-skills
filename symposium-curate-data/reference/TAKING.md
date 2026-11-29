@@ -55,7 +55,8 @@ and carries its own accession, so that accession is the source's location rather
 copy of it.
 
 **7. Record the licence you found.** Curation already read it, so it travels into the publication
-artifact, and a later member can judge reuse without going back to the publisher.
+artifact as its `licence` ([RECORD.md](RECORD.md)), and a later member can judge reuse without
+going back to the publisher.
 
 **8. Where a licence closes off the selection you want,** publish the publication artifact with
 its `download` and extract the Argument instead. The reasoning is yours, and it reaches the source

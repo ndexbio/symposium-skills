@@ -20,6 +20,7 @@ The corpus index <@corpus index name> names <n> sources: <n> published by this r
 | Data | <n> |
 
 **With content** — <n> of <n> publications · cause <n> · effect <n> · rationale <n>
+(the retrieved counts of the corpus index's `coverage`)
 
 Local copy verifies against the server: <yes, or what differs>.
 

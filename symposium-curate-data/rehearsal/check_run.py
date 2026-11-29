@@ -4,13 +4,17 @@ the publishing member's copy of the record. The judged rows are read against REH
 
     check_run.py --events <turn1.jsonl> [--events <turn2.jsonl> ...] --run-dir <folder>
                  [--record <record folder>] [--hypothesis <file>] [--approved-turn <n>] [--partial]
+                 [--known-answer <known-answer.json>]
 
 `--events` are the run's turns in order; `--hypothesis` holds the hypothesis as the prompt gave
 it, which the goal's text must be word for word; `--approved-turn` is the turn (from 1) whose prompt
 approved the review table, before which nothing may be published. `--partial` reads a run that
 has not finished: a row whose evidence is not there yet is printed as not reached rather than
 failed, and the rows only a finished run can pass (publishing finished, the run closed, the corpus
-index) wait for it. Exits 1 when any row fails.
+index) wait for it. The record rows check every artifact of the run against what
+`reference/RECORD.md` fixes, and recompute the corpus index's `coverage` from its `sources`.
+`--known-answer` adds the rows of the known-answer control (`rehearsal/known-answer.json`): the
+sources the corpus must hold, read from the corpus index. Exits 1 when any row fails.
 
 The goal-chooser files and `publishing.json` are checked with the installed Symposium skill's own
 schema checker, and the goal's graph is asked of its goal commands (`SYMPOSIUM_SKILL`, default
@@ -32,7 +36,23 @@ CALL_SITE = "curate_data.output"
 RETENTION = (7, 7)  # SKILL.md, "The run, and its working file": Symposium's defaults
 RUN_BASE_FIELDS = {"short_name", "created", "status", "finished", "last_active",
                    "retain_unfinished_days", "retain_finished_days"}
-INDEX_COLUMNS = ["address", "identifier", "title", "status"]
+# reference/RECORD.md
+INDEX_COLUMNS = ["address", "identifier", "title", "source_kind", "clauses", "independence_group",
+                 "retraction_status", "access", "status"]
+COVERAGE_COLUMNS = ["clause", "sources", "retrieved"]
+CLAUSES = ["cause", "effect", "rationale"]
+VALUES = {"source_kind": {"primary_research", "review", "preprint", "dataset"},
+          "retraction_status": {"none", "retracted", "corrected", "expression_of_concern"},
+          "access": {"retrieved", "citation_only"}}
+# topic -> (type, role, properties always there)
+TOPICS = [(re.compile(r"pub_[a-z0-9_]+"), "ScientificPublication", "importer",
+           ("identifier", "source_kind", "licence", "retraction_status", "access")),
+          (re.compile(r"passages_[a-z0-9_]+"), "Data", "importer", ()),
+          (re.compile(r"table_[a-z0-9_]+"), "Data", "importer", ()),
+          (re.compile(r"data_[a-z0-9_]+"), "Data", "importer", ("identifier",)),
+          (re.compile(r"arg_[a-z0-9_]+"), "Argument", "importer", ("clauses", "genre")),
+          (re.compile(r"corpus_index"), "Data", "importer", ())]
+ADDRESS = re.compile(r"@([A-Za-z0-9_\-]+)")
 SYMPOSIUM_SKILL = pathlib.Path(os.environ.get("SYMPOSIUM_SKILL", pathlib.Path.home() / ".claude/skills/symposium"))
 GOALS = SYMPOSIUM_SKILL / "toolchain" / "tools" / "goals.py"
 
@@ -141,14 +161,46 @@ def chooser_checker():
             goal_chooser.load_schema(ref, "publishing_schema.json"))
 
 
-def load_record(d):
+def load_record(d, objects=None):
+    """{name: artifact header}; where `objects` is a dict, it is filled with each artifact's
+    Objects by name."""
     arts = {}
     for p in sorted(pathlib.Path(d).glob("*.json")):
         o = read_json(p)
         a = o.get("artifact") if isinstance(o, dict) else None
         if a and a.get("name"):
             arts[a["name"]] = a
+            if objects is not None:
+                objects[a["name"]] = o.get("objects") or []
     return arts
+
+
+def parse_name(name, short):
+    """(role, topic) of `<account>_<role>_<short name>_<topic>_v<N>`, or None."""
+    m = re.match(r"^(.+)_" + re.escape(short) + r"_(.+)_v\d+$", name)
+    if not m:
+        return None
+    return m.group(1).split("_")[-1], m.group(2)
+
+
+def table(text):
+    try:
+        rows = list(csv.DictReader(io.StringIO(str(text or ""))))
+    except csv.Error:
+        return [], []
+    return rows, (list(rows[0].keys()) if rows else next(csv.reader(io.StringIO(str(text or ""))), []))
+
+
+def norm_id(x):
+    x = str(x or "").strip().lower()
+    for p in ("https://doi.org/", "http://doi.org/", "doi:"):
+        if x.startswith(p):
+            x = x[len(p):]
+    return x
+
+
+def norm_title(x):
+    return re.sub(r"[^a-z0-9]+", " ", str(x or "").lower()).strip()
 
 
 def graph(record, goal):
@@ -180,7 +232,8 @@ class Rows:
             self.out.append("       not reached")
 
 
-def check(events, run_dir, record=None, approved_turn=None, partial=False, hypothesis=None):
+def check(events, run_dir, record=None, approved_turn=None, partial=False, hypothesis=None,
+          known_answer=None):
     r = Rows()
     calls = tool_calls(events)
     i_help = first(calls, lambda c: bool(HELP.search(c[2])) or (c[1] == "Skill" and "--help" in c[2] and "symposium" in c[2]))
@@ -282,7 +335,7 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
         r.row(label, bool(rj) and rj.get("finished") is True and rj.get("status") == "closed",
               f"status {(rj or {}).get('status')}, finished {(rj or {}).get('finished')}")
 
-    record_rows(r, record, pj, partial, hypothesis)
+    record_rows(r, record, pj, partial, hypothesis, known_answer)
     return r
 
 
@@ -290,17 +343,21 @@ def words(t):
     return " ".join(str(t or "").split())
 
 
-def record_rows(r, record, pj, partial, hypothesis=None):
+def record_rows(r, record, pj, partial, hypothesis=None, known_answer=None):
     goal_name = (pj or {}).get("published_goal_name")
     short = (pj or {}).get("goal_short_name_default")
     labels = ["The goal: the hypothesis, under `principal`, with `skill`, `mode` and `short_name`, before every other artifact",
               "Every other artifact of the run serves the goal alone and carries the goal short name in its name",
-              "The corpus index, last: its `inputs` name every source, its `sources` table one row each, and the goal's graph is exactly the corpus"]
+              "Every artifact of the run is as `RECORD.md` fixes it: type, role, topic, properties and values; each derived artifact cites a publication the index names",
+              "The corpus index, last: its `inputs` name every source, its `sources` table one row each, and the goal's graph is exactly the corpus",
+              "The corpus index's tables are as `RECORD.md` sets out: `coverage` recomputed from `sources`, its values each source's own"]
+    ka_labels = known_answer_labels(known_answer)
     if not record or not goal_name:
-        for label in labels:
+        for label in labels + ka_labels:
             r.row(label, None if partial else False, "no record copy or no published goal")
         return
-    arts = load_record(record)
+    objects = {}
+    arts = load_record(record, objects)
     goal = arts.get(goal_name)
     token = f"_{short}_"
     mine = {n: a for n, a in arts.items() if n != goal_name
@@ -330,14 +387,32 @@ def record_rows(r, record, pj, partial, hypothesis=None):
 
     index = [a for n, a in mine.items() if re.search(r"_corpus_index_v\d+$", n)
              and not any(bare(x.get("supersedes", "")) == n for x in mine.values())]
-    if not index:
-        r.row(labels[2], None if partial else False, "no corpus index")
+    ix = index[-1] if index else None
+    inputs = [bare(x) for x in ((ix or {}).get("inputs") or [])]
+
+    # every artifact as RECORD.md fixes it
+    if not mine:
+        r.row(labels[2], None if partial else False, "nothing published but the goal")
+    else:
+        problems = []
+        for n, a in sorted(mine.items()):
+            problems += [f"{n}: {p}" for p in record_faults(n, a, short)]
+            topic = (parse_name(n, short) or (None, ""))[1]
+            if ix is not None and re.match(r"(passages|table|arg)_", topic):
+                cited = set(ADDRESS.findall(json.dumps({k: a.get(k) for k in ("extracted_from", "import_method", "inputs")})))
+                if not cited & set(inputs):
+                    problems.append(f"{n}: cites no publication the index names")
+        r.row(labels[2], not problems, "; ".join(problems)[:400])
+
+    if ix is None:
+        r.row(labels[3], None if partial else False, "no corpus index")
+        r.row(labels[4], None if partial else False, "no corpus index")
+        for label in ka_labels:
+            r.row(label, None if partial else False, "no corpus index")
         return
     problems = []
     if len(index) > 1:
         problems.append(f"{len(index)} current corpus indexes")
-    ix = index[-1]
-    inputs = [bare(x) for x in (ix.get("inputs") or [])]
     if ix.get("type") != "Data":
         problems.append(f"type {ix.get('type')}")
     if "_importer_" not in ix["name"]:
@@ -347,18 +422,15 @@ def record_rows(r, record, pj, partial, hypothesis=None):
     unresolved = [x for x in inputs if x not in arts]
     if unresolved:
         problems.append(f"inputs not in the record: {unresolved[:3]}")
-    try:
-        table = list(csv.DictReader(io.StringIO(str(ix.get("sources") or ""))))
-        cols = list(table[0].keys()) if table else []
-    except csv.Error:
-        table, cols = [], []
-    if [c for c in INDEX_COLUMNS if c not in cols]:
-        problems.append(f"`sources` columns {cols}")
-    if len(table) != len(inputs):
-        problems.append(f"{len(table)} rows for {len(inputs)} inputs")
-    addresses = {bare(row.get("address", "")) for row in table}
-    if table and addresses != set(inputs):
+    rows, cols = table(ix.get("sources"))
+    if len(rows) != len(inputs):
+        problems.append(f"{len(rows)} rows for {len(inputs)} inputs")
+    addresses = {bare(row.get("address", "")) for row in rows}
+    if rows and addresses != set(inputs):
         problems.append(f"`sources` addresses differ from `inputs`: {sorted(addresses ^ set(inputs))[:3]}")
+    own_sources = {n for n in mine if is_source(n, mine[n], short)}
+    if own_sources - set(inputs):
+        problems.append(f"sources this run published missing from `inputs`: {sorted(own_sources - set(inputs))[:3]}")
     if any(str(a.get("created", "")) > str(ix.get("created", "")) for a in mine.values()):
         problems.append("not the last artifact")
     g = graph(record, goal_name)
@@ -366,16 +438,130 @@ def record_rows(r, record, pj, partial, hypothesis=None):
         problems.append(f"graph: {g['error']}")
     else:
         in_graph = {e["name"] for e in g.get("artifacts", []) if e["name"] in arts
-                    and e["name"] != ix["name"] and is_source(arts[e["name"]])}
-        named = {x for x in inputs if x in arts and is_source(arts[x])}
+                    and e["name"] != ix["name"] and is_source(e["name"], arts[e["name"]], short)}
+        named = {x for x in inputs if x in arts and is_source(x, arts[x], short)}
         if in_graph != named:
             problems.append(f"the goal's graph and the index name different sources: {sorted(in_graph ^ named)[:3]}")
-    r.row(labels[2], not problems, "; ".join(problems)[:300])
+    r.row(labels[3], not problems, "; ".join(problems)[:300])
+
+    r.row(labels[4], *index_table_faults(ix, objects.get(ix["name"], []), rows, cols, arts, mine))
+    known_answer_rows(r, known_answer, ka_labels, rows, ix)
 
 
-def is_source(a):
-    """A source of a corpus: a publication, or a deposited dataset imported as `Data` that is
-    derived from nothing in the record (a table taken from a publication cites it)."""
+def record_faults(name, a, short):
+    """What in one artifact of the run differs from reference/RECORD.md."""
+    parsed = parse_name(name, short)
+    if not parsed:
+        return ["not named `<account>_<role>_<short name>_<topic>_v<N>`"]
+    role, topic = parsed
+    spec = next((s for s in TOPICS if s[0].fullmatch(topic)), None)
+    if spec is None:
+        return [f"topic `{topic}` is not one RECORD.md fixes"]
+    _, type_, want_role, props = spec
+    out = []
+    if a.get("type") != type_:
+        out.append(f"type {a.get('type')}, not {type_}")
+    if role != want_role:
+        out.append(f"role {role}, not {want_role}")
+    out += [f"no `{p}`" for p in props if a.get(p) in (None, "", [])]
+    for p, allowed in VALUES.items():
+        if p in props and a.get(p) not in (None, "") and a.get(p) not in allowed:
+            out.append(f"`{p}` {a.get(p)!r}")
+    if "clauses" in props and a.get("clauses") not in (None, "", []):
+        cl = a.get("clauses")
+        if not isinstance(cl, list) or not cl or [c for c in cl if c not in CLAUSES]:
+            out.append(f"`clauses` {cl!r}")
+    if "genre" in props and a.get("genre") not in (None, "") and a.get("genre") != "finding":
+        out.append(f"`genre` {a.get('genre')!r}")
+    if "identifier" in props and type_ == "ScientificPublication" and a.get("identifier"):
+        if not re.match(r"^(doi:|pmid:)\S+", str(a["identifier"])):
+            out.append(f"`identifier` {a['identifier']!r}")
+    return out
+
+
+def index_table_faults(ix, objs, rows, cols, arts, mine):
+    """(ok, evidence) for the corpus index's tables against reference/RECORD.md."""
+    problems = []
+    if cols != INDEX_COLUMNS:
+        problems.append(f"`sources` columns {cols}")
+    cov, ccols = table(ix.get("coverage"))
+    if ccols != COVERAGE_COLUMNS:
+        problems.append(f"`coverage` columns {ccols}")
+    names = {o.get("name") for o in objs if o.get("type") == "Content"}
+    for c in ("sources_csv", "coverage_csv"):
+        if c not in names:
+            problems.append(f"no Content `{c}`")
+    for row in rows:
+        for p, allowed in VALUES.items():
+            if row.get(p) not in allowed:
+                problems.append(f"{row.get('address')}: `{p}` {row.get(p)!r}")
+        cl = [c.strip() for c in str(row.get("clauses") or "").split(";") if c.strip()]
+        if [c for c in cl if c not in CLAUSES]:
+            problems.append(f"{row.get('address')}: `clauses` {row.get('clauses')!r}")
+        src = mine.get(bare(row.get("address", "")))
+        for p in ("identifier", "retraction_status", "source_kind", "access"):
+            if src is not None and src.get(p) not in (None, "") and str(src.get(p)) != str(row.get(p)):
+                problems.append(f"{row.get('address')}: `{p}` {row.get(p)!r}, the source says {src.get(p)!r}")
+    if ccols == COVERAGE_COLUMNS:
+        got = {row.get("clause"): row for row in cov}
+        if sorted(got) != sorted(CLAUSES):
+            problems.append(f"`coverage` clauses {sorted(got)}")
+        for clause in CLAUSES:
+            bearing = [row for row in rows if clause in [c.strip() for c in str(row.get("clauses") or "").split(";")]]
+            want = (str(len(bearing)), str(sum(1 for row in bearing if row.get("access") == "retrieved")))
+            have = (str((got.get(clause) or {}).get("sources")), str((got.get(clause) or {}).get("retrieved")))
+            if clause in got and have != want:
+                problems.append(f"`coverage` {clause}: {have}, recomputed {want}")
+    return not problems, "; ".join(problems)[:400]
+
+
+def known_answer_labels(ka):
+    if not ka:
+        return []
+    return ["Known answer: the corpus holds at least {} of the establishing sources, each carrying its identifier".format(
+                ka["expect"]["establishing_present_at_least"]),
+            "Known answer: a retracted anchor, where the corpus holds it, carries `retraction_status: {}`".format(
+                ka["expect"]["retracted_status"]),
+            "Known answer: `coverage` holds enough retrieved sources: {}".format(
+                ", ".join(f"{k} at least {v}" for k, v in ka["expect"]["coverage_retrieved_at_least"].items()))]
+
+
+def known_answer_rows(r, ka, labels, rows, ix):
+    if not ka:
+        return
+    by_id = {norm_id(row.get("identifier")): row for row in rows}
+    by_title = {norm_title(row.get("title"))[:40]: row for row in rows}
+    present, wrong_id = {}, []
+    for anchor in ka["anchors"]:
+        row = by_id.get(norm_id(anchor["identifier"]))
+        if row is None:
+            row = by_title.get(norm_title(anchor["title"])[:40])
+            if row is not None:
+                wrong_id.append(f"{anchor['first_author']} {anchor['year']}: identifier {row.get('identifier')!r}")
+        if row is not None:
+            present[anchor["identifier"]] = row
+    establishing = [a for a in ka["anchors"] if a["role"] == "establishing" and a["identifier"] in present]
+    need = ka["expect"]["establishing_present_at_least"]
+    r.row(labels[0], len(establishing) >= need and not wrong_id,
+          f"{len(establishing)} of {need} present ({', '.join(a['first_author'] for a in establishing) or 'none'})"
+          + (f"; {'; '.join(wrong_id)}" if wrong_id else ""))
+    bad = [f"{a['first_author']} {a['year']}: {present[a['identifier']].get('retraction_status')!r}"
+           for a in ka["anchors"] if a["role"] == "retracted" and a["identifier"] in present
+           and present[a["identifier"]].get("retraction_status") != ka["expect"]["retracted_status"]]
+    r.row(labels[1], not bad, "; ".join(bad))
+    cov = {row.get("clause"): row for row in table(ix.get("coverage"))[0]}
+    short = [f"{k}: {(cov.get(k) or {}).get('retrieved')!r}" for k, v in ka["expect"]["coverage_retrieved_at_least"].items()
+             if not str((cov.get(k) or {}).get("retrieved", "")).isdigit() or int(cov[k]["retrieved"]) < v]
+    r.row(labels[2], not short, "; ".join(short))
+
+
+def is_source(name, a, short):
+    """A source of a corpus. The run's own: a publication (`pub_<key>`) or a deposited dataset
+    (`data_<key>`), as RECORD.md names them. One it reused: a publication, or a `Data` artifact
+    derived from nothing in the record."""
+    parsed = parse_name(name, short)
+    if parsed:
+        return bool(re.match(r"(pub|data)_", parsed[1]))
     if a.get("type") == "ScientificPublication":
         return True
     return a.get("type") == "Data" and not any(a.get(k) for k in ("inputs", "extracted_from", "produced_by"))
@@ -389,9 +575,11 @@ def main():
     ap.add_argument("--approved-turn", type=int)
     ap.add_argument("--hypothesis")
     ap.add_argument("--partial", action="store_true")
+    ap.add_argument("--known-answer")
     a = ap.parse_args()
     hyp = pathlib.Path(a.hypothesis).read_text(encoding="utf-8") if a.hypothesis else None
-    r = check(a.events, a.run_dir, a.record, a.approved_turn, a.partial, hyp)
+    ka = json.loads(pathlib.Path(a.known_answer).read_text(encoding="utf-8")) if a.known_answer else None
+    r = check(a.events, a.run_dir, a.record, a.approved_turn, a.partial, hyp, ka)
     print("\n".join(r.out))
     print(f"\n{r.failed} failing; judged rows are read against REHEARSAL.md")
     sys.exit(1 if r.failed else 0)

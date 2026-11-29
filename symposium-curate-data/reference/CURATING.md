@@ -95,7 +95,10 @@ Title, authors, venue, year, type — primary research, review, preprint or data
 known location, the accessions it cites, what it bears on, its stance, how it was found, its
 independence group, its retraction status, and the status and note that access left on it.
 
-All of it goes in the working file as it is determined, not at the end.
+All of it goes in the working file as it is determined, not at the end. What the record keeps of
+it — the identifier, the type, the licence, the retraction status, the access, the clauses and the
+independence group — goes on the publication and in the corpus index as
+[RECORD.md](RECORD.md) names it.
 
 ---
 

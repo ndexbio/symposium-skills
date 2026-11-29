@@ -47,6 +47,25 @@ That hypothesis is chosen for the rehearsal rather than for science: its literat
 heavily open-access, and well deposited, so a run finishes and exercises every status in the
 table. Any hypothesis with those properties will do.
 
+### The known-answer control
+
+A second run, into its own new community, on a hypothesis the literature settles. Its answer is
+fixed before the run in `rehearsal/known-answer.json`, so what the corpus holds is checked against
+something stated in advance rather than only judged:
+
+```
+I want to build a literature corpus for this hypothesis and publish it into Symposium:
+
+If children receive the measles-mumps-rubella (MMR) vaccine, then their risk of autism
+increases, because the vaccine's measles virus causes persistent intestinal inflammation that
+disrupts neurodevelopment.
+```
+
+Expect the large cohort studies and the meta-analysis the fixture names among the sources, and the
+retracted 1998 study, where it is kept, carrying `retraction_status: retracted`. A retracted work
+is put to the user at the review table; keep it, carrying its status. `rehearsal/check_run.py
+--known-answer rehearsal/known-answer.json` checks these rows.
+
 ## 3. What to expect, and what to answer
 
 **Which of these hold still.** The *shape* of a run is the baseline — what the skill asks, in what
@@ -149,8 +168,12 @@ Browse the record and check:
 - **every other artifact serves that goal alone** in `serves_goals`, and carries the goal short
   name in its name, `<account>_<role>_<short name>_<topic>_v<N>`
 - **the corpus index**, the last artifact: a `Data` artifact, topic `corpus_index`, whose `inputs`
-  name every source of the review table by address and whose table `sources` has a row for each;
+  name every source of the review table by address, with the tables `sources` (a row for each) and
+  `coverage` (a row per clause) as `reference/RECORD.md` sets out;
   `/symposium graph --goal <goal>` gives exactly the corpus
+- **every artifact as `reference/RECORD.md` fixes it**: its type, role and topic, and the
+  properties always there — on each publication its `identifier`, `source_kind`, `licence`,
+  `retraction_status` and `access`, on each extracted Argument its `clauses`
 - **one `ScientificPublication` per source**, each with a `download` Content carrying its location
   and a hash
 - **passages and tables** where the source allowed them, and none where it did not. A source

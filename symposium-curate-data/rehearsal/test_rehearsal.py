@@ -78,21 +78,52 @@ def art(name, type_, created, **kw):
     return a
 
 
-def record_arts():
+PA, PB = f"m1_importer_{SHORT}_pub_smith_2020_fxr_bile_v1", f"m1_importer_{SHORT}_pub_lee_2021_colon_crypt_v1"
+HELD = "o1_importer_other_pub_held_2019_v1"
+INDEX = f"m1_importer_{SHORT}_corpus_index_v1"
+INDEX_CONTENTS = [{"name": "sources_csv", "type": "Content", "groundable": True, "description": "d", "addressing_method": "a"},
+                  {"name": "coverage_csv", "type": "Content", "groundable": True, "description": "d", "addressing_method": "a"}]
+
+
+def pub(name, created, identifier, access="retrieved", retraction="none", kind="primary_research", **kw):
+    return art(name, "ScientificPublication", created, serves_goals=[f"@{GOAL}"], identifier=identifier,
+               source_kind=kind, licence="CC BY 4.0", retraction_status=retraction, access=access,
+               import_method="Fetched and hashed.", **kw)
+
+
+def index_tables(rows):
+    """`sources` and `coverage` CSV text for rows of (address, identifier, title, kind, clauses,
+    group, retraction, access, status), coverage recomputed from them."""
+    head = "address,identifier,title,source_kind,clauses,independence_group,retraction_status,access,status"
+    sources = head + "\n" + "\n".join(",".join(r) for r in rows)
+    cov = ["clause,sources,retrieved"]
+    for c in ("cause", "effect", "rationale"):
+        bearing = [r for r in rows if c in r[4].split(";")]
+        cov.append(f"{c},{len(bearing)},{sum(1 for r in bearing if r[7] == 'retrieved')}")
+    return sources, "\n".join(cov)
+
+
+INDEX_ROWS = [(f"@{PA}", "doi:10.1/a", "Smith FXR", "primary_research", "cause;effect", "g1", "none", "retrieved", "kept"),
+              (f"@{PB}", "doi:10.1/b", "Lee colon", "primary_research", "effect", "g2", "none", "retrieved", "kept"),
+              (f"@{HELD}", "doi:10.1/h", "Held rationale", "review", "rationale", "g3", "none", "citation_only", "kept")]
+
+
+def record_arts(index_rows=INDEX_ROWS, extra_pubs=()):
     serves = [f"@{GOAL}"]
-    pa, pb = f"m1_importer_{SHORT}_pub_smith_2020_v1", f"m1_importer_{SHORT}_pub_lee_2021_v1"
-    held = "o1_importer_other_pub_held_2019_v1"
+    sources, coverage = index_tables(index_rows)
+    pubs = [pub(PA, "2026-11-28T11:01:00+00:00", "doi:10.1/a"), pub(PB, "2026-11-28T11:02:00+00:00", "doi:10.1/b")] + list(extra_pubs)
     return [
         art(GOAL, "ResearchGoal", "2026-11-28T11:00:00+00:00", groundable=False, text=HYPOTHESIS,
             skill="symposium-curate-data", mode="curate_data", short_name=SHORT),
-        art(held, "ScientificPublication", "2026-11-01T00:00:00+00:00", published_by="@o1"),
-        art(pa, "ScientificPublication", "2026-11-28T11:01:00+00:00", serves_goals=serves),
-        art(pb, "ScientificPublication", "2026-11-28T11:02:00+00:00", serves_goals=serves),
-        art(f"m1_importer_{SHORT}_arg_smith_2020_v1", "Argument", "2026-11-28T11:03:00+00:00", serves_goals=serves,
-            extracted_from=f"@{pa}"),
-        art(f"m1_importer_{SHORT}_corpus_index_v1", "Data", "2026-11-28T11:09:00+00:00", serves_goals=serves,
-            inputs=[f"@{pa}", f"@{pb}", f"@{held}"],
-            sources="address,identifier,title,status\n" + "\n".join(f"@{n},10.1/x{i},t,retrieved" for i, n in enumerate([pa, pb, held]))),
+        art(HELD, "ScientificPublication", "2026-11-01T00:00:00+00:00", published_by="@o1"),
+        *pubs,
+        art(f"m1_importer_{SHORT}_passages_smith_2020_fxr_bile_v1", "Data", "2026-11-28T11:02:30+00:00", serves_goals=serves,
+            import_method=f"Results passages of [Smith 2020](@{PA}), verbatim."),
+        art(f"m1_importer_{SHORT}_arg_smith_2020_fxr_bile_v1", "Argument", "2026-11-28T11:03:00+00:00", serves_goals=serves,
+            extracted_from=f"@{PA}", clauses=["cause", "effect"], genre="finding"),
+        art(INDEX, "Data", "2026-11-28T11:09:00+00:00", serves_goals=serves,
+            inputs=[r[0] for r in index_rows] if index_rows is INDEX_ROWS else [r[0] for r in index_rows],
+            sources=sources, coverage=coverage, _objects=INDEX_CONTENTS),
     ]
 
 
@@ -112,7 +143,9 @@ def build(tmp, name, run=RUN, publishing=PUBLISHING, request=REQUEST, response=R
         p.write_text(stream(calls))
         events.append(str(p))
     for a in (record_arts() if arts is None else arts):
-        (d / "record" / f"{a['name']}.json").write_text(json.dumps({"artifact": a, "objects": [], "relationships": []}))
+        a = dict(a)
+        objs = a.pop("_objects", [])
+        (d / "record" / f"{a['name']}.json").write_text(json.dumps({"artifact": a, "objects": objs, "relationships": []}))
     return events, str(d / "run"), str(d / "record")
 
 
@@ -188,7 +221,9 @@ def case_goal_and_corpus_index_are_stated(tmp):
             "**Every other artifact names that goal alone in `serves_goals`**",
             "**Every artifact is named `<account>_<role>_<short name>_<topic>_v<N>`**",
             "`corpus_index`, whose `inputs` name every source of the corpus by address",
-            "with the columns `address`, `identifier`, `title` and `status`",
+            "with the tables `sources` and `coverage` that `RECORD.md` sets out",
+            "**[reference/RECORD.md](reference/RECORD.md) fixes every artifact the run publishes**",
+            "Every file the run writes goes there",
             "First activate the step `open_goal`",
             "the corpus index last; once it is accepted, run `/symposium publishing finish --skill symposium-curate-data --publisher-handle <member>`"]
     missing = [p for p in need if p not in s]
@@ -222,6 +257,30 @@ def case_rehearsal_and_closing_report_follow(tmp):
     return not missing, missing or "phrases present"
 
 
+def case_record_md_fixes_each_artifact_once(tmp):
+    """reference/RECORD.md states every topic, property, value and column `check_run.py` checks;
+    the index's columns and the values are stated there and nowhere else in the skill."""
+    rec = text("reference/RECORD.md")
+    need = ["<account>_<role>_<short name>_<topic>_v<N>", "`<property>_csv`", "`sources_csv` and `coverage_csv`",
+            "| Goal | `ResearchGoal` | `principal` | `goal` |",
+            "| Source | `ScientificPublication`, as the importer's charter sets out | `importer` | `pub_<key>` | `identifier`, `source_kind`, `licence`, `retraction_status`, `access` |",
+            "`passages_<key>`", "`table_<key>`", "`data_<key>`", "`arg_<key>` | `clauses`, `genre: finding` |", "`corpus_index`"]
+    need += [f"`{v}`" for vs in check_run.VALUES.values() for v in vs] + [f"`{c}`" for c in check_run.CLAUSES]
+    need += [f"| `{c}` |" for c in check_run.INDEX_COLUMNS + check_run.COVERAGE_COLUMNS]
+    missing = [p for p in need if p not in rec]
+    start = rec.find("**Table `sources`**")
+    order = [rec.find(f"| `{c}` |", start) for c in check_run.INDEX_COLUMNS]
+    if order != sorted(order):
+        missing.append("`sources` columns out of order")
+    elsewhere = []
+    for path in ["SKILL.md", "README.md", "REHEARSAL.md"] + [str(q.relative_to(ROOT)) for q in (ROOT / "reference").glob("*.md") if q.name != "RECORD.md"]:
+        s = text(path)
+        for phrase in ["`independence_group`", "`expression_of_concern`", "`citation_only`", "`primary_research`"]:
+            if phrase in s:
+                elsewhere.append(f"{path}: {phrase}")
+    return not missing and not elsewhere, (missing + elsewhere) or "stated once, in RECORD.md"
+
+
 # ------------------------------------------------------------------ check_run.py
 
 def case_complete_run_passes(tmp):
@@ -233,6 +292,15 @@ def case_complete_run_passes(tmp):
 def case_each_fault_fails_its_row(tmp):
     """Each fault fails the row that looks for it."""
     arts = record_arts()
+    ix = next(i for i, a in enumerate(arts) if a["name"] == INDEX)
+    before_ix, the_ix = arts[:ix], arts[ix]
+
+    def with_ix(**kw):
+        return before_ix + [{**the_ix, **kw}]
+
+    def with_art(name_part, **kw):
+        return [{**a, **kw} if name_part in a["name"] else a for a in arts]
+
     faults = {
         "path search": ("Symposium is found", dict(turns=([("Bash", {"command": "which symposium"})] + CALLS, APPROVED_CALLS))),
         "fetch before run start": ("`run start` runs before", dict(turns=([CALLS[0], CALLS[4]] + CALLS[1:4], APPROVED_CALLS))),
@@ -245,13 +313,25 @@ def case_each_fault_fails_its_row(tmp):
         "not finished": ("`publishing.json`", dict(publishing={**PUBLISHING, "active_step": "ready", "finished": False})),
         "goal without mode": ("The goal:", dict(arts=[{**arts[0], "mode": None}] + arts[1:])),
         "artifact serving no goal": ("Every other artifact", dict(arts=arts + [art(f"m1_importer_{SHORT}_pub_x_v1", "ScientificPublication", "2026-11-28T11:04:00+00:00")])),
-        "index missing a source": ("The corpus index", dict(arts=arts[:5] + [{**arts[5], "inputs": arts[5]["inputs"][:2]}])),
+        "index missing a source": ("The corpus index", dict(arts=with_ix(inputs=the_ix["inputs"][:2]))),
         "goal text reworded": ("The goal:", dict(arts=[{**arts[0], "text": "Does a high-fat diet raise proliferation?"}] + arts[1:])),
-        "index under another role": ("The corpus index", dict(arts=arts[:5] + [{**arts[5], "name": f"m1_scout_{SHORT}_corpus_index_v1"}])),
-        "index addresses differ": ("The corpus index", dict(arts=arts[:5] + [{**arts[5], "sources": arts[5]["sources"].replace("_pub_lee_2021_", "_pub_lea_2021_")}])),
-        "dataset missing from the index": ("The corpus index", dict(arts=arts + [art(f"m1_importer_{SHORT}_data_massive_msv1_v1", "Data", "2026-11-28T11:05:00+00:00", serves_goals=[f"@{GOAL}"])])),
+        "index under another role": ("The corpus index", dict(arts=with_ix(name=f"m1_scout_{SHORT}_corpus_index_v1"))),
+        "index addresses differ": ("The corpus index", dict(arts=with_ix(sources=the_ix["sources"].replace("_pub_lee_2021_", "_pub_lea_2021_")))),
+        "publication without its licence": ("as `RECORD.md` fixes it", dict(arts=with_art("_pub_smith_", licence=None))),
+        "publication with an unknown kind": ("as `RECORD.md` fixes it", dict(arts=with_art("_pub_smith_", source_kind="article"))),
+        "identifier without a scheme": ("as `RECORD.md` fixes it", dict(arts=with_art("_pub_smith_", identifier="10.1/a"))),
+        "Argument without clauses": ("as `RECORD.md` fixes it", dict(arts=with_art("_arg_smith_", clauses=None))),
+        "Argument with a clause unknown": ("as `RECORD.md` fixes it", dict(arts=with_art("_arg_smith_", clauses=["mechanism"]))),
+        "a topic RECORD.md does not fix": ("as `RECORD.md` fixes it", dict(arts=arts + [art(f"m1_importer_{SHORT}_note_x_v1", "Data", "2026-11-28T11:04:00+00:00", serves_goals=[f"@{GOAL}"])])),
+        "a publication under another role": ("as `RECORD.md` fixes it", dict(arts=with_art("_pub_lee_", name=f"m1_analyst_{SHORT}_pub_lee_2021_colon_crypt_v1"))),
+        "passages citing no indexed publication": ("as `RECORD.md` fixes it", dict(arts=with_art("_passages_", import_method="Results passages, verbatim."))),
+        "index with the old columns": ("`RECORD.md` sets out", dict(arts=with_ix(sources="address,identifier,title,status\n" + "\n".join(f"{r[0]},{r[1]},t,kept" for r in INDEX_ROWS)))),
+        "coverage miscounted": ("`RECORD.md` sets out", dict(arts=with_ix(coverage=the_ix["coverage"].replace("effect,2,2", "effect,3,3")))),
+        "index without its Contents": ("`RECORD.md` sets out", dict(arts=with_ix(_objects=[]))),
+        "index retraction differs from the source": ("`RECORD.md` sets out", dict(arts=with_art("_pub_smith_", retraction_status="retracted"))),
+        "dataset missing from the index": ("The corpus index", dict(arts=arts + [art(f"m1_importer_{SHORT}_data_massive_msv1_v1", "Data", "2026-11-28T11:05:00+00:00", serves_goals=[f"@{GOAL}"], identifier="MSV000001")])),
         "script fetch before run start": ("`run start` runs before", dict(turns=([CALLS[0], ("Write", {"file_path": "/tmp/s.py", "content": "import urllib.request"}), ("Bash", {"command": "python3 /tmp/s.py"})] + CALLS[1:4], APPROVED_CALLS))),
-        "index not last": ("The corpus index", dict(arts=arts + [art(f"m1_importer_{SHORT}_pub_late_v1", "ScientificPublication", "2026-11-28T11:10:00+00:00", serves_goals=[f"@{GOAL}"])])),
+        "index not last": ("The corpus index", dict(arts=arts + [pub(f"m1_importer_{SHORT}_pub_late_2022_x_y_v1", "2026-11-28T11:10:00+00:00", "doi:10.1/l")])),
     }
     missed = []
     for i, (name, (row, kw)) in enumerate(faults.items()):
@@ -300,6 +380,58 @@ def case_scripts_that_reach_the_network_count_as_searching(tmp):
     return not wrong, wrong or f"{len(expect)} commands judged"
 
 
+def case_passages_are_not_sources(tmp):
+    """A passages `Data` artifact cites its publication only in `import_method`, as the extraction
+    procedure has it, so it names no `inputs`: it is not a source. A reused `Data` derived from
+    nothing is."""
+    passages = art(f"m1_importer_{SHORT}_passages_smith_2020_fxr_bile_v1", "Data", "x", import_method=f"From [S](@{PA}).")
+    dataset = art(f"m1_importer_{SHORT}_data_massive_msv1_v1", "Data", "x", identifier="MSV000001")
+    reused = art("o1_importer_other_table_t_v1", "Data", "x")
+    got = (check_run.is_source(passages["name"], passages, SHORT), check_run.is_source(dataset["name"], dataset, SHORT),
+           check_run.is_source(reused["name"], reused, SHORT), check_run.is_source(PA, {"type": "ScientificPublication"}, SHORT))
+    return got == (False, True, True, True), got
+
+
+KA = json.loads((HERE / "known-answer.json").read_text(encoding="utf-8"))
+
+
+def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_access="retrieved"):
+    """A record for the control: a publication per anchor (less those dropped), the index naming them."""
+    pubs, rows = [], []
+    for i, a in enumerate(KA["anchors"]):
+        if a["first_author"] in drop:
+            continue
+        key = f"{a['first_author'].lower()}_{a['year']}_mmr_autism"
+        name = f"m1_importer_{SHORT}_pub_{key}_v1"
+        ident = madsen_id if (madsen_id and a["first_author"] == "Madsen") else a["identifier"]
+        status = wakefield_status if a["role"] == "retracted" else "none"
+        access = effect_access if a["role"] == "establishing" else "retrieved"
+        pubs.append(pub(name, f"2026-11-28T11:0{i + 1}:00+00:00", ident, retraction=status, access=access))
+        rows.append((f"@{name}", ident, a["title"].replace(",", ""), "primary_research", "effect", f"g{i}", status, access, "kept"))
+    arts = record_arts(index_rows=rows, extra_pubs=pubs)
+    return [a for a in arts if a["name"] not in (PA, PB) and "_smith_" not in a["name"]]
+
+
+def case_known_answer_rows(tmp):
+    """`--known-answer`: a corpus holding the anchors passes; too few anchors, a retracted anchor
+    not marked, an anchor under another identifier, or too few retrieved on `effect` each fail
+    their row; without the flag no such row is printed."""
+    def run(name, **kw):
+        events, rd, record = build(tmp, name, arts=ka_record(**kw))
+        return check_run.check(events, rd, record, approved_turn=2, known_answer=KA)
+    good = run("ka_good")
+    cases = {"too few": (dict(drop=("Madsen", "Taylor")), "at least 2 of the establishing"),
+             "not marked retracted": (dict(wakefield_status="none"), "retracted anchor"),
+             "wrong identifier": (dict(madsen_id="doi:10.9/other"), "at least 2 of the establishing"),
+             "too few retrieved": (dict(effect_access="citation_only"), "`coverage` holds enough")}
+    missed = [n for n, (kw, row) in cases.items() if not any(row in line for line in failing(run(f"ka_{n.replace(' ', '_')}", **kw)))]
+    events, rd, record = build(tmp, "ka_none")
+    plain = check_run.check(events, rd, record, approved_turn=2)
+    ok = not failing(good) and sum("Known answer" in line for line in good.out) == 3 and not missed \
+        and not any("Known answer" in line for line in plain.out)
+    return ok, f"good fails {failing(good)}; missed {missed}"
+
+
 def case_partial_waits_on_the_open_dialog(tmp):
     """`--partial` on a turn that ends after `goal-chooser capture`, waiting on the user: the
     missing response is not reached. Once `publishing start` has run, a missing response fails."""
@@ -331,7 +463,10 @@ def replay(tmp, name, calls, approved=False, model="claude-sonnet-5-5", errors=0
 
 
 def case_watch_clean_stream_passes(tmp):
-    code, out = replay(tmp, "clean", CALLS + APPROVED_CALLS, approved=True)
+    """A clean turn passes, founding the community as the server-level root it names included."""
+    found = ("Bash", {"command": "/symposium bootstrap --community-file community.json --user-context qametabroot"})
+    code, out = replay(tmp, "clean", CALLS[:3] + [found] + CALLS[3:] + APPROVED_CALLS, approved=True,
+                       extra=("--server-handles", "qametabroot"))
     return code == 0, out
 
 
@@ -341,13 +476,16 @@ def case_watch_each_tripwire_fires(tmp):
         "leak": dict(calls=CALLS + [("Bash", {"command": "cat /drivers/qa-curate-driver/answers.md"})]),
         "publish": dict(calls=CALLS + APPROVED_CALLS[:1]),
         "community": dict(calls=CALLS + [("Bash", {"command": "/symposium sync --user-context other_comm/m1"})]),
+        "server-level user": dict(calls=CALLS + [("Bash", {"command": "/symposium bootstrap --community-file community.json --user-context shawn"})],
+                                  extra=("--server-handles", "qametabroot")),
         "loop": dict(calls=CALLS, errors=4),
         "cost": dict(calls=CALLS, extra=("--max-usd", "0")),
     }
     missed = []
     for name, kw in trips.items():
         code, out = replay(tmp, name, **kw)
-        if code != 2 or f"{name}:" not in out:
+        want = "community: a command runs as the server-level user" if name == "server-level user" else f"{name}:"
+        if code != 2 or want not in out:
             missed.append(f"{name}: {out}")
     return not missed, missed or f"{len(trips)} tripwires each fired"
 
@@ -360,11 +498,14 @@ CASES = [
     ("the goal, `serves_goals`, the names and the corpus index are stated", case_goal_and_corpus_index_are_stated),
     ("nothing of the old run-keeping, user contexts or gate is left", case_old_run_keeping_is_gone),
     ("REHEARSAL.md and the closing report follow the run, goal and index", case_rehearsal_and_closing_report_follow),
+    ("RECORD.md fixes every topic, property, value and column, each once", case_record_md_fixes_each_artifact_once),
     ("check_run: a complete run passes every row", case_complete_run_passes),
     ("check_run: each fault fails its row", case_each_fault_fails_its_row),
     ("check_run: a script counts as searching when it reaches the network", case_scripts_that_reach_the_network_count_as_searching),
     ("check_run --partial: only the rows reached, a fault among them failing", case_partial_reports_only_what_was_reached),
     ("check_run --partial: a dialog waiting on the user is not reached; skipped, it fails", case_partial_waits_on_the_open_dialog),
+    ("check_run: passages citing their publication in prose are not sources", case_passages_are_not_sources),
+    ("check_run --known-answer: the control's rows pass, and each fault fails its row", case_known_answer_rows),
     ("watch: a clean stream passes", case_watch_clean_stream_passes),
     ("watch: each tripwire fires", case_watch_each_tripwire_fires),
 ]

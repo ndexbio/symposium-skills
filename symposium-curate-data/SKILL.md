@@ -59,7 +59,8 @@ through Symposium's `publishing` commands. What is this skill's own:
 - **`publishing.json`** is written by Symposium's `publishing` commands; read it with
   `/symposium publishing status --skill symposium-curate-data`.
 - **The run's folder holds** its goal-chooser files, fetched copies, drafts, and what each
-  sub-agent returns.
+  sub-agent returns. Every file the run writes goes there — a `community.json`, an artifact's
+  JSON, a script's output — and nowhere else.
 - **A finished run** is one whose closing report has been given; `/symposium run finish` marks
   it.
 
@@ -128,6 +129,10 @@ gate; nothing is published until the review table is approved.
 
 ## What the run publishes, and under which names
 
+**[reference/RECORD.md](reference/RECORD.md) fixes every artifact the run publishes**: its type,
+its role, its name, and the properties, tables, columns and values always in it. Where it and
+another document of this skill disagree on a name, it is right.
+
 **The goal anchors the corpus.** Each run opens one `ResearchGoal`, publishing role `principal`,
 topic `goal`, its text the hypothesis word for word, carrying these properties:
 
@@ -141,18 +146,16 @@ topic `goal`, its text the hypothesis word for word, carrying these properties:
 its passages and tables, its Argument, and the corpus index.
 
 **Every artifact is named `<account>_<role>_<short name>_<topic>_v<N>`**, as Symposium names
-artifacts, with the goal short name as `<short name>`; `_v2` is a correction that supersedes
-`_v1`.
+artifacts, with the goal short name as `<short name>` and the topics `RECORD.md` fixes; `_v2` is a
+correction that supersedes `_v1`.
 
 **A source the community already holds is cited by address**, and not published again.
 
 **The corpus index is the last artifact.** One `Data` artifact, publishing role `importer`, topic
 `corpus_index`, whose `inputs` name every source of the corpus by address — those this run
-published and those it reused — and whose table `sources` holds one row per source, with the
-columns `address`, `identifier`, `title` and `status` (the source's status in the review table).
-A goal's graph is what serves the goal and what those artifacts cite, so through the index the
-goal's graph is exactly the corpus, reused sources included. That graph is how an evaluation
-finds this corpus.
+published and those it reused — with the tables `sources` and `coverage` that `RECORD.md` sets
+out. A goal's graph is what serves the goal and what those artifacts cite, so through the index
+the goal's graph is exactly the corpus, reused sources included.
 
 ## Step 1 — Read the hypothesis
 
@@ -269,8 +272,9 @@ disagree, **the community's documents are right.**
 address rather than published again.
 
 **5. Build, for each source:** the `ScientificPublication`, the passages and tables that carry
-every result bearing on the hypothesis, and the Argument extracted from it. Every derived artifact
-cites the publication **by its address** rather than repeating its location. All of it under
+every result bearing on the hypothesis, and the Argument extracted from it, each named and carrying
+the properties [reference/RECORD.md](reference/RECORD.md) fixes. Every derived artifact cites the
+publication **by its address** rather than repeating its location. All of it under
 `--role importer`.
 
 What may be taken from the source on the way in is
@@ -310,7 +314,7 @@ fresh.
 
 **Where the environment has sub-agents, publish sources side by side.** Give each sub-agent a
 few sources, the member's handle as recorded, the `importer` publishing role, the goal's name for
-`serves_goals`, and the artifact names it owns. It builds, validates and publishes its sources in
+`serves_goals`, the artifact names it owns, and `reference/RECORD.md`. It builds, validates and publishes its sources in
 order with `publishing publish`, and returns a file per source saying what was accepted. You
 record those in the working file. One sub-agent
 to a source: two working one source publish the same name twice, and the second is refused.
