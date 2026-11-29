@@ -35,9 +35,9 @@ Within an artifact, a table held in a property is reached through a Content name
 | Artifact | Type | Role | Topic | Always there |
 |---|---|---|---|---|
 | Goal | `ResearchGoal` | `principal` | `goal` | its text, the hypothesis word for word; `skill: symposium-curate-data`, `mode: curate_data`, `short_name` (the goal short name) |
-| Source | `ScientificPublication`, as the importer's charter sets out | `importer` | `pub_<key>` | `identifier`, `source_kind`, `licence`, `retraction_status`, `access` |
-| Passages | `Data` with a groundable `text_span`, as the extraction procedure sets out | `importer` | `passages_<key>` | — |
-| Table | `Data` with a groundable `csv`, as the import-fidelity policy sets out | `importer` | `table_<key>` | — |
+| Source | `ScientificPublication`, as the importer's charter sets out | `importer` | `pub_<key>` | `identifier`, `source_kind`, `licence`, `retraction_status`, `access`; a `download` Content carrying its canonical location; where retrieved, a Content for the copy read, carrying that copy's location and `sha256`, or, for a file the user supplied, its name and `sha256` in `import_method` |
+| Passages | `Data` with a groundable `text_span`, as the extraction procedure sets out | `importer` | `passages_<key>` | its publication by address, `@<name>`, in `import_method` |
+| Table | `Data` with a groundable `csv`, as the import-fidelity policy sets out | `importer` | `table_<key>` | its publication by address, `@<name>`, in `import_method` |
 | Deposited dataset | `Data`, located at its deposit | `importer` | `data_<key>` | `identifier` |
 | Extracted Argument | `Argument`, `extracted_from` the publication | `importer` | `arg_<key>` | `clauses`, `genre: finding` |
 | Corpus index | `Data`, published last | `importer` | `corpus_index` | `inputs` naming every source; the tables `sources` and `coverage` |
@@ -49,7 +49,7 @@ A source with more than one table bearing on the hypothesis takes a word after i
 
 | Property | Values |
 |---|---|
-| `identifier` | `doi:<doi>`, `pmid:<pmid>`, or the deposit's accession as the repository writes it |
+| `identifier` | `doi:<doi>`, `pmid:<pmid>`, the deposit's accession as the repository writes it, or `<scheme>:<id>` where the work has neither a DOI nor a PMID (`arxiv:2301.00001`) |
 | `source_kind` | `primary_research`, `review`, `preprint`, `dataset` |
 | `licence` | the licence found during curation, as the source states it, or `none found` |
 | `retraction_status` | `none`, `retracted`, `corrected`, `expression_of_concern` |

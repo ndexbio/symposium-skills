@@ -29,7 +29,8 @@ licence instead of ruling on it.
 ## The rules
 
 **1. The document stays where it is.** Each source is published as a `ScientificPublication` whose
-`download` Content carries its location and the hash computed on fetch. That artifact is the
+`download` Content carries its canonical location; a copy that was read is held beside it, with
+its own location and the hash computed on fetch, as [RECORD.md](RECORD.md) sets out. That artifact is the
 source's whole representation in the record, and every other artifact derived from it reaches it
 by address rather than repeating the location.
 

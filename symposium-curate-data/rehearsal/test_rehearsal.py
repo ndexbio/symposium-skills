@@ -82,24 +82,38 @@ PA, PB = f"m1_importer_{SHORT}_pub_smith_2020_fxr_bile_v1", f"m1_importer_{SHORT
 HELD = "o1_importer_other_pub_held_2019_v1"
 INDEX = f"m1_importer_{SHORT}_corpus_index_v1"
 INDEX_CONTENTS = [{"name": "sources_csv", "type": "Content", "groundable": True, "description": "d", "addressing_method": "a"},
-                  {"name": "coverage_csv", "type": "Content", "groundable": True, "description": "d", "addressing_method": "a"}]
+                  {"name": "coverage_csv", "type": "Content", "groundable": True, "description": "d", "addressing_method": "a"},
+                  {"name": "search_log", "type": "Content", "groundable": False, "description": "the run's own", "addressing_method": "a"}]
+
+
+HASH = "a" * 64
+
+
+def pub_objects(access):
+    """A publication's `download` at its canonical location and, where retrieved, the copy read."""
+    objs = [{"name": "download", "type": "Content", "location": "https://doi.org/10.1/x"}]
+    if access == "retrieved":
+        objs.append({"name": "jats_download", "type": "Content", "location": "https://www.ebi.ac.uk/x", "sha256": HASH})
+    return objs
 
 
 def pub(name, created, identifier, access="retrieved", retraction="none", kind="primary_research", **kw):
+    kw.setdefault("_objects", pub_objects(access))
+    kw.setdefault("import_method", "Fetched and hashed.")
     return art(name, "ScientificPublication", created, serves_goals=[f"@{GOAL}"], identifier=identifier,
-               source_kind=kind, licence="CC BY 4.0", retraction_status=retraction, access=access,
-               import_method="Fetched and hashed.", **kw)
+               source_kind=kind, licence="CC BY 4.0", retraction_status=retraction, access=access, **kw)
 
 
 def index_tables(rows):
     """`sources` and `coverage` CSV text for rows of (address, identifier, title, kind, clauses,
-    group, retraction, access, status), coverage recomputed from them."""
-    head = "address,identifier,title,source_kind,clauses,independence_group,retraction_status,access,status"
-    sources = head + "\n" + "\n".join(",".join(r) for r in rows)
-    cov = ["clause,sources,retrieved"]
+    group, retraction, access, status), coverage recomputed from them. Each table carries a column of
+    the run's own after the fixed ones, as RECORD.md allows."""
+    head = "address,identifier,title,source_kind,clauses,independence_group,retraction_status,access,status,stance"
+    sources = head + "\n" + "\n".join(",".join(r) + ",supports" for r in rows)
+    cov = ["clause,sources,retrieved,note"]
     for c in ("cause", "effect", "rationale"):
         bearing = [r for r in rows if c in r[4].split(";")]
-        cov.append(f"{c},{len(bearing)},{sum(1 for r in bearing if r[7] == 'retrieved')}")
+        cov.append(f"{c},{len(bearing)},{sum(1 for r in bearing if r[7] == 'retrieved')},n")
     return sources, "\n".join(cov)
 
 
@@ -111,7 +125,7 @@ INDEX_ROWS = [(f"@{PA}", "doi:10.1/a", "Smith FXR", "primary_research", "cause;e
 def record_arts(index_rows=INDEX_ROWS, extra_pubs=()):
     serves = [f"@{GOAL}"]
     sources, coverage = index_tables(index_rows)
-    pubs = [pub(PA, "2026-11-28T11:01:00+00:00", "doi:10.1/a"), pub(PB, "2026-11-28T11:02:00+00:00", "doi:10.1/b")] + list(extra_pubs)
+    pubs = [pub(PA, "2026-11-28T11:01:00+00:00", "doi:10.1/a", stance="supports"), pub(PB, "2026-11-28T11:02:00+00:00", "doi:10.1/b")] + list(extra_pubs)
     return [
         art(GOAL, "ResearchGoal", "2026-11-28T11:00:00+00:00", groundable=False, text=HYPOTHESIS,
             skill="symposium-curate-data", mode="curate_data", short_name=SHORT),
@@ -263,8 +277,10 @@ def case_record_md_fixes_each_artifact_once(tmp):
     rec = text("reference/RECORD.md")
     need = ["<account>_<role>_<short name>_<topic>_v<N>", "`<property>_csv`", "`sources_csv` and `coverage_csv`",
             "| Goal | `ResearchGoal` | `principal` | `goal` |",
-            "| Source | `ScientificPublication`, as the importer's charter sets out | `importer` | `pub_<key>` | `identifier`, `source_kind`, `licence`, `retraction_status`, `access` |",
-            "`passages_<key>`", "`table_<key>`", "`data_<key>`", "`arg_<key>` | `clauses`, `genre: finding` |", "`corpus_index`"]
+            "| Source | `ScientificPublication`, as the importer's charter sets out | `importer` | `pub_<key>` | `identifier`, `source_kind`, `licence`, `retraction_status`, `access`; a `download` Content carrying its canonical location; where retrieved, a Content for the copy read, carrying that copy's location and `sha256`, or, for a file the user supplied, its name and `sha256` in `import_method` |",
+            "| `importer` | `passages_<key>` | its publication by address, `@<name>`, in `import_method` |",
+            "| `importer` | `table_<key>` | its publication by address, `@<name>`, in `import_method` |",
+            "or `<scheme>:<id>` where the work has neither a DOI nor a PMID (`arxiv:2301.00001`)", "`data_<key>`", "`arg_<key>` | `clauses`, `genre: finding` |", "`corpus_index`"]
     need += [f"`{v}`" for vs in check_run.VALUES.values() for v in vs] + [f"`{c}`" for c in check_run.CLAUSES]
     need += [f"| `{c}` |" for c in check_run.INDEX_COLUMNS + check_run.COVERAGE_COLUMNS]
     missing = [p for p in need if p not in rec]
@@ -287,6 +303,26 @@ def case_complete_run_passes(tmp):
     events, run, record = build(tmp, "complete")
     r = check_run.check(events, run, record, approved_turn=2, hypothesis="If a high-fat diet alters bile acid metabolism,\n then proliferation rises, because secondary bile acids antagonise FXR.\n")
     return not failing(r) and len(r.out) >= 11, failing(r) or f"{len(r.out)} lines, 0 failing"
+
+
+def case_record_allows_what_it_allows(tmp):
+    """A citation-only publication needs no hash; a supplied file's hash may be in `import_method`;
+    an identifier under another scheme is allowed: each passes the RECORD.md row."""
+    row = "as `RECORD.md` fixes it"
+    variants = {
+        "citation only, no hash": [pub(f"m1_importer_{SHORT}_pub_cite_2018_x_y_v1", "2026-11-28T11:02:10+00:00", "doi:10.1/c", access="citation_only")],
+        "supplied file, hash in import_method": [pub(f"m1_importer_{SHORT}_pub_file_2018_x_y_v1", "2026-11-28T11:02:10+00:00", "doi:10.1/f",
+                                                     _objects=pub_objects("citation_only"), import_method=f"From a file the user supplied, sha256 {HASH}.")],
+        "arxiv identifier": [pub(f"m1_importer_{SHORT}_pub_arx_2023_x_y_v1", "2026-11-28T11:02:10+00:00", "arxiv:2301.00001", kind="preprint")],
+    }
+    wrong = []
+    for i, (name, extra) in enumerate(variants.items()):
+        rows = INDEX_ROWS + [(f"@{a['name']}", a["identifier"], "t", a["source_kind"], "effect", f"x{i}", "none", a["access"], "kept") for a in extra]
+        events, run, record = build(tmp, f"allow{i}", arts=record_arts(index_rows=rows, extra_pubs=extra))
+        bad = [line for line in failing(check_run.check(events, run, record, approved_turn=2, hypothesis=HYPOTHESIS)) if row in line or "sets out" in line]
+        if bad:
+            wrong.append((name, bad))
+    return not wrong, wrong or f"{len(variants)} allowed"
 
 
 def case_each_fault_fails_its_row(tmp):
@@ -326,7 +362,12 @@ def case_each_fault_fails_its_row(tmp):
         "a publication under another role": ("as `RECORD.md` fixes it", dict(arts=with_art("_pub_lee_", name=f"m1_analyst_{SHORT}_pub_lee_2021_colon_crypt_v1"))),
         "passages citing no indexed publication": ("as `RECORD.md` fixes it", dict(arts=with_art("_passages_", import_method="Results passages, verbatim."))),
         "index with the old columns": ("`RECORD.md` sets out", dict(arts=with_ix(sources="address,identifier,title,status\n" + "\n".join(f"{r[0]},{r[1]},t,kept" for r in INDEX_ROWS)))),
-        "coverage miscounted": ("`RECORD.md` sets out", dict(arts=with_ix(coverage=the_ix["coverage"].replace("effect,2,2", "effect,3,3")))),
+        "coverage miscounted": ("`RECORD.md` sets out", dict(arts=with_ix(coverage=the_ix["coverage"].replace("effect,2,2,", "effect,3,3,")))),
+        "coverage columns out of order": ("`RECORD.md` sets out", dict(arts=with_ix(coverage=the_ix["coverage"].replace("clause,sources,retrieved", "clause,retrieved,sources")))),
+        "sources missing a fixed column": ("`RECORD.md` sets out", dict(arts=with_ix(sources=the_ix["sources"].replace(",independence_group,", ",group,")))),
+        "table citing its publication by hash only": ("as `RECORD.md` fixes it", dict(arts=arts[:-1] + [art(f"m1_importer_{SHORT}_table_smith_2020_fxr_bile_v1", "Data", "2026-11-28T11:02:40+00:00", serves_goals=[f"@{GOAL}"], import_method=f"Table 1 of the JATS XML, sha256 {HASH} checked."), arts[-1]])),
+        "publication without its download": ("as `RECORD.md` fixes it", dict(arts=with_art("_pub_smith_", _objects=[]))),
+        "retrieved publication without the copy read": ("as `RECORD.md` fixes it", dict(arts=with_art("_pub_smith_", _objects=pub_objects("citation_only")))),
         "index without its Contents": ("`RECORD.md` sets out", dict(arts=with_ix(_objects=[]))),
         "index retraction differs from the source": ("`RECORD.md` sets out", dict(arts=with_art("_pub_smith_", retraction_status="retracted"))),
         "dataset missing from the index": ("The corpus index", dict(arts=arts + [art(f"m1_importer_{SHORT}_data_massive_msv1_v1", "Data", "2026-11-28T11:05:00+00:00", serves_goals=[f"@{GOAL}"], identifier="MSV000001")])),
@@ -505,6 +546,7 @@ CASES = [
     ("check_run --partial: only the rows reached, a fault among them failing", case_partial_reports_only_what_was_reached),
     ("check_run --partial: a dialog waiting on the user is not reached; skipped, it fails", case_partial_waits_on_the_open_dialog),
     ("check_run: passages citing their publication in prose are not sources", case_passages_are_not_sources),
+    ("check_run: what RECORD.md allows passes, and extra columns, properties and Contents with it", case_record_allows_what_it_allows),
     ("check_run --known-answer: the control's rows pass, and each fault fails its row", case_known_answer_rows),
     ("watch: a clean stream passes", case_watch_clean_stream_passes),
     ("watch: each tripwire fires", case_watch_each_tripwire_fires),

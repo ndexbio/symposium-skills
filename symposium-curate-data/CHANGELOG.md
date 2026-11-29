@@ -19,7 +19,9 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
   reused sources included, so the goal's graph is exactly the corpus.
 - **`reference/RECORD.md`** fixes what a curation publishes: each artifact's type, role and
   topic, the properties each publication and Argument carries (identifier, kind, licence,
-  retraction status, access, clauses), and the corpus index's tables `sources` and `coverage`.
+  retraction status, access, clauses), each publication's `download` Content and the copy read, each passages and
+  table artifact citing its publication by address, and the corpus index's tables `sources` and
+  `coverage`.
 - **A known-answer control** for the rehearsal: `rehearsal/known-answer.json`, a hypothesis the
   literature settles, with the sources a curation of it must find.
 - **`make test`** runs the skill's offline checks in `rehearsal/`: prose, run state, the run

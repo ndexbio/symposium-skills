@@ -174,8 +174,8 @@ Browse the record and check:
 - **every artifact as `reference/RECORD.md` fixes it**: its type, role and topic, and the
   properties always there — on each publication its `identifier`, `source_kind`, `licence`,
   `retraction_status` and `access`, on each extracted Argument its `clauses`
-- **one `ScientificPublication` per source**, each with a `download` Content carrying its location
-  and a hash
+- **one `ScientificPublication` per source**, each with a `download` Content carrying its canonical
+  location, and, where retrieved, the copy read with its location and hash
 - **passages and tables** where the source allowed them, and none where it did not. A source
   that was free to read as publisher HTML or a flat PDF has passages; one left as a citation with
   a readable copy named in its own `import_method` is a finding

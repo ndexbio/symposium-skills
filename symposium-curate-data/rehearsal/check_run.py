@@ -53,6 +53,9 @@ TOPICS = [(re.compile(r"pub_[a-z0-9_]+"), "ScientificPublication", "importer",
           (re.compile(r"arg_[a-z0-9_]+"), "Argument", "importer", ("clauses", "genre")),
           (re.compile(r"corpus_index"), "Data", "importer", ())]
 ADDRESS = re.compile(r"@([A-Za-z0-9_\-]+)")
+# doi:, pmid:, or <scheme>:<id> where the work has neither (RECORD.md, "The values")
+IDENTIFIER = re.compile(r"^[a-z][a-z0-9]*:\S+$")
+SHA256 = re.compile(r"\b[0-9a-f]{64}\b")
 SYMPOSIUM_SKILL = pathlib.Path(os.environ.get("SYMPOSIUM_SKILL", pathlib.Path.home() / ".claude/skills/symposium"))
 GOALS = SYMPOSIUM_SKILL / "toolchain" / "tools" / "goals.py"
 
@@ -396,10 +399,11 @@ def record_rows(r, record, pj, partial, hypothesis=None, known_answer=None):
     else:
         problems = []
         for n, a in sorted(mine.items()):
-            problems += [f"{n}: {p}" for p in record_faults(n, a, short)]
+            problems += [f"{n}: {p}" for p in record_faults(n, a, short, objects.get(n, []))]
             topic = (parse_name(n, short) or (None, ""))[1]
             if ix is not None and re.match(r"(passages|table|arg)_", topic):
-                cited = set(ADDRESS.findall(json.dumps({k: a.get(k) for k in ("extracted_from", "import_method", "inputs")})))
+                field = "extracted_from" if topic.startswith("arg_") else "import_method"
+                cited = set(ADDRESS.findall(json.dumps(a.get(field))))
                 if not cited & set(inputs):
                     problems.append(f"{n}: cites no publication the index names")
         r.row(labels[2], not problems, "; ".join(problems)[:400])
@@ -448,8 +452,8 @@ def record_rows(r, record, pj, partial, hypothesis=None, known_answer=None):
     known_answer_rows(r, known_answer, ka_labels, rows, ix)
 
 
-def record_faults(name, a, short):
-    """What in one artifact of the run differs from reference/RECORD.md."""
+def record_faults(name, a, short, objs=()):
+    """What in one artifact of the run differs from reference/RECORD.md; `objs` are its Objects."""
     parsed = parse_name(name, short)
     if not parsed:
         return ["not named `<account>_<role>_<short name>_<topic>_v<N>`"]
@@ -474,18 +478,35 @@ def record_faults(name, a, short):
     if "genre" in props and a.get("genre") not in (None, "") and a.get("genre") != "finding":
         out.append(f"`genre` {a.get('genre')!r}")
     if "identifier" in props and type_ == "ScientificPublication" and a.get("identifier"):
-        if not re.match(r"^(doi:|pmid:)\S+", str(a["identifier"])):
+        if not IDENTIFIER.match(str(a["identifier"])):
             out.append(f"`identifier` {a['identifier']!r}")
+    if type_ == "ScientificPublication":
+        out += download_faults(a, objs)
+    return out
+
+
+def download_faults(a, objs):
+    """A publication's `download` carries its canonical location; a retrieved one also holds the
+    copy read, with its location and sha256, or a supplied file's sha256 in `import_method`."""
+    out = []
+    contents = [o for o in objs if o.get("type", "Content") == "Content"]
+    dl = next((o for o in contents if o.get("name") == "download"), None)
+    if dl is None or not dl.get("location"):
+        out.append("no `download` Content carrying its location")
+    if a.get("access") == "retrieved":
+        copy = [o for o in contents if o.get("location") and SHA256.search(str(o.get("sha256") or ""))]
+        if not copy and not SHA256.search(str(a.get("import_method") or "")):
+            out.append("retrieved, with no copy read carrying its location and `sha256`")
     return out
 
 
 def index_table_faults(ix, objs, rows, cols, arts, mine):
     """(ok, evidence) for the corpus index's tables against reference/RECORD.md."""
     problems = []
-    if cols != INDEX_COLUMNS:
+    if cols[:len(INDEX_COLUMNS)] != INDEX_COLUMNS:
         problems.append(f"`sources` columns {cols}")
     cov, ccols = table(ix.get("coverage"))
-    if ccols != COVERAGE_COLUMNS:
+    if ccols[:len(COVERAGE_COLUMNS)] != COVERAGE_COLUMNS:
         problems.append(f"`coverage` columns {ccols}")
     names = {o.get("name") for o in objs if o.get("type") == "Content"}
     for c in ("sources_csv", "coverage_csv"):
@@ -502,7 +523,7 @@ def index_table_faults(ix, objs, rows, cols, arts, mine):
         for p in ("identifier", "retraction_status", "source_kind", "access"):
             if src is not None and src.get(p) not in (None, "") and str(src.get(p)) != str(row.get(p)):
                 problems.append(f"{row.get('address')}: `{p}` {row.get(p)!r}, the source says {src.get(p)!r}")
-    if ccols == COVERAGE_COLUMNS:
+    if ccols[:len(COVERAGE_COLUMNS)] == COVERAGE_COLUMNS:
         got = {row.get("clause"): row for row in cov}
         if sorted(got) != sorted(CLAUSES):
             problems.append(f"`coverage` clauses {sorted(got)}")
