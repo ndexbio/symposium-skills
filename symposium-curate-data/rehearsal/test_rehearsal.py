@@ -46,13 +46,27 @@ REQUEST = {"call_site": "curate_data.output", "purpose": "the community the corp
 RESPONSE = {"call_site": "curate_data.output", "status": "captured",
             "communities": [{"community": "qa_curate_c1", "new": True, "goals_scope": "none", "goals": []}]}
 
-CALLS = [  # one turn's tool calls, in order
-    ("Skill", {"skill": "symposium", "args": "--help"}),
-    ("Bash", {"command": f"python3 ~/.claude/skills/symposium/scripts/main.py run start --skill symposium-curate-data --short-name {SHORT}"}),
-    ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py goal-chooser capture --skill symposium-curate-data --call-site curate_data.output"}),
-    ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py publishing start --skill symposium-curate-data --community qa_curate_c1 --goal-name-property short_name --gate-handle a1"}),
-    ("Bash", {"command": "curl -s 'https://api.openalex.org/works?search=bile+acid+FXR'"}),
-]
+SKILL_REF = "~/dev/qa-curate/.claude/skills/symposium-curate-data/reference"
+HELP_C = ("Skill", {"skill": "symposium", "args": "--help"})
+RUN_C = ("Bash", {"command": f"python3 ~/.claude/skills/symposium/scripts/main.py run start --skill symposium-curate-data --short-name {SHORT}"})
+CAPTURE_C = ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py goal-chooser capture --skill symposium-curate-data --call-site curate_data.output"})
+PSTART_C = ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py publishing start --skill symposium-curate-data --community qa_curate_c1 --goal-name-property short_name --gate-handle a1"})
+FETCH_C = ("Bash", {"command": "curl -s 'https://api.openalex.org/works?search=bile+acid+FXR'"})
+
+
+def read_c(doc):
+    return ("Read", {"file_path": f"{SKILL_REF}/{doc}"})
+
+
+CALLS = [HELP_C, RUN_C, CAPTURE_C, PSTART_C,  # one turn's tool calls, in order, to the review table
+         read_c("SEARCHING.md"), FETCH_C, read_c("TRAVERSING.md"),
+         ("Bash", {"command": f"cat {SKILL_REF}/ACCESS.md"}), read_c("CURATING.md")]
+REVIEW_REPLY = """| # | Source | Bears on | Stance | Type | Status | Note |
+|---|---|---|---|---|---|---|
+| 1 | Smith 2020, FXR and bile | cause; effect | supports | primary | retrieved | PMC |
+
+**Coverage**
+- cause 1, effect 1, rationale 0"""
 APPROVED_CALLS = [
     ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py publishing publish --skill symposium-curate-data --publisher-handle m1 --role principal goal.json"}),
     ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py publishing publish --skill symposium-curate-data --publisher-handle m1 --role importer pub_a.json"}),
@@ -60,7 +74,7 @@ APPROVED_CALLS = [
 ]
 
 
-def stream(calls, model="claude-sonnet-5-5", errors=0):
+def stream(calls, model="claude-sonnet-5-5", errors=0, reply=None):
     lines = [{"type": "system", "subtype": "init", "model": model}]
     for i, (name, inp) in enumerate(calls):
         lines.append({"type": "assistant", "message": {"id": f"m{i}", "model": model, "usage": {"input_tokens": 10, "output_tokens": 10},
@@ -68,6 +82,8 @@ def stream(calls, model="claude-sonnet-5-5", errors=0):
         lines.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{i}", "content": "ok"}]}})
     for i in range(errors):
         lines.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "e", "is_error": True, "content": "same error"}]}})
+    if reply is not None:
+        lines.append({"type": "result", "subtype": "success", "result": reply})
     return "\n".join(json.dumps(x) for x in lines) + "\n"
 
 
@@ -142,7 +158,7 @@ def record_arts(index_rows=INDEX_ROWS, extra_pubs=()):
 
 
 def build(tmp, name, run=RUN, publishing=PUBLISHING, request=REQUEST, response=RESPONSE,
-          turns=(CALLS, APPROVED_CALLS), arts=None):
+          turns=(CALLS, APPROVED_CALLS), arts=None, replies=(REVIEW_REPLY, "Published.")):
     d = pathlib.Path(tmp) / name
     (d / "run").mkdir(parents=True)
     (d / "record").mkdir()
@@ -154,7 +170,7 @@ def build(tmp, name, run=RUN, publishing=PUBLISHING, request=REQUEST, response=R
     events = []
     for i, calls in enumerate(turns, 1):
         p = d / f"turn{i:02d}.jsonl"
-        p.write_text(stream(calls))
+        p.write_text(stream(calls, reply=replies[i - 1] if i <= len(replies) else None))
         events.append(str(p))
     for a in (record_arts() if arts is None else arts):
         a = dict(a)
@@ -271,6 +287,35 @@ def case_rehearsal_and_closing_report_follow(tmp):
     return not missing, missing or "phrases present"
 
 
+def case_steps_are_done_by_their_documents(tmp):
+    """SKILL.md: steps 3 to 6 are each done by their document, read in full; CURATING.md fixes the
+    review table's header row and the **Coverage** synopsis, as `check_run.py` reads them."""
+    need = [(text("SKILL.md"), "**Steps 3 to 6 are each done by their document, read in full when the step starts.**"),
+            (text("SKILL.md"), "a step done from that line alone is not done."),
+            (text("reference/CURATING.md"), check_run.REVIEW_HEADER),
+            (text("reference/CURATING.md"), "A few lines under the table, headed **Coverage**:")]
+    missing = [p for t, p in need if p not in t]
+    docs = [d for d in check_run.STEP_DOCS if f"(reference/{d})" not in text("SKILL.md")]
+    return not missing and not docs, (missing + docs) or "phrases present"
+
+
+def case_curate_ka_turn_two_replayed(tmp):
+    """The control's first review stop, as it ran: three of the four documents read, the search
+    run, a table without `Bears on` and `Type` and no synopsis. Both new rows fail it."""
+    calls = CALLS[:4] + [("Bash", {"command": f"python3 - <<'EOF'\nimport json\nEOF\ncat {SKILL_REF}/SEARCHING.md"}),
+                         ("Bash", {"command": "curl -s -G 'https://www.ebi.ac.uk/europepmc/webservices/rest/search' --data-urlencode 'query=MMR autism'"}),
+                         ("Bash", {"command": f"cd {SKILL_REF} && cat TRAVERSING.md ACCESS.md"})]
+    reply = "| # | Source | Role | Stance | Status | Note |\n|---|---|---|---|---|---|\n| 1 | Hviid 2019 | origin | contrary | abstract | closed |"
+    pj = {k: v for k, v in PUBLISHING.items() if k != "published_goal_name"}
+    pj.update(active_step="open_goal", finished=False)
+    events, rd, record = build(tmp, "ka_turn2", run={**RUN, "status": "review", "finished": False}, publishing=pj,
+                               turns=(CALLS[:3], calls), arts=[], replies=("Which community?", reply))
+    got = failing(check_run.check(events, rd, record, partial=True))
+    want = ["Steps 3 to 6", "review table is as"]
+    missed = [w for w in want if not any(w in line for line in got)]
+    return not missed, missed or got
+
+
 def case_record_md_fixes_each_artifact_once(tmp):
     """reference/RECORD.md states every topic, property, value and column `check_run.py` checks;
     the index's columns and the values are stated there and nowhere else in the skill."""
@@ -339,7 +384,7 @@ def case_each_fault_fails_its_row(tmp):
 
     faults = {
         "path search": ("Symposium is found", dict(turns=([("Bash", {"command": "which symposium"})] + CALLS, APPROVED_CALLS))),
-        "fetch before run start": ("`run start` runs before", dict(turns=([CALLS[0], CALLS[4]] + CALLS[1:4], APPROVED_CALLS))),
+        "fetch before run start": ("`run start` runs before", dict(turns=([HELP_C, FETCH_C, RUN_C, CAPTURE_C, PSTART_C], APPROVED_CALLS))),
         "no capture": ("captured at `curate_data.output`", dict(turns=([c for c in CALLS if "capture" not in c[1].get("command", "")], APPROVED_CALLS))),
         "invalid response": ("captured at `curate_data.output`", dict(response={"call_site": "curate_data.output", "status": "captured"})),
         "published before approval": ("Nothing is published", dict(turns=(CALLS + APPROVED_CALLS[:1], APPROVED_CALLS[1:]))),
@@ -371,7 +416,12 @@ def case_each_fault_fails_its_row(tmp):
         "index without its Contents": ("`RECORD.md` sets out", dict(arts=with_ix(_objects=[]))),
         "index retraction differs from the source": ("`RECORD.md` sets out", dict(arts=with_art("_pub_smith_", retraction_status="retracted"))),
         "dataset missing from the index": ("The corpus index", dict(arts=arts + [art(f"m1_importer_{SHORT}_data_massive_msv1_v1", "Data", "2026-11-28T11:05:00+00:00", serves_goals=[f"@{GOAL}"], identifier="MSV000001")])),
-        "script fetch before run start": ("`run start` runs before", dict(turns=([CALLS[0], ("Write", {"file_path": "/tmp/s.py", "content": "import urllib.request"}), ("Bash", {"command": "python3 /tmp/s.py"})] + CALLS[1:4], APPROVED_CALLS))),
+        "script fetch before run start": ("`run start` runs before", dict(turns=([CALLS[0], ("Write", {"file_path": "/tmp/s.py", "content": "import urllib.request"}), ("Bash", {"command": "python3 /tmp/s.py"})] + [RUN_C, CAPTURE_C, PSTART_C], APPROVED_CALLS))),
+        "search before SEARCHING.md is read": ("Steps 3 to 6", dict(turns=(CALLS[:4] + [FETCH_C] + CALLS[4:5] + CALLS[6:], APPROVED_CALLS))),
+        "CURATING.md never read": ("Steps 3 to 6", dict(turns=(CALLS[:-1], APPROVED_CALLS))),
+        "CURATING.md read only after the review table": ("Steps 3 to 6", dict(turns=(CALLS[:-1], [CALLS[-1]] + APPROVED_CALLS))),
+        "review table without Bears on and Type": ("review table is as", dict(replies=(REVIEW_REPLY.replace("| Bears on |", "|").replace("| Type |", "|"), "Published."))),
+        "review table without its Coverage synopsis": ("review table is as", dict(replies=(REVIEW_REPLY.replace("**Coverage**", "Counts"), "Published."))),
         "index not last": ("The corpus index", dict(arts=arts + [pub(f"m1_importer_{SHORT}_pub_late_2022_x_y_v1", "2026-11-28T11:10:00+00:00", "doi:10.1/l")])),
     }
     missed = []
@@ -392,7 +442,7 @@ def case_partial_reports_only_what_was_reached(tmp):
     r = check_run.check(events, rd, record, partial=True)
     reached_ok = not failing(r) and sum(1 for line in r.out if line.startswith(" - ")) >= 3
     events, rd, record = build(tmp, "partial_fault", run=run, publishing=pj,
-                               turns=([CALLS[0], CALLS[4]] + CALLS[1:4],), arts=[])
+                               turns=([HELP_C, FETCH_C, RUN_C, CAPTURE_C, PSTART_C],), arts=[])
     fault_fails = bool(failing(check_run.check(events, rd, record, partial=True)))
     # stopped after `run start`, before anything was fetched or captured: nothing fails
     events, rd, record = build(tmp, "partial_early", run={**run, "status": "intake"}, publishing=None,
@@ -546,6 +596,8 @@ CASES = [
     ("check_run --partial: only the rows reached, a fault among them failing", case_partial_reports_only_what_was_reached),
     ("check_run --partial: a dialog waiting on the user is not reached; skipped, it fails", case_partial_waits_on_the_open_dialog),
     ("check_run: passages citing their publication in prose are not sources", case_passages_are_not_sources),
+    ("SKILL.md binds steps 3 to 6 to their documents; CURATING.md fixes the review table", case_steps_are_done_by_their_documents),
+    ("check_run: the control's first review stop, replayed, fails both rows", case_curate_ka_turn_two_replayed),
     ("check_run: what RECORD.md allows passes, and extra columns, properties and Contents with it", case_record_allows_what_it_allows),
     ("check_run --known-answer: the control's rows pass, and each fault fails its row", case_known_answer_rows),
     ("watch: a clean stream passes", case_watch_clean_stream_passes),

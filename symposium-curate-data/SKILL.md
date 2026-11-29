@@ -206,6 +206,10 @@ read. Something along these lines, adapted to the hypothesis in hand:
 
 Start searching once they answer, whether they took the defaults or named their own.
 
+**Steps 3 to 6 are each done by their document, read in full when the step starts.** The line under
+each link says what the step is for, not how it is done, and a step done from that line alone is
+not done.
+
 ## Step 3 — Search
 
 → **[reference/SEARCHING.md](reference/SEARCHING.md)**

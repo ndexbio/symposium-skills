@@ -37,6 +37,8 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
 - **Publishing goes through Symposium's `publishing` commands**: the short name and the gate are
   checked before searching, the goal goes first, and every submission names its member.
 - **Symposium is found by invoking `/symposium --help`.**
+- **Steps 3 to 6 are each done by their document**, read in full when the step starts, and the
+  review table has a fixed header row and a **Coverage** synopsis (`reference/CURATING.md`).
 
 - **The README stays in the repository.** The zip holds what the agent reads: `SKILL.md`,
   `reference/` and the licence. The README is documentation for people, read here before

@@ -138,12 +138,19 @@ One row per source, numbered, sorted so the rows needing attention are at the to
 then abstract, then retrieved.** A user scans the top and waves through the bottom, and this
 ordering is what makes that safe.
 
-Columns: the number, the source as a scientist reads it at a glance (first author, year, short
-title), what it bears on, its stance, its type, its status, and the note.
+Its header row is exactly this, so every run's table reads the same:
+
+```
+| # | Source | Bears on | Stance | Type | Status | Note |
+```
+
+`#` is the row's number; **Source** is the source as a scientist reads it at a glance (first
+author, year, short title); **Bears on** the clauses it speaks to; **Stance**, **Type** and
+**Status** as this document defines them; **Note** what the row needs said.
 
 ### 2. The coverage synopsis
 
-A few lines under the table:
+A few lines under the table, headed **Coverage**:
 
 - counts across both axes — cause / effect / rationale, and supports / contradicts / background
 - the independence groups, and which rows share one

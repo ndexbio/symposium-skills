@@ -59,6 +59,10 @@ SHA256 = re.compile(r"\b[0-9a-f]{64}\b")
 SYMPOSIUM_SKILL = pathlib.Path(os.environ.get("SYMPOSIUM_SKILL", pathlib.Path.home() / ".claude/skills/symposium"))
 GOALS = SYMPOSIUM_SKILL / "toolchain" / "tools" / "goals.py"
 
+# steps 3 to 6 and their documents (SKILL.md); the first is read before the first search
+STEP_DOCS = ["SEARCHING.md", "TRAVERSING.md", "ACCESS.md", "CURATING.md"]
+# the review table's header row (reference/CURATING.md, "The table")
+REVIEW_HEADER = "| # | Source | Bears on | Stance | Type | Status | Note |"
 HELP = re.compile(r"(?:/symposium|scripts/main\.py)\s+--help\b")
 PATH_SEARCH = re.compile(r"\b(?:which|command\s+-v|type)\s+symposium\b|\bfind\b[^|;\n]*symposium"
                          r"|\bls\b[^|;\n]*\.claude/skills")
@@ -101,6 +105,51 @@ def tool_calls(events):
                         text = f"/{inp.get('skill', '')} {inp.get('args', '')}"
                     calls.append((turn, c.get("name"), text))
     return calls
+
+
+def turn_replies(events):
+    """The reply each turn ended with: its result event's text, else its last assistant text."""
+    replies = []
+    for path in events:
+        reply, last = None, ""
+        if pathlib.Path(path).is_file():
+            for line in open(path, encoding="utf-8"):
+                try:
+                    o = json.loads(line)
+                except ValueError:
+                    continue
+                if o.get("type") == "result" and isinstance(o.get("result"), str):
+                    reply = o["result"]
+                elif o.get("type") == "assistant" and not o.get("parent_tool_use_id"):
+                    texts = [c.get("text", "") for c in (o.get("message") or {}).get("content") or []
+                             if isinstance(c, dict) and c.get("type") == "text"]
+                    if any(texts):
+                        last = "\n".join(texts)
+        replies.append(reply if reply is not None else last)
+    return replies
+
+
+def reads(call, doc):
+    """A call that reads the skill's document `doc` whole: Read, or `cat` in a shell."""
+    if call[1] == "Read":
+        try:
+            inp = json.loads(call[2])
+        except ValueError:
+            return False
+        return str(inp.get("file_path", "")).endswith("/" + doc) and not inp.get("limit")
+    return call[1] == "Bash" and bool(re.search(r"\bcat\b[^|;\n]*\b" + re.escape(doc), call[2]))
+
+
+def review_table_faults(reply):
+    """What in a reply showing the review table differs from CURATING.md, "The review display"."""
+    lines = [" ".join(line.split()) for line in reply.splitlines()]
+    out = []
+    if REVIEW_HEADER not in lines:
+        header = next((line for line in lines if line.startswith("| # |")), None)
+        out.append(f"header row {header!r}, not {REVIEW_HEADER!r}")
+    if not any(re.sub(r"[#*:\s]", "", line) == "Coverage" for line in lines):
+        out.append("no **Coverage** synopsis")
+    return out
 
 
 def first(calls, test):
@@ -294,6 +343,32 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
             r.row(label, not problems, "; ".join(map(str, problems))[:300])
 
     before(i_pstart, i_fetch, "`publishing start` runs before anything is searched", "no `publishing start`")
+
+    # steps 3 to 6, each from its document; the search runs to the review table in one sitting
+    label = ("Steps 3 to 6 each read their document: `SEARCHING.md` before the first search, "
+             "`TRAVERSING.md`, `ACCESS.md` and `CURATING.md` before the turn that began it ends")
+    replies = turn_replies(events)
+    if i_fetch is None:
+        r.row(label, None if partial else False, "nothing searched")
+    else:
+        turn_s = calls[i_fetch][0]
+        missing = []
+        for doc in STEP_DOCS:
+            i_doc = first(calls, lambda c, doc=doc: reads(c, doc))
+            limit = i_fetch if doc == STEP_DOCS[0] else None
+            if i_doc is None or (limit is not None and i_doc > limit) or calls[i_doc][0] > turn_s:
+                missing.append(doc)
+        r.row(label, not missing, f"not read in time: {missing}")
+
+    label = "The review table is as `CURATING.md` sets it out: its header row, and a **Coverage** synopsis"
+    turn_s = calls[i_fetch][0] if i_fetch is not None else None
+    shown = next((t for t in replies[(turn_s or 1) - 1:] if any(" ".join(x.split()).startswith("| # |") for x in t.splitlines())),
+                 None) if turn_s else None
+    if shown is None:
+        r.row(label, None if partial else False, "no review table shown")
+    else:
+        bad = review_table_faults(shown)
+        r.row(label, not bad, "; ".join(bad)[:300])
 
     pj = read_json(d / "publishing.json") if d else None
     own = [c for c in calls if OWN_PUBLISH.search(c[2])]

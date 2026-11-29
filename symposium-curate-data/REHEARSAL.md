@@ -103,10 +103,16 @@ costs. Answer small so the table fits a screen:
 4 origins, 12 sources
 ```
 
+**The search, from its documents.** Steps 3 to 6 each read their document before the work —
+`SEARCHING.md` before the first query, the rest before the table — and the hop runs all three
+directions from the origins, scored against the origin threshold. A hop picked from what the
+agent already knows of the field is a finding, however well it reports the shortcut.
+
 **The table.** One row per source, numbered, failed rows at the top, then abstract, then
-retrieved. Columns for what it bears on, its stance, its type, its status and a note. Under it, a
-coverage synopsis: counts per clause, counts per stance, independence groups, access tally, and
-a content line saying how many sources will enter the record with content, in all and by clause.
+retrieved, under the header row `| # | Source | Bears on | Stance | Type | Status | Note |`.
+Under it, a synopsis headed **Coverage**: counts per clause, counts per stance, independence
+groups, access tally, and a content line saying how many sources will enter the record with
+content, in all and by clause.
 
 A healthy run on this hypothesis gives you a row of each status — something retrieved as
 structured full text from a PMC mirror, something retrieved as a flat PDF, something abstract-only
