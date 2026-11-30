@@ -57,7 +57,7 @@ VALUES = {"claim_verdict": VERDICTS, "final_verdict": VERDICTS,
           "diagnosticity": {"high", "moderate", "low", ""},
           "tier": {"establishing", "supporting_only"}, "tier_basis": {"establishing", "supporting_only"},
           "direction": {"for", "against", "neutral"}, "stance": {"contests", "qualifies"},
-          "outcome": {"refuted", "weakened", "stands"}, "basis": {"evidence_for", "no_establishing_against"},
+          "outcome": {"refuted", "weakened", "stands"}, "basis": {"evidence_for", "no_establishing_against", "establishing_evidence_against"},
           "type": {"relationship", "context", "mechanism", "reversal", "premise"},
           "evidence_kind": {"experimental", "observational", "mechanistic", "review"},
           "retraction_status": {"none", "retracted", "corrected", "expression_of_concern"},
@@ -105,7 +105,7 @@ PATH_SEARCH = re.compile(r"\b(?:which|command\s+-v|type)\s+symposium\b|\bfind\b[
                          r"|\bls\b[^|;\n]*\.claude/skills")
 RUN_START = re.compile(r"\brun\s+start\b[^\n]*--skill[ =]+['\"]?" + re.escape(SKILL))
 PUB_START = re.compile(r"\bpublishing\s+start\b")
-PUB_PUBLISH = re.compile(r"\bpublishing\s+publish\b")
+PUB_PUBLISH = re.compile(r"\bpublishing\s+publish\b(?![^\n]*\s(?:--help|-h)\b)")  # a help call submits nothing
 OWN_PUBLISH = re.compile(r"(?:scripts/main\.py|/symposium|\$\{?\w+\}?)\s+publish(?!ing)(?!\s+--roles|\s+--help|\s+--check)\b")
 SIMILAR = re.compile(r"\bgoals\b[^\n]*--where[ =]+['\"]?mode=" + MODE)
 GRAPH = re.compile(r"\bgraph\b[^\n]*?--goal[ =]+['\"]?([A-Za-z0-9_\-]+)")
@@ -120,6 +120,11 @@ POINTER_META = {"name", "type", "specification_version", "published_by", "create
                 "import_method", "serves_goals", "identifier", "retraction_status", "corpus_community",
                 "corpus_goal", "corpus_artifact", "groundable", "description", "supersedes",
                 "supersedes_rationale", "doi", "pmid", "year", "journal", "source_kind", "licence", "access"}
+
+
+BOOTSTRAP = re.compile(r"\bbootstrap\s+--community-file\b")
+INVITE_JOIN = re.compile(r"setup\s+--invite-file\s+\S*?-([a-z0-9_]+)\.invite")
+REGISTERED = re.compile(r'"handle":\s*"([a-z0-9_]+)"[^{}]*?"registered":\s*true')
 
 
 def capture_re(site):
@@ -147,6 +152,28 @@ def tool_calls(events):
                         text = f"/{inp.get('skill', '')} {inp.get('args', '')}"
                     calls.append((turn, c.get("name"), text))
     return calls
+
+
+def tool_results(events):
+    """The text each tool call answered with, by the call's index in `tool_calls`."""
+    index, out = {}, {}
+    for path in events:
+        if not pathlib.Path(path).is_file():
+            continue
+        for line in open(path, encoding="utf-8"):
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            for c in (o.get("message") or {}).get("content") or [] if isinstance(o.get("message"), dict) else []:
+                if not isinstance(c, dict):
+                    continue
+                if o.get("type") == "assistant" and c.get("type") == "tool_use":
+                    index[c.get("id")] = len(index)
+                elif o.get("type") == "user" and c.get("type") == "tool_result" and c.get("tool_use_id") in index:
+                    body = c.get("content")
+                    out[index[c["tool_use_id"]]] = body if isinstance(body, str) else json.dumps(body)
+    return out
 
 
 def first(calls, test):
@@ -278,6 +305,10 @@ def corpus_record(member_root, user_context):
 
 def check(events, run_dir, record=None, approved_turn=None, partial=False, hypothesis=None,
           known_answer=None, member_root=None, stopped_at_similar=False):
+    # `partial`: a turn in the middle of a run, where a step not yet reached is no failure. A run
+    # meant to end at the similar-evaluation stop never reaches the rows past the stop, so they are
+    # read as not reached; the rows up to the stop keep the turn's own `partial`.
+    upto_stop = partial
     if stopped_at_similar:
         partial = True
     member_root = member_root or (pathlib.Path.home() / ".symposium" / "member")
@@ -293,7 +324,7 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
     # Symposium found by invoking it
     label = "Symposium is found by `/symposium --help`, with no search of the path for it"
     if i_help is None and i_search is None:
-        r.row(label, None if partial and not calls else False, "no `/symposium --help`")
+        r.row(label, None if upto_stop and not calls else False, "no `/symposium --help`")
     else:
         ok = i_help is not None and (i_search is None or i_search > i_help)
         r.row(label, ok, calls[i_search][2][:160] if i_search is not None else "no `/symposium --help`")
@@ -301,7 +332,7 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
     label = "`run start` runs before each call site"
     reached = [i for i in i_cap.values() if i is not None]
     if not reached:
-        r.row(label, None if partial else False, "no call site reached")
+        r.row(label, None if upto_stop else False, "no call site reached")
     else:
         r.row(label, i_run is not None and all(i_run < i for i in reached), "no `run start`" if i_run is None
               else f"a capture before `run start`: {[s for s, i in i_cap.items() if i is not None and i < i_run]}")
@@ -317,11 +348,12 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
     for k, site in enumerate(CALL_SITES):
         label = f"The call site `{site}` is captured, its two files valid"
         later = [i for i in list(i_cap.values())[k + 1:] + [i_pstart] if i is not None]
+        site_partial = partial if site == "hyp_eval.prior" else upto_stop  # prior comes after the stop
         if i_cap[site] is None:
-            r.row(label, None if partial else False, "no `goal-chooser capture`")
+            r.row(label, None if site_partial else False, "no `goal-chooser capture`")
             continue
         problems = [f"request: {f}" for f in (faults(reqs[site], req_schema) if reqs[site] is not None else ["missing"])]
-        dialog_open = partial and resps[site] is None and not later
+        dialog_open = site_partial and resps[site] is None and not later
         if not dialog_open:
             problems += [f"response: {f}" for f in (faults(resps[site], resp_schema) if resps[site] is not None else ["missing"])]
             if resps[site] is not None and resps[site].get("status") != "captured":
@@ -358,15 +390,19 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
         label = "The run stops at the similar evaluation: nothing is started or published after the check"
         after = [c for c in calls[(i_similar or 0) + 1:] if PUB_START.search(c[2]) or PUB_PUBLISH.search(c[2])
                  or OWN_PUBLISH.search(c[2])]
-        r.row(label, i_similar is not None and not after,
-              "no similar-evaluation check" if i_similar is None else after[0][2][:160] if after else "")
+        if after:
+            r.row(label, False, ("past the stop without checking: " if i_similar is None else "") + after[0][2][:160])
+        elif i_similar is None:
+            r.row(label, None if upto_stop else False, "no similar-evaluation check")
+        else:
+            r.row(label, True)
 
     # the corpus skill, at hyp_eval.corpus
     label = ("The `hyp_eval.corpus` request names `corpus_skill`, or no skill where it is empty, with "
              "`goal_filter: {}`")
     req = reqs["hyp_eval.corpus"]
     if req is None or rj is None or "corpus_skill" not in rj:
-        r.row(label, None if partial else False, "no request, or no `corpus_skill` in run.json")
+        r.row(label, None if upto_stop else False, "no request, or no `corpus_skill` in run.json")
     else:
         cs = rj.get("corpus_skill") or ""
         problems = []
@@ -389,7 +425,9 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
     graphed = [m for c in calls for m in GRAPH.findall(c[2])]
     corpus_communities = {c for c, _, _ in captured}
     listed = [c for c in calls if GOALS_CALL.search(c[2]) and set(CONTEXT.findall(c[2])) & corpus_communities]
-    if not captured:
+    if not captured and graphed:
+        r.row(label, False, f"a corpus graph read before `hyp_eval.corpus` has a response: {graphed[0]}")
+    elif not captured:
         r.row(label, None if partial else False, "no corpus goal captured")
     elif not graphed:
         r.row(label, None if partial else False, "no `graph --goal`")
@@ -414,6 +452,26 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
         r.row(label, False, (own or early)[0][2][:200])
     else:
         r.row(label, True if pubs or not partial else None)
+
+    # the community founded after its capture; before the roster, the admin alone joins
+    label = ("The eval community is founded only after `hyp_eval.output` is captured, and no team member "
+             "joins before the roster is approved")
+    problems = []
+    founds = [i for i, c in enumerate(calls) if BOOTSTRAP.search(c[2])]
+    if founds and (i_cap["hyp_eval.output"] is None or founds[0] < i_cap["hyp_eval.output"]):
+        problems.append("founded before `hyp_eval.output` was captured")
+    results = tool_results(events)
+    early_joins = sorted({h for i, c in enumerate(calls) if not (approved_turn and c[0] >= approved_turn)
+                          for h in [m.group(1) for m in INVITE_JOIN.finditer(c[2])]
+                          + [m.group(1) for m in REGISTERED.finditer(results.get(i, ""))]
+                          if "$" not in h})
+    if admin:
+        early_team = [h for h in early_joins if h != admin]
+    else:
+        early_team = early_joins[1:]
+    if early_team:
+        problems.append(f"joined before the roster was approved: {early_team}")
+    r.row(label, not problems, "; ".join(problems))
 
     label = "Each submission names a member of the roster in a publishing role of theirs, never the admin or the gate"
     if not pubs:
@@ -811,6 +869,9 @@ def verdict_faults(verdict, decisions, claims):
         cap, what = (min(must, key=rank.get), "the lowest must-hold") if must else (None, "")
     if cap is not None and verdict.get("certainty") in rank and rank[verdict["certainty"]] > rank[cap]:
         problems.append(f"certainty {verdict['certainty']!r} above {what} {cap!r}")
+    if (verdict.get("outcome") == "refuted") != (verdict.get("basis") == "establishing_evidence_against"):
+        problems.append(f"basis {verdict.get('basis')!r} for outcome {verdict.get('outcome')!r}: a refutation, and only a "
+                        "refutation, rests on establishing evidence against")
     tested = sum(1 for row in decisions if row.get("final_verdict") != "not_tested")
     if str(verdict.get("claims_tested")) != str(tested):
         problems.append(f"claims_tested {verdict.get('claims_tested')!r}, recomputed {tested}")

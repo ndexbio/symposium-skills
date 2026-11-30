@@ -49,6 +49,15 @@ any skill.
 - **The claim set is fixed once accepted.** The one change it takes is a criteria correction that
   lowers a diagnosticity rating, as a superseding `ClaimSet`; the verdict says whether the outcome
   would be the same under the ratings as first fixed.
+- **The inputs ask first**: the corpus skill question waits for the user's answer, each dialog's
+  response is the user's, a community to be created is the one the user names, it is founded only
+  after its capture, with its admin alone, and the team joins after the roster is approved.
+- **Every call site writes its response**, from the user's answer or, where `capture` leaves no
+  choice, at once; what was captured is read only with `goal-chooser response`.
+- **`run.json` is written as each answer is given**: `corpus_skill` the moment it is answered, and
+  `status` as each stage begins.
+- **A refutation states its basis**: `basis: establishing_evidence_against`, beside `evidence_for`
+  and `no_establishing_against`.
 - **One work is one line of evidence**: items from pointers carrying the same `identifier` share an
   independence group, and a partial pointer carries whole passages and whole rows.
 

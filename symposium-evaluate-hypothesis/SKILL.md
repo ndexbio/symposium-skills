@@ -63,7 +63,7 @@ through Symposium's `publishing` commands. What is this skill's own:
   the admin's handle;
   the address of everything the gate has accepted; and, once it is written, the report file's full
   path as `report_file`. Its `status` is one of `intake`, `roster`, `claims`, `evidence`,
-  `judging`, `challenge`, `verdict`, `report`, `closed`.
+  `judging`, `challenge`, `verdict`, `report`, `closed`. Set `status` as the run reaches each stage: `intake` at once after `run start`, and each later label as its stage begins. `run.json` is written as each answer is given, never saved up for later.
 - **`publishing.json`** is written by Symposium's `publishing` commands; read it with
   `/symposium publishing status --skill symposium-evaluate-hypothesis`.
 - **The run's folder holds** its goal-chooser files, the corpus index, the drafts, what each
@@ -123,9 +123,9 @@ hypothesis with no rationale can say whether the effect follows the cause and no
 The research goals the evaluation is judged against, of any skill.
 
 **1. The corpus skill.** Where the prompt names the skill that made the goals, use that name.
-Otherwise ask: "Which skill made the research goals to evaluate against? The default is
+Otherwise ask, and wait for the answer: "Which skill made the research goals to evaluate against? The default is
 `symposium-curate-data`; clear it to choose from every research goal, of any skill." Record the
-answer in `run.json` as `corpus_skill`: a skill name, or empty.
+answer in `run.json` as `corpus_skill` the moment it is given, before the call site runs: a skill name, or empty.
 
 **2. The request**, at the call site `hyp_eval.corpus`. `skill` is the corpus skill; where the user
 cleared it, leave `skill` out, and the chooser lists every research goal:
@@ -163,6 +163,9 @@ Where the evaluation is carried out and published, at the call site `hyp_eval.ou
  "skill": "symposium-evaluate-hypothesis", "access": "publish", "communities": "exactly_one",
  "new_community": true, "goals_per_community": "none"}
 ```
+
+**Capture first.** Run the call site before anything is founded. A community to be created is the
+one the user names in the dialog. Once the response is written, found it with its admin alone; the team's members are invited only after the roster is approved.
 
 **A community to be created** is founded with its admin, who runs the gate and publishes nothing,
 and joined on this machine. Take the user through Symposium's path for it — standing up a data
@@ -327,7 +330,9 @@ Report what the gate said, and stop there. What to change is the user's decision
 
 ## Where this stops and asks
 
-After the inputs, four places, each drawn as a review display:
+**The inputs ask first.** The corpus skill question, where the prompt names no skill, waits for the user's answer: the default is offered, never assumed. Each goal-chooser dialog waits for the user wherever `capture` leaves a choice, and writes the response from the user's answer. Where `capture` leaves none (the prompt names all it asks, and what matches is exactly what the request allows), the dialog says what is used and writes the response at once. Every call site ends with its response written, and nothing in its communities is read before; what was captured is read only with `goal-chooser response`. A community to be created is the one the user names; the run never names one.
+
+Then four places, each drawn as a review display:
 
 1. **A similar evaluation**, once the eval community is captured and only where it holds one —
    build on it, a new run under its own short name, or stop.

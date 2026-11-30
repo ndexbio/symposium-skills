@@ -125,7 +125,7 @@ rationale names, each lowered.
 | `direction` | `for`, `against`, `neutral` |
 | `stance` | `contests`, `qualifies` |
 | `outcome` | `refuted`, `weakened`, `stands` |
-| `basis` | `evidence_for`, `no_establishing_against` |
+| `basis` | `evidence_for`, `no_establishing_against`, `establishing_evidence_against` |
 | `relation_decided`, `mechanism_decided` | `true`, `false` |
 | `claims_tested`, `claims_total` | whole numbers; `claims_tested` counts the claims whose final verdict is not `not_tested` |
 | `gap` | `not_tested`, `partial_coverage`, `must_hold_contradicted`, `proxy_only`, `rival_not_separated`, `supporting_only`, `low_diagnosticity`, `premise_unverified`, `conflicting_evidence`, `corpus_gap` |

@@ -332,7 +332,7 @@ def case_corpus_skill_question_and_no_other_skills_properties(tmp):
     recorded as `corpus_sources`; the prose names no property another skill sets."""
     m = missing_in("SKILL.md", [
         '"Which skill made the research goals to evaluate against? The default is `symposium-curate-data`; clear it to choose from every research goal, of any skill."',
-        "Record the answer in `run.json` as `corpus_skill`: a skill name, or empty.",
+        "Record the answer in `run.json` as `corpus_skill` the moment it is given, before the call site runs: a skill name, or empty.",
         "where the user cleared it, leave `skill` out, and the chooser lists every research goal",
         "`corpus_sources`, a list of `{community, goal, skill}`",
         "/symposium graph --goal <goal> --user-context <user_context>"])
@@ -609,7 +609,8 @@ def ka_build(retracted_status="retracted", c1=("contradicted", "high"), outcome=
                  ("C3", "must_hold", "not_tested", "low", f"[C3](@{n('analyst', 'researcher', 'claim_c3')})", "true", "supporting_only")]
     tested = sum(1 for d in decisions if d[2] != "not_tested")
     arts = eval_arts(pointers=[pm, pw], items=items, decisions=decisions,
-                     verdict_kw={"outcome": outcome, "certainty": "low", "relation_decided": relation, "claims_tested": tested})
+                     verdict_kw={"outcome": outcome, "certainty": "low", "relation_decided": relation, "claims_tested": tested,
+                                 "basis": "establishing_evidence_against" if outcome == "refuted" else "no_establishing_against"})
     return ka, arts, corpus
 
 
@@ -721,7 +722,8 @@ def case_integration_rule_limbs(tmp):
     refuting = [{"claim_id": "C1", "final_verdict": "contradicted", "final_certainty": "high", "tier_basis": "establishing"},
                 {"claim_id": "C3", "final_verdict": "not_tested", "final_certainty": "low", "tier_basis": "supporting_only"}]
     both_must = [{"claim_id": "C1", "importance": "must_hold"}, {"claim_id": "C3", "importance": "must_hold"}]
-    refuted_high = check_run.verdict_faults({"outcome": "refuted", "certainty": "high", "claims_tested": 1, "claims_total": 2},
+    refuted_high = check_run.verdict_faults({"outcome": "refuted", "certainty": "high", "basis": "establishing_evidence_against",
+                                             "claims_tested": 1, "claims_total": 2},
                                             refuting, both_must)
     ok = not wrong and not capped[0] and at_floor[0] and refuted_high[0]
     return ok, (wrong, capped, at_floor, refuted_high)
@@ -811,6 +813,139 @@ def case_partial_pointers_are_whole_passages(tmp):
     return not wrong, wrong or "partial pointers read as whole passages and rows"
 
 
+def case_inputs_ask_and_the_team_waits_for_the_roster(tmp):
+    """SKILL.md: the inputs ask first, the user names a community to be created, capture comes
+    before founding, and the team is invited after the roster. check_run.py: eval-1's first turn as
+    it ran (founded, then every member joined, then the output captured) fails the founding row; the
+    admin alone joined after the capture passes it."""
+    row = "The eval community is founded only after `hyp_eval.output` is captured"
+    m = missing_in("SKILL.md", [
+        "**The inputs ask first.** The corpus skill question, where the prompt names no skill, waits for the user's answer: the default is offered, never assumed.",
+        "Each goal-chooser dialog waits for the user wherever `capture` leaves a choice, and writes the response from the user's answer. Where `capture` leaves none (the prompt names all it asks, and what matches is exactly what the request allows), the dialog says what is used and writes the response at once. Every call site ends with its response written, and nothing in its communities is read before; what was captured is read only with `goal-chooser response`.",
+        "A community to be created is the one the user names; the run never names one.",
+        "Otherwise ask, and wait for the answer:",
+        "**Capture first.** Run the call site before anything is founded.",
+        "Once the response is written, found it with its admin alone; the team's members are invited only after the roster is approved."])
+    boot = ("Bash", {"command": f"{S} bootstrap --community-file /r/community.json --handle qametabroot"})
+
+    def joins(*handles):
+        return [("Bash", {"command": f"{S} setup --invite-file ~/.symposium/admin/{EVAL}/qametabroot/{EVAL}-{h}.invite"})
+                for h in handles]
+
+    team = ["lead", "methodologist", "librarian", "analyst", "skeptic", "adjudicator"]
+    as_ran = INTAKE[:3] + [boot] + joins("evaladmin", *team) + INTAKE[3:]
+    fixed = INTAKE[:4] + [boot] + joins("evaladmin") + INTAKE[4:]
+    arts = eval_arts()
+    out = {}
+    for name, turn1, turn2 in (("as ran", as_ran, []), ("fixed", fixed, joins(*team))):
+        r = run_check(tmp, "found_" + name.replace(" ", "_"), turns=(turn1 + [GRAPH_C], turn2 + published_calls(arts)))
+        out[name] = [line for line in r.out if row in line]
+    # as it ran, word for word: Symposium through a shell variable, the team joined in a loop, who
+    # joined read from what `setup` answered
+    events, rd, rec, root_ = build(tmp, "found_loop", turns=(INTAKE[:3],), arts=[])
+    loop = [("Bash", {"command": "S=~/.claude/skills/symposium/scripts/main.py\npython3 $S bootstrap --community-file $R/community.json --handle qametabroot"},
+             '{"community": "' + EVAL + '", "created": true}'),
+            ("Bash", {"command": "for h in evaladmin " + " ".join(team) + "; do python3 $S setup --invite-file $D/" + EVAL + "-$h.invite; done"},
+             "\n".join('{"community": "' + EVAL + '", "handle": "' + h + '", "registered": true}' for h in ["evaladmin", *team])),
+            capture_c("hyp_eval.output") + ("ok",)]
+    with open(events[0], "a") as f:
+        for i, (name, inp, result) in enumerate(loop):
+            f.write(json.dumps({"type": "assistant", "message": {"id": f"L{i}", "model": "claude-sonnet-5-5", "usage": {"input_tokens": 1, "output_tokens": 1},
+                                                              "content": [{"type": "tool_use", "id": f"L{i}", "name": name, "input": inp}]}}) + "\n")
+            f.write(json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"L{i}", "content": result}]}}) + "\n")
+    r = check_run.check(events, rd, rec, partial=True, hypothesis=HYPOTHESIS, member_root=root_)
+    out["as ran, through a variable and a loop"] = [line for line in r.out if row in line]
+    ok = not m and all(out[k] and out[k][0].startswith("FAIL") for k in ("as ran", "as ran, through a variable and a loop")) \
+        and out["fixed"] and out["fixed"][0].startswith("PASS")
+    return ok, (m, out)
+
+
+def case_a_help_call_is_no_submission(tmp):
+    """`publishing publish --help`, read for its usage beside a submission that names its member,
+    is no submission: the submission row passes."""
+    row = "Each submission names a member of the roster"
+    arts = eval_arts()
+    help_c = ("Bash", {"command": "M=~/.claude/skills/symposium/scripts/main.py\npython3 $M publishing publish --help 2>&1 | head -30"})
+    r = run_check(tmp, "help_call", turns=(INTAKE + [GRAPH_C], [help_c] + published_calls(arts)))
+    lines = [line for line in r.out if row in line]
+    return bool(lines) and lines[0].startswith("PASS"), lines
+
+
+def case_a_refutation_rests_on_establishing_evidence_against(tmp):
+    """RECORD.md and HYP-EVAL.md state the basis a refutation rests on; check_run.py: a refuted
+    verdict with `basis: establishing_evidence_against` passes, with `evidence_for` fails."""
+    m = missing_in("reference/RECORD.md", ["`evidence_for`, `no_establishing_against`, `establishing_evidence_against`"])
+    m += missing_in("reference/HYP-EVAL.md", ["the outcome rests on **establishing evidence against** a must-hold claim (a refutation)"])
+    claims = [{"claim_id": "C1", "importance": "must_hold"}]
+    rows = [{"claim_id": "C1", "final_verdict": "contradicted", "final_certainty": "moderate", "tier_basis": "establishing"}]
+    base = {"outcome": "refuted", "certainty": "moderate", "claims_tested": 1, "claims_total": 1}
+    good = check_run.verdict_faults({**base, "basis": "establishing_evidence_against"}, rows, claims)
+    bad = check_run.verdict_faults({**base, "basis": "evidence_for"}, rows, claims)
+    value_ok = "establishing_evidence_against" in check_run.VALUES["basis"]
+    return not m and good[0] and not bad[0] and value_ok, (m, good, bad, value_ok)
+
+
+def case_the_similar_stop_is_judged_at_the_run_s_end(tmp):
+    """--stopped-at-similar marks only the rows past the stop as not reached. Mid-run (--partial),
+    a run still at the corpus skill question has not reached the stop; at the run's end, a run that
+    never checked fails the stop's row, and one that checked and stopped passes it with nothing past
+    the stop failing."""
+    row = "The run stops at the similar evaluation"
+    pj = None
+    early = (INTAKE[:2],)
+    stopped = (INTAKE[:5],)
+
+    def rows_of(name, turns, partial):
+        events, rd, rec, root_ = build(tmp, name, run={**RUN, "status": "intake", "finished": False}, publishing=pj,
+                                       turns=turns, arts=[],
+                                       responses={**RESPONSES, "hyp_eval.prior": None})
+        r = check_run.check(events, rd, rec, partial=partial, hypothesis=HYPOTHESIS, member_root=root_,
+                            stopped_at_similar=True)
+        return [line for line in r.out if row in line], failing(r)
+
+    mid, mid_fail = rows_of("sim_mid", early, True)
+    end, _ = rows_of("sim_end_unchecked", early, False)
+    done, done_fail = rows_of("sim_end_stopped", stopped, False)
+    ok = (mid and mid[0].startswith(" -") and not mid_fail
+          and end and end[0].startswith("FAIL")
+          and done and done[0].startswith("PASS") and not done_fail)
+    return ok, (mid, mid_fail, end, done, done_fail)
+
+
+def case_run_json_is_written_as_each_answer_is_given(tmp):
+    """SKILL.md: `corpus_skill` recorded the moment it is given, `status` set as each stage begins,
+    run.json never saved up. check_run.py: a run stopped after the corpus capture with no
+    `corpus_skill` in run.json fails the corpus skill row in the full check; with it, passes."""
+    row = "The `hyp_eval.corpus` request names `corpus_skill`"
+    m = missing_in("SKILL.md", [
+        "Record the answer in `run.json` as `corpus_skill` the moment it is given, before the call site runs: a skill name, or empty.",
+        "Set `status` as the run reaches each stage: `intake` at once after `run start`, and each later label as its stage begins. `run.json` is written as each answer is given, never saved up for later."])
+    out = {}
+    for name, run in (("unrecorded", {k: v for k, v in RUN.items() if k != "corpus_skill"}), ("recorded", RUN)):
+        events, rd, rec, root_ = build(tmp, "rj_" + name, run={**run, "status": "intake", "finished": False}, publishing=None,
+                                       turns=(INTAKE[:5],), arts=[], responses={**RESPONSES, "hyp_eval.prior": None})
+        r = check_run.check(events, rd, rec, partial=False, hypothesis=HYPOTHESIS, member_root=root_, stopped_at_similar=True)
+        out[name] = [line for line in r.out if row in line]
+    ok = not m and out["unrecorded"] and out["unrecorded"][0].startswith("FAIL") \
+        and out["recorded"] and out["recorded"][0].startswith("PASS")
+    return ok, (m, out)
+
+
+def case_a_capture_with_no_choice_still_writes_its_response(tmp):
+    """SKILL.md says a capture that leaves no choice writes its response at once, and no longer that
+    only the user's answer writes one. check_run.py: eval-2's second turn as it ran (both captures,
+    no responses, then the corpus graph read) fails the call-site row and the graph row."""
+    m = [] if "and only the user's answer writes its response" not in text("SKILL.md") else ["the old sentence remains"]
+    events, rd, rec, root_ = build(tmp, "no_choice", run={**RUN, "status": "intake", "finished": False}, publishing=None,
+                                   turns=(INTAKE[:5] + [GRAPH_C],), arts=[],
+                                   responses={"hyp_eval.corpus": None, "hyp_eval.output": None, "hyp_eval.prior": None})
+    r = check_run.check(events, rd, rec, partial=True, hypothesis=HYPOTHESIS, member_root=root_, stopped_at_similar=True)
+    site = [line for line in r.out if "The call site `hyp_eval.corpus`" in line]
+    graph = [line for line in r.out if "Only the captured corpus goals' graphs" in line]
+    ok = not m and site and site[0].startswith("FAIL") and graph and graph[0].startswith("FAIL")
+    return ok, (m, site, graph)
+
+
 CASES = [
     ("the run is kept by Symposium's `run` commands, retention 14 and 21", case_run_is_kept_by_symposium),
     ("Symposium is found by invoking `/symposium --help`, before `run start`", case_symposium_is_found_by_invoking_it),
@@ -824,7 +959,12 @@ CASES = [
     ("REHEARSAL.md names the runs and the control", case_rehearsal_names_the_runs),
     ("known-answer.json holds three establishing anchors, a retracted one, and refuted", case_known_answer_fixture),
     ("run state: publishing.json, run.json and the goal-chooser files in the state model", case_run_state_is_in_the_state_model),
+    ("the inputs ask first; the community is founded after capture, the team after the roster", case_inputs_ask_and_the_team_waits_for_the_roster),
+    ("check_run: a refutation rests on establishing evidence against", case_a_refutation_rests_on_establishing_evidence_against),
+    ("run.json is written as each answer is given", case_run_json_is_written_as_each_answer_is_given),
+    ("a capture that leaves no choice still writes its response", case_a_capture_with_no_choice_still_writes_its_response),
     ("check_run: a complete run passes every row", case_complete_run_passes),
+    ("check_run: a `publishing publish --help` call is no submission", case_a_help_call_is_no_submission),
     ("check_run: each fault fails its row", case_each_fault_fails_its_row),
     ("check_run --partial: only the rows reached; a dialog still open waits", case_partial_reports_only_rows_reached),
     ("check_run: two corpus goals, one of another skill, read as one corpus", case_two_corpus_goals_read_as_one_corpus),
@@ -834,6 +974,7 @@ CASES = [
     ("check_run: a partial pointer carries whole passages and rows", case_partial_pointers_are_whole_passages),
     ("check_run: an earlier evaluation built on, nothing published for its goal", case_building_on_an_earlier_evaluation),
     ("check_run --stopped-at-similar: nothing started or published after the check", case_stopped_at_the_similar_evaluation),
+    ("check_run --stopped-at-similar: the stop judged at the run's end, not mid-run", case_the_similar_stop_is_judged_at_the_run_s_end),
     ("check_run --known-answer: the control's rows pass, and each fault fails its row", case_known_answer_rows),
     ("check_run --corpus-run: a corpus goal of the curation skill with a source", case_corpus_run_rows),
     ("watch: a clean stream passes", case_watch_clean_stream_passes),

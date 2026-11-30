@@ -535,9 +535,9 @@ conditions went untested does not stand with confidence.
 **State the basis.** The first limb needs establishing evidence, and a corpus drawn from published
 papers often holds none against a mechanism claim: the measurements are in another tissue, on
 another agent, or by proxy. A hypothesis can then be contradicted on every mechanism claim and
-come out *weakened*. So say which it is — the outcome rests on **evidence for the hypothesis**, or
-on there being **no establishing evidence against it** — and give the number of establishing items
-that bear on the mechanism claims.
+come out *weakened*. So say which it is — the outcome rests on **establishing evidence against** a must-hold claim (a refutation), on **evidence for the hypothesis**, or on there being **no
+establishing evidence against it** — and give the number of establishing items that bear on the
+mechanism claims.
 
 **Report coverage**: claims tested, out of the total. *Stands* at three claims tested of nine is a
 different statement from *stands* at nine of nine, and the verdict says which.
