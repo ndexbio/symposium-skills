@@ -125,6 +125,8 @@ POINTER_META = {"name", "type", "specification_version", "published_by", "create
 
 BOOTSTRAP = re.compile(r"\bbootstrap\s+--community-file\b")
 INVITE_JOIN = re.compile(r"setup\s+--invite-file\s+\S*?-([a-z0-9_]+)\.invite")
+# a path into a community's member folder, its record copy among them: the community, or a glob
+MEMBER_PATH = re.compile(r"\.symposium/member/([^/\s'\"\\]+)/")
 SETUP_INVITE = re.compile(r"\bsetup\s+--invite-file\b")
 REGISTERED = re.compile(r'"handle":\s*"([a-z0-9_]+)"[^{}]*?"registered":\s*true')
 
@@ -377,9 +379,12 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
     # the intake order
     label = ("The intake order: `hyp_eval.corpus`, `hyp_eval.output`, the similar-evaluation check, "
              "`hyp_eval.prior`, then `publishing start` with `--role-types`")
-    steps = [("hyp_eval.corpus", i_cap["hyp_eval.corpus"]), ("hyp_eval.output", i_cap["hyp_eval.output"]),
-             ("the similar-evaluation check", i_similar), ("hyp_eval.prior", i_cap["hyp_eval.prior"]),
-             ("publishing start", i_pstart)]
+    # the similar-evaluation check applies to an eval community that already exists
+    founded = any(c.get("new") for c in ((resps.get("hyp_eval.output") or {}).get("communities") or []))
+    steps = [("hyp_eval.corpus", i_cap["hyp_eval.corpus"]), ("hyp_eval.output", i_cap["hyp_eval.output"])]
+    if not (founded and i_similar is None):
+        steps.append(("the similar-evaluation check", i_similar))
+    steps += [("hyp_eval.prior", i_cap["hyp_eval.prior"]), ("publishing start", i_pstart)]
     seen = [(n, i) for n, i in steps if i is not None]
     gap = next((n for n, i in steps if i is None), None)
     problems = []
@@ -451,6 +456,14 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
         if listed:
             problems.append(f"a corpus community's goals listed: {listed[0][2][:120]}")
         r.row(label, not problems, "; ".join(problems))
+
+    # a run reads only its own communities: the corpus, the eval community, an evaluation built on
+    own = {c.get("community") for s in CALL_SITES for c in ((resps[s] or {}).get("communities") or [])}
+    own |= {(pj or {}).get("community")}
+    foreign = [(n, c[2]) for c in calls for n in MEMBER_PATH.findall(c[2])
+               if not n.startswith("$") and n not in own]
+    r.row("The run reads only its own communities: no record, member folder or file of another community", not foreign,
+          f"{foreign[0][0]}: {foreign[0][1][:160]}" if foreign else "")
 
     roster = roster_of(rj)
     admin = (rj or {}).get("admin")

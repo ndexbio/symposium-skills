@@ -21,7 +21,9 @@ The tripwires are faults a person would stop the run for at once:
              evaluation, the approval of the roster; for a corpus run, of its review table)
   community  a command names a user context outside --community. A user context with no
              community part (`--user-context qametabroot`) is a server-level user, such as the
-             root that founds a community; it is allowed only for a --server-handles handle
+             root that founds a community; it is allowed only for a --server-handles handle. A
+             path into another community's member folder (`~/.symposium/member/<c>/...`), or into
+             every community's by a glob, trips it too: a run reads only its own communities
   read-only  something is published or stored as a user context of a --read-only community (for
              an evaluation, each corpus community)
   loop       the same tool error four times in a row
@@ -74,6 +76,8 @@ def contexts(text):
     for name, member in CONTEXT.findall(text):
         yield name, bool(member)
 CONTEXT = re.compile(r"--user-context[ =]+['\"]?([A-Za-z0-9_\-]+)(/[A-Za-z0-9_\-]+)?")
+# a path into a community's member folder, its record copy among them: the community, or a glob
+MEMBER_PATH = re.compile(r"\.symposium/member/([^/\s'\"\\]+)/")
 
 
 class Trip(Exception):
@@ -155,6 +159,11 @@ class Watch:
                                f"{sorted(self.server_handles)}")
             elif name not in self.communities:
                 raise Trip(f"community: a command names the user context of {name}, outside {sorted(self.communities)}")
+        for name in MEMBER_PATH.findall(text):
+            if name.startswith("$"):
+                continue
+            if name not in self.communities:
+                raise Trip(f"community: a command reads the record of {name}, outside {sorted(self.communities)}")
 
 
 def lines(path, follow, alive):

@@ -29,6 +29,10 @@ any skill.
 
 ### Changed
 
+- **A run reads only its own communities:** the corpus goals' graphs, the eval community and an
+  evaluation built on; never another community's record. `watch.py` stops a session that opens
+  another community's member folder, and `check_run.py` has a row for it.
+
 - **The corpus is research goals of any skill.** The run asks which skill made them —
   `symposium-curate-data` by default, or none to list every research goal — captures them with
   Symposium's goal chooser at `hyp_eval.corpus`, and reads only their graphs.
@@ -52,6 +56,8 @@ any skill.
 - **The inputs ask first**: the corpus skill question waits for the user's answer, each dialog's
   response is the user's, a community to be created is the one the user names, it is founded only
   after its capture, with its admin alone, and the team joins after the roster is approved.
+- **The similar-evaluation check applies to an existing eval community**; one the run founds holds
+  no evaluation.
 - **`hyp_eval.prior` runs in every run**, after the similar-evaluation check, whether or not it
   found one; no response is written without its call site's `capture` first.
 - **An untested claim rests on no tier** (`tier_basis: none`), and any outcome decided on

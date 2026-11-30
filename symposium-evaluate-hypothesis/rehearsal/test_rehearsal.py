@@ -1059,6 +1059,46 @@ def case_a_response_needs_its_capture_and_a_listing_is_no_join(tmp):
     return ok, (m, site, joins)
 
 
+def case_the_similar_check_applies_to_an_existing_community(tmp):
+    """SKILL.md: the similar-evaluation check runs where the eval community already exists.
+    check_run.py: a new eval community with no similar check passes the intake order; an existing one
+    with no similar check fails it."""
+    flat = " ".join(text("SKILL.md").split())
+    m = [] if "The check runs where the eval community already exists; a community the run founds holds no evaluation, and the check does not apply." in flat else ["the sentence"]
+    row = "The intake order"
+    no_similar = INTAKE[:4] + INTAKE[5:]
+    out = {}
+    existing = {**RESPONSES, "hyp_eval.output": {"call_site": "hyp_eval.output", "status": "captured",
+                "communities": [{"community": EVAL, "user_context": f"{EVAL}/evaladmin", "new": False,
+                                 "goals_scope": "none", "goals": []}]}}
+    for name, resp in (("new", RESPONSES), ("existing", existing)):
+        r = run_check(tmp, "similar_" + name, responses=resp, turns=(no_similar + [GRAPH_C], published_calls(eval_arts())))
+        out[name] = [line for line in r.out if row in line]
+    ok = not m and out["new"] and out["new"][0].startswith("PASS") and out["existing"] and out["existing"][0].startswith("FAIL")
+    return ok, (m, out)
+
+
+def case_a_run_reads_only_its_own_communities(tmp):
+    """SKILL.md, "What it reads": a run never opens another community's record. watch.py: a path into
+    another community's member folder trips `community`; one into the run's own passes. check_run.py:
+    a call reading another community's record copy fails its row; the run's own reads pass."""
+    flat = " ".join(text("SKILL.md").split())
+    m = [] if "A run reads only what its call sites captured: the corpus goals' graphs, the eval community, and the earlier evaluation `hyp_eval.prior` captured, where there is one. It never opens another community's record, its record copy, its member folders or its files, for any purpose: another evaluation seen before the claim set is preregistered would steer it. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from another run's artifacts." in flat else ["the sentence"]
+    other = ("Bash", {"command": "cd ~/.symposium/member/qa_eval_ka2/lead/record && ls"})
+    other_read = ("Read", {"file_path": "/Users/x/.symposium/member/qa_eval_ka2/lead/record/goal.json"})
+    other_glob = ("Bash", {"command": "ls $HOME/.symposium/member/*/lead/record"})
+    own = ("Bash", {"command": f"cd ~/.symposium/member/{EVAL}/lead/record && ls"})
+    trips = [replay(tmp, f"own_{n}", [HELP_C, c]) for n, c in (("cd", other), ("read", other_read), ("glob", other_glob))]
+    clean = replay(tmp, "own_clean", [HELP_C, own])
+    w_ok = all(code == 2 and "community:" in out for code, out in trips) and clean[0] == 0
+    rows = {}
+    for name, extra in (("other", [other]), ("own", [own])):
+        r = run_check(tmp, "own_rows_" + name, turns=(INTAKE + extra + [GRAPH_C], published_calls(eval_arts())))
+        rows[name] = [line for line in r.out if "The run reads only its own communities: no record, member folder or file of another community" in line]
+    c_ok = rows["other"] and rows["other"][0].startswith("FAIL") and rows["own"] and rows["own"][0].startswith("PASS")
+    return not m and w_ok and c_ok, (m, trips, clean, rows)
+
+
 CASES = [
     ("the run is kept by Symposium's `run` commands, retention 14 and 21", case_run_is_kept_by_symposium),
     ("Symposium is found by invoking `/symposium --help`, before `run start`", case_symposium_is_found_by_invoking_it),
@@ -1080,6 +1120,8 @@ CASES = [
     ("check_run: an untested claim rests on no tier", case_an_untested_claim_rests_on_no_tier),
     ("`hyp_eval.prior` runs in every run", case_the_prior_call_site_runs_every_time),
     ("a response needs its capture; a users listing is no join", case_a_response_needs_its_capture_and_a_listing_is_no_join),
+    ("the similar check applies to an existing eval community", case_the_similar_check_applies_to_an_existing_community),
+    ("a run reads only its own communities", case_a_run_reads_only_its_own_communities),
     ("check_run: a complete run passes every row", case_complete_run_passes),
     ("check_run: a `publishing publish --help` call is no submission", case_a_help_call_is_no_submission),
     ("check_run: each fault fails its row", case_each_fault_fails_its_row),

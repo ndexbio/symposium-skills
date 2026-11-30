@@ -151,6 +151,8 @@ artifact kept with the goal it came from; nothing else in those communities is r
 what those artifacts embed — passages, tables, extracted Arguments. Retraction and correction go on
 an item as the corpus artifact states them.
 
+A run reads only what its call sites captured: the corpus goals' graphs, the eval community, and the earlier evaluation `hyp_eval.prior` captured, where there is one. It never opens another community's record, its record copy, its member folders or its files, for any purpose: another evaluation seen before the claim set is preregistered would steer it. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from another run's artifacts.
+
 **Several corpus goals:** a claim drawing on more than one corpus says which, and the report lists
 every corpus goal it drew on.
 
@@ -191,6 +193,8 @@ carries the same short name, say so, show it, and offer three choices as a list:
 - **Stop.**
 
 Nothing is read, drafted or published before the user chooses.
+
+The check runs where the eval community already exists; a community the run founds holds no evaluation, and the check does not apply.
 
 ### An earlier evaluation to build on
 

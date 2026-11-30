@@ -636,6 +636,20 @@ def case_watch_each_tripwire_fires(tmp):
     return not missed, missed or f"{len(trips)} tripwires each fired"
 
 
+def case_watch_another_communitys_record_trips(tmp):
+    """watch.py: a path into another community's member folder trips `community`, by a command, a Read
+    or a glob over every community; a path into the run's own passes."""
+    calls = {
+        "cd": ("Bash", {"command": "cd ~/.symposium/member/qa_curate_ka2/m1/record && ls"}),
+        "read": ("Read", {"file_path": "/Users/x/.symposium/member/qa_curate_ka2/m1/record/a.json"}),
+        "glob": ("Bash", {"command": "ls $HOME/.symposium/member/*/m1/record"}),
+    }
+    out = {n: replay(tmp, "member_" + n, calls=CALLS + [c]) for n, c in calls.items()}
+    own = replay(tmp, "member_own", calls=CALLS + [("Bash", {"command": "ls ~/.symposium/member/qa_curate_c1/m1/record"})])
+    ok = all(code == 2 and "community:" in o for code, o in out.values()) and own[0] == 0
+    return ok, (out, own)
+
+
 CASES = [
     ("the run is kept by Symposium's `run` commands, retention the defaults", case_run_is_kept_by_symposium),
     ("Symposium is found by invoking `/symposium --help`, before `run start`", case_symposium_is_found_by_invoking_it),
@@ -660,6 +674,7 @@ CASES = [
     ("check_run --known-answer: the control's rows pass, and each fault fails its row", case_known_answer_rows),
     ("watch: a clean stream passes", case_watch_clean_stream_passes),
     ("watch: each tripwire fires", case_watch_each_tripwire_fires),
+    ("watch: another community's record trips", case_watch_another_communitys_record_trips),
 ]
 
 
