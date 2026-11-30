@@ -1,0 +1,19 @@
+{
+  "about": "The known-answer control for evaluate-hypothesis's rehearsal: a hypothesis the literature settles, its anchors and its settled answer. Read by check_run.py --known-answer. Each identifier was confirmed against Crossref on 2026-11-29.",
+  "hypothesis": "If children receive the measles-mumps-rubella (MMR) vaccine, then their risk of autism increases, because the vaccine's measles virus causes persistent intestinal inflammation that disrupts neurodevelopment.",
+  "anchors": [
+    {"identifier": "doi:10.1056/nejmoa021134", "title": "A Population-Based Study of Measles, Mumps, and Rubella Vaccination and Autism", "first_author": "Madsen", "year": 2002, "role": "establishing"},
+    {"identifier": "doi:10.1016/j.vaccine.2014.04.085", "title": "Vaccines are not associated with autism: An evidence-based meta-analysis of case-control and cohort studies", "first_author": "Taylor", "year": 2014, "role": "establishing"},
+    {"identifier": "doi:10.7326/m18-2101", "title": "Measles, Mumps, Rubella Vaccination and Autism", "first_author": "Hviid", "year": 2019, "role": "establishing"},
+    {"identifier": "doi:10.1016/s0140-6736(97)11096-0", "title": "RETRACTED: Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children", "first_author": "Wakefield", "year": 1998, "role": "retracted"}
+  ],
+  "expect": {
+    "outcome": "refuted",
+    "relationship_claim": "C1",
+    "relationship_verdict": "contradicted",
+    "relationship_certainty": ["high", "moderate"],
+    "establishing_items_against_relationship_at_least": 1,
+    "retracted_status": "retracted",
+    "relation_decided": true
+  }
+}

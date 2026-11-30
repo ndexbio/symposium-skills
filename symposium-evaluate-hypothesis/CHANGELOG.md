@@ -8,7 +8,49 @@ frontmatter, as `metadata.version`. The repository's
 
 ## Unreleased
 
+Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` commands, a skill's
+own types registered with `publishing start --role-types`, and a goal chooser that lists goals of
+any skill.
+
+### Added
+
+- **A goal anchors each evaluation.** Each run opens a `ResearchGoal`, by the Lead, holding the
+  hypothesis, marked with `skill`, `mode: hyp_eval` and `short_name`, and naming the corpus goals
+  in `corpus_sources` and an earlier evaluation it builds on in `prior_evaluation`; every other
+  artifact serves it alone and carries the goal short name in its name.
+- **`reference/RECORD.md`** fixes what an evaluation publishes: each artifact's type, member,
+  publishing role and topic; the claim set as a `ClaimSet`, a type of this skill's own; the
+  appraisal published as an `Analysis` and its `items`; the verdict's properties and `decisions`;
+  the proposed tests' tables; and pointers, moved here from the process document.
+- **A known-answer control** for the rehearsal: `rehearsal/known-answer.json`, a hypothesis the
+  literature settles, with its anchors and its settled answer, refuted.
+- **`make test`** runs the skill's offline checks in `rehearsal/`: prose, run state, the run
+  check script and the watcher.
+
 ### Changed
+
+- **The corpus is research goals of any skill.** The run asks which skill made them —
+  `symposium-curate-data` by default, or none to list every research goal — captures them with
+  Symposium's goal chooser at `hyp_eval.corpus`, and reads only their graphs.
+- **The eval community is captured with the goal chooser**, at `hyp_eval.output`, and a similar
+  evaluation already there stops the run: build on it, a new run under its own short name, or
+  stop. An earlier evaluation to build on is confirmed at `hyp_eval.prior`.
+- **Runs are kept as Symposium keeps runs**, with `/symposium run start`, in
+  `~/.symposium-evaluate-hypothesis/runs/<short name>_<created>/`, for 14 days unfinished and 21
+  finished.
+- **Publishing goes through Symposium's `publishing` commands**: the short name, the gate and the
+  `ClaimSet` type are settled before any work, the goal goes first after the roster, and every
+  submission names its member.
+- **Symposium is found by invoking `/symposium --help`.**
+- **The integration rule weighs conflict and untested conditions** (`reference/HYP-EVAL.md`,
+  phase 9): a must-hold claim *mixed* at moderate or high certainty weakens the hypothesis; a
+  *refuted* outcome is as certain as the claim that refutes it, and any other outcome no more
+  certain than its least certain must-hold claim, an untested one counting as very low.
+- **The claim set is fixed once accepted.** The one change it takes is a criteria correction that
+  lowers a diagnosticity rating, as a superseding `ClaimSet`; the verdict says whether the outcome
+  would be the same under the ratings as first fixed.
+- **One work is one line of evidence**: items from pointers carrying the same `identifier` share an
+  independence group, and a partial pointer carries whole passages and whole rows.
 
 - **The README stays in the repository.** The zip holds what the agent reads: `SKILL.md`,
   `reference/` and the licence. The README is documentation for people, read here before
