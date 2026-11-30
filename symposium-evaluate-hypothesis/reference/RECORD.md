@@ -34,7 +34,7 @@ Every table is CSV text in its property, reached through a Content named `<prope
 
 | Artifact | Type | Member, role | Topic | Always there |
 |---|---|---|---|---|
-| Goal | `ResearchGoal` | Lead, `principal` | `goal` | its text, the hypothesis word for word; `skill: symposium-evaluate-hypothesis`, `mode: hyp_eval`, `short_name` (the goal short name), `corpus_sources` (each `{community, goal, skill}`), and `prior_evaluation` (`{community, goal}`) where the run builds on one |
+| Goal | `ResearchGoal` | Lead, `principal` | `goal` | `text`, the hypothesis word for word and nothing else; `description`, the scope, the corpus goals as the evidence base and what a complete result is; `skill: symposium-evaluate-hypothesis`, `mode: hyp_eval`, `short_name` (the goal short name), `corpus_sources` (each `{community, goal, skill}`), and `prior_evaluation` (`{community, goal}`) where the run builds on one |
 | Claim set and criteria | `ClaimSet` ([below](#the-claimset-type)) | Methodologist, `hypothesize` | `claim_set` | the tables `claims` and `rivals`; `verdict_scale`, `certainty_scale` and `integration_rule`, word for word |
 | Pointer | the corpus artifact's type | Librarian, `importer` | `pointer_<key>` | as [Pointers](#pointers) sets out |
 | Appraisal | `Analysis` | Analyst, `researcher` | `analysis_appraisal` | `procedure`: the appraisal domains, tier, contrast, severity and independence, as phase 6 of HYP-EVAL.md states them; `inputs`: the pointers |
@@ -103,7 +103,7 @@ rationale names, each lowered.
 | `final_certainty` | as in [The values](#the-values) |
 | `adopted` | the Argument adopted, by address, as a link: `[<claim>](@<name>)` |
 | `skeptic_agreed_unseen` | `true` or `false` |
-| `tier_basis` | `establishing` or `supporting_only`: the tier of the evidence the final verdict rests on |
+| `tier_basis` | `establishing`, `supporting_only`, or `none` where the claim is not tested: the tier of the evidence the final verdict rests on |
 
 **`gaps`**, **`tests`** and **`abstentions`**, in the proposed tests:
 

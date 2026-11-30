@@ -13,6 +13,7 @@ Standard library only; exits 0 when every case passes.
 """
 
 import copy
+import hashlib
 import json
 import pathlib
 import re
@@ -167,7 +168,7 @@ def eval_arts(pointers=None, items=None, decisions=None, verdict_kw=None, claims
         ("I2", "C3", f"[smith](@{p0})", "for", "mechanistic", "supporting_only", "one condition", "would not differ", "g1", "none", "proxy")]
     decisions = decisions if decisions is not None else [
         ("C1", "must_hold", "supported", "moderate", f"[C1](@{n('analyst', 'researcher', 'claim_c1')})", "true", "establishing"),
-        ("C2", "should_hold", "not_tested", "low", f"[C2](@{n('analyst', 'researcher', 'claim_c2')})", "true", "supporting_only"),
+        ("C2", "should_hold", "not_tested", "low", f"[C2](@{n('analyst', 'researcher', 'claim_c2')})", "true", "none"),
         ("C3", "must_hold", "partially_supported", "low", f"[C3](@{n('analyst', 'researcher', 'claim_c3')})", "false", "supporting_only")]
     verdict = {"outcome": "stands", "certainty": "low", "relation_decided": True, "mechanism_decided": False,
                "basis": "no_establishing_against", "claims_tested": 2, "claims_total": 3}
@@ -240,6 +241,11 @@ def build(tmp, name, run=RUN, publishing=PUBLISHING, requests_=None, responses=N
             (d / "run" / f"goal_chooser.{site}.request.json").write_text(json.dumps(requests_[site]))
         if responses.get(site) is not None:
             (d / "run" / f"goal_chooser.{site}.response.json").write_text(json.dumps(responses[site]))
+            request_file = d / "run" / f"goal_chooser.{site}.request.json"
+            if request_file.is_file():
+                (d / "run" / f"goal_chooser.{site}.capture.json").write_text(json.dumps(
+                    {"call_site": site, "captured_ns": 1,
+                     "request_sha256": hashlib.sha256(request_file.read_bytes()).hexdigest()}))
     for fname, obj in (("run.json", run), ("publishing.json", publishing)):
         if obj is not None:
             (d / "run" / fname).write_text(json.dumps(obj))
@@ -431,7 +437,7 @@ def case_rehearsal_names_the_runs(tmp):
 def case_known_answer_fixture(tmp):
     ka = json.loads((HERE / "known-answer.json").read_text(encoding="utf-8"))
     roles = sorted(a["role"] for a in ka["anchors"])
-    ok = (ka["expect"]["outcome"] == "refuted" and roles.count("establishing") == 3 and roles.count("retracted") == 1
+    ok = (ka["expect"]["outcome_against"] == ["refuted", "weakened"] and roles.count("establishing") == 3 and roles.count("retracted") == 1
           and all(a["identifier"].startswith("doi:") for a in ka["anchors"]) and "MMR" in ka["hypothesis"])
     return ok, ka["expect"]
 
@@ -498,7 +504,7 @@ def case_each_fault_fails_its_row(tmp):
         "a claim with no Argument": ("A claim Argument for every claim", dict(arts=[a for a in arts if a["name"] != n("analyst", "researcher", "claim_c2")])),
         "adopted not resolving": ("A claim Argument for every claim", dict(arts=eval_arts(decisions=[
             ("C1", "must_hold", "supported", "moderate", "[C1](@nothing_v1)", "true", "establishing"),
-            ("C2", "should_hold", "not_tested", "low", f"[C2](@{n('analyst', 'researcher', 'claim_c2')})", "true", "supporting_only"),
+            ("C2", "should_hold", "not_tested", "low", f"[C2](@{n('analyst', 'researcher', 'claim_c2')})", "true", "none"),
             ("C3", "must_hold", "partially_supported", "low", f"[C3](@{n('analyst', 'researcher', 'claim_c3')})", "false", "supporting_only")]))),
         "an outcome against the rule": ("follows from the integration rule", dict(arts=swap(v, outcome="refuted"))),
         "certainty above the lowest must-hold": ("follows from the integration rule", dict(arts=swap(v, certainty="high"))),
@@ -592,7 +598,8 @@ def case_stopped_at_the_similar_evaluation(tmp):
     return ok, (failing(r), failing(r2))
 
 
-def ka_build(retracted_status="retracted", c1=("contradicted", "high"), outcome="refuted", relation=True, against_tier="establishing"):
+def ka_build(retracted_status="retracted", c1=("contradicted", "high"), outcome="refuted", relation=True, against_tier="establishing",
+             anchor_direction="against"):
     ka = json.loads((HERE / "known-answer.json").read_text(encoding="utf-8"))
     madsen, wakefield = ka["anchors"][0], ka["anchors"][3]
     cm, cw = "qa_member_importer_mmr_pub_madsen_v1", "qa_member_importer_mmr_pub_wakefield_v1"
@@ -602,11 +609,12 @@ def ka_build(retracted_status="retracted", c1=("contradicted", "high"), outcome=
     pm = pointer("madsen_2002_mmr_autism", artifact=cm, text="No association with autism.", identifier=madsen["identifier"])
     pw = pointer("wakefield_1998_ileal_colitis", artifact=cw, text="Regression after MMR.", identifier=wakefield["identifier"],
                  retraction="retracted", created="2026-11-30T10:03:30+00:00")
-    items = [("I1", "C1", f"[madsen](@{pm['name']})", "against", "observational", against_tier, "with and without", "would differ", "g1", "none", "cohort"),
+    items = [("I1", "C1", f"[madsen](@{pm['name']})", anchor_direction, "observational", against_tier, "with and without", "would differ", "g1", "none", "cohort"),
              ("I2", "C1", f"[wakefield](@{pw['name']})", "for", "observational", "supporting_only", "one condition", "would not differ", "g2", retracted_status, "case series")]
-    decisions = [("C1", "must_hold", c1[0], c1[1], f"[C1](@{n('analyst', 'researcher', 'claim_c1')})", "true", "establishing"),
-                 ("C2", "should_hold", "not_tested", "low", f"[C2](@{n('analyst', 'researcher', 'claim_c2')})", "true", "supporting_only"),
-                 ("C3", "must_hold", "not_tested", "low", f"[C3](@{n('analyst', 'researcher', 'claim_c3')})", "true", "supporting_only")]
+    decisions = [("C1", "must_hold", c1[0], c1[1], f"[C1](@{n('analyst', 'researcher', 'claim_c1')})", "true",
+                  "none" if c1[0] == "not_tested" else "establishing"),
+                 ("C2", "should_hold", "not_tested", "low", f"[C2](@{n('analyst', 'researcher', 'claim_c2')})", "true", "none"),
+                 ("C3", "must_hold", "not_tested", "low", f"[C3](@{n('analyst', 'researcher', 'claim_c3')})", "true", "none")]
     tested = sum(1 for d in decisions if d[2] != "not_tested")
     arts = eval_arts(pointers=[pm, pw], items=items, decisions=decisions,
                      verdict_kw={"outcome": outcome, "certainty": "low", "relation_decided": relation, "claims_tested": tested,
@@ -620,9 +628,9 @@ def case_known_answer_rows(tmp):
     bad = failing(good)
     kas = [line for line in good.out if "Known answer" in line]
     variants = {
-        "a stands outcome": (dict(outcome="stands", c1=("supported", "high")), "`outcome` is"),
-        "C1 at low certainty": (dict(c1=("contradicted", "low"), outcome="weakened"), "final verdict"),
-        "no establishing item against C1": (dict(against_tier="supporting_only"), "establishing item against"),
+        "a stands outcome": (dict(outcome="stands", c1=("supported", "high")), "`outcome` goes against"),
+        "C1 at very low certainty": (dict(c1=("contradicted", "very_low"), outcome="stands"), "final verdict"),
+        "an anchor item for C1": (dict(anchor_direction="for"), "drawn from an establishing anchor"),
         "the retracted anchor unmarked": (dict(retracted_status="none"), "retracted anchor"),
         "the relation undecided": (dict(relation=False), "`relation_decided`"),
     }
@@ -633,7 +641,28 @@ def case_known_answer_rows(tmp):
                if "Known answer" in line]
         if not any(row in line for line in got):
             missed.append(f"{name}: {got}")
-    return not bad and len(kas) == 5 and not missed, (bad, missed)
+    # a corpus that reaches no item on C1: C1 not tested, the relation undecided, a corpus gap named
+    # for C1; every known-answer row passes, and without the corpus gap the C1 row fails
+    ka3, arts3, corpus3 = ka_build(c1=("not_tested", "very_low"), outcome="weakened", relation=False)
+    arts3 = [a for a in arts3 if "pointer_madsen" not in a["name"] and "pointer_wakefield" not in a["name"]]
+
+    def open_only(gaps):
+        arts = []
+        for a in arts3:
+            if a["name"].endswith("_data_appraisal_v1"):
+                a = {**a, "items": a["items"].split("\n")[0]}
+            if a["name"].endswith("_proposed_tests_v1"):
+                a = {**a, "gaps": csv_text(check_run.TABLES["gaps"], gaps)}
+            if a["name"].endswith("_verdict_v1"):
+                a = {**a, "claims_tested": 0}
+            arts.append(a)
+        got = failing(run_check(tmp, "ka_open_only_" + str(len(gaps)), known=ka3, arts=arts, corpus=corpus3))
+        return [line for line in got if "Known answer" in line]
+
+    named = open_only([("C1", "corpus_gap"), ("C2", "not_tested")])
+    unnamed = open_only([("C2", "not_tested")])
+    ok = not bad and len(kas) == 5 and not missed and not named and any("final verdict" in line for line in unnamed)
+    return ok, (bad, missed, named, unnamed)
 
 
 def case_corpus_run_rows(tmp):
@@ -699,8 +728,10 @@ def case_integration_rule_limbs(tmp):
     claims = [{"claim_id": "C1", "importance": "must_hold"}, {"claim_id": "C2", "importance": "should_hold"}]
 
     def rows(v1, c1, v2="supported", c2="moderate", tier="establishing"):
-        return [{"claim_id": "C1", "final_verdict": v1, "final_certainty": c1, "tier_basis": tier},
-                {"claim_id": "C2", "final_verdict": v2, "final_certainty": c2, "tier_basis": tier}]
+        def t(v):
+            return "none" if v == "not_tested" else tier
+        return [{"claim_id": "C1", "final_verdict": v1, "final_certainty": c1, "tier_basis": t(v1)},
+                {"claim_id": "C2", "final_verdict": v2, "final_certainty": c2, "tier_basis": t(v2)}]
 
     got = {
         "mixed must-hold at moderate": check_run.outcome_by_rule(rows("mixed", "moderate"), claims),
@@ -720,7 +751,7 @@ def case_integration_rule_limbs(tmp):
                                         untested, claims)
     # a refutation is bounded by the claim that refutes it, not by a claim left untested
     refuting = [{"claim_id": "C1", "final_verdict": "contradicted", "final_certainty": "high", "tier_basis": "establishing"},
-                {"claim_id": "C3", "final_verdict": "not_tested", "final_certainty": "low", "tier_basis": "supporting_only"}]
+                {"claim_id": "C3", "final_verdict": "not_tested", "final_certainty": "low", "tier_basis": "none"}]
     both_must = [{"claim_id": "C1", "importance": "must_hold"}, {"claim_id": "C3", "importance": "must_hold"}]
     refuted_high = check_run.verdict_faults({"outcome": "refuted", "certainty": "high", "basis": "establishing_evidence_against",
                                              "claims_tested": 1, "claims_total": 2},
@@ -821,7 +852,7 @@ def case_inputs_ask_and_the_team_waits_for_the_roster(tmp):
     row = "The eval community is founded only after `hyp_eval.output` is captured"
     m = missing_in("SKILL.md", [
         "**The inputs ask first.** The corpus skill question, where the prompt names no skill, waits for the user's answer: the default is offered, never assumed.",
-        "Each goal-chooser dialog waits for the user wherever `capture` leaves a choice, and writes the response from the user's answer. Where `capture` leaves none (the prompt names all it asks, and what matches is exactly what the request allows), the dialog says what is used and writes the response at once. Every call site ends with its response written, and nothing in its communities is read before; what was captured is read only with `goal-chooser response`.",
+        "Each goal-chooser dialog waits for the user wherever `capture` leaves a choice, and writes the response from the user's answer. Where `capture` leaves none (the prompt names all it asks, and what matches is exactly what the request allows), the dialog says what is used and writes the response at once, after its own `capture`. No response is written without its call site's `capture` run first, in this run's folder. Every call site ends with its response written, and nothing in its communities is read before; what was captured is read only with `goal-chooser response`.",
         "A community to be created is the one the user names; the run never names one.",
         "Otherwise ask, and wait for the answer:",
         "**Capture first.** Run the call site before anything is founded.",
@@ -875,14 +906,18 @@ def case_a_refutation_rests_on_establishing_evidence_against(tmp):
     """RECORD.md and HYP-EVAL.md state the basis a refutation rests on; check_run.py: a refuted
     verdict with `basis: establishing_evidence_against` passes, with `evidence_for` fails."""
     m = missing_in("reference/RECORD.md", ["`evidence_for`, `no_establishing_against`, `establishing_evidence_against`"])
-    m += missing_in("reference/HYP-EVAL.md", ["the outcome rests on **establishing evidence against** a must-hold claim (a refutation)"])
+    m += missing_in("reference/HYP-EVAL.md", ["the outcome rests on **establishing evidence against** a claim it decides on (a refutation always does)"])
     claims = [{"claim_id": "C1", "importance": "must_hold"}]
     rows = [{"claim_id": "C1", "final_verdict": "contradicted", "final_certainty": "moderate", "tier_basis": "establishing"}]
     base = {"outcome": "refuted", "certainty": "moderate", "claims_tested": 1, "claims_total": 1}
     good = check_run.verdict_faults({**base, "basis": "establishing_evidence_against"}, rows, claims)
     bad = check_run.verdict_faults({**base, "basis": "evidence_for"}, rows, claims)
     value_ok = "establishing_evidence_against" in check_run.VALUES["basis"]
-    return not m and good[0] and not bad[0] and value_ok, (m, good, bad, value_ok)
+    # eval-ka as it ran: weakened on a must-hold claim contradicted on establishing evidence at low
+    weak_rows = [{"claim_id": "C1", "final_verdict": "contradicted", "final_certainty": "low", "tier_basis": "establishing"}]
+    weak = check_run.verdict_faults({"outcome": "weakened", "certainty": "low", "basis": "establishing_evidence_against",
+                                     "claims_tested": 1, "claims_total": 1}, weak_rows, claims)
+    return not m and good[0] and not bad[0] and value_ok and weak[0], (m, good, bad, value_ok, weak)
 
 
 def case_the_similar_stop_is_judged_at_the_run_s_end(tmp):
@@ -946,6 +981,84 @@ def case_a_capture_with_no_choice_still_writes_its_response(tmp):
     return ok, (m, site, graph)
 
 
+def case_the_goal_text_is_the_hypothesis_alone(tmp):
+    """HYP-EVAL.md, RECORD.md and SKILL.md put the hypothesis alone in the goal's `text` and the
+    framing in its `description`; check_run.py fails eval-ka's goal as it ran (labelled, the scope
+    appended) and passes the hypothesis alone."""
+    flat = {f: " ".join(text(f).split()) for f in ("reference/HYP-EVAL.md", "reference/RECORD.md", "SKILL.md")}
+    need = {"reference/HYP-EVAL.md": "its `text` the hypothesis as stated, word for word and nothing else; its `description` the scope",
+            "reference/RECORD.md": "`text`, the hypothesis word for word and nothing else; `description`, the scope",
+            "SKILL.md": "its `text` the hypothesis word for word and nothing else, its `description` the framing"}
+    m = [f for f, p in need.items() if p not in flat[f]]
+    row = "The goal: the hypothesis"
+    out = {}
+    for name, goal_text in (("as ran", "HYPOTHESIS. " + HYPOTHESIS + "\n\nSCOPE. Children receiving the vaccine."),
+                            ("alone", HYPOTHESIS)):
+        r = run_check(tmp, "goaltext_" + name.replace(" ", "_"), goal=goal_art(text=goal_text))
+        out[name] = [line for line in r.out if row in line]
+    ok = not m and out["as ran"] and out["as ran"][0].startswith("FAIL") and out["alone"] and out["alone"][0].startswith("PASS")
+    return ok, (m, out)
+
+
+def case_an_untested_claim_rests_on_no_tier(tmp):
+    """RECORD.md gives `tier_basis` `none` for a claim not tested; check_run.py passes `none` on a
+    not-tested claim, and fails `none` on a tested one and an empty or tiered value on an untested one."""
+    m = missing_in("reference/RECORD.md", ["`establishing`, `supporting_only`, or `none` where the claim is not tested"])
+    claims = [{"claim_id": "C1", "importance": "must_hold"}, {"claim_id": "C2", "importance": "should_hold"}]
+    base = {"outcome": "stands", "certainty": "very_low", "basis": "no_establishing_against", "claims_tested": 1, "claims_total": 2}
+
+    def rows(c2_tier, c2_verdict="not_tested", c1_tier="establishing"):
+        return [{"claim_id": "C1", "final_verdict": "supported", "final_certainty": "moderate", "tier_basis": c1_tier},
+                {"claim_id": "C2", "final_verdict": c2_verdict, "final_certainty": "very_low", "tier_basis": c2_tier}]
+
+    good = check_run.verdict_faults(base, rows("none"), claims)
+    empty = check_run.verdict_faults(base, rows(""), claims)
+    tiered = check_run.verdict_faults(base, rows("supporting_only"), claims)
+    tested_none = check_run.verdict_faults({**base, "claims_tested": 2}, rows("none", "supported"), claims)
+    ok = not m and good[0] and not empty[0] and not tiered[0] and not tested_none[0] and "none" in check_run.VALUES["tier_basis"]
+    return ok, (m, good, empty, tiered, tested_none)
+
+
+def case_the_prior_call_site_runs_every_time(tmp):
+    """SKILL.md says `hyp_eval.prior` runs in every run; check_run.py fails eval-ka's second turn as
+    it ran: the similar check finding none, then `publishing start` with `hyp_eval.prior` skipped."""
+    flat = " ".join(text("SKILL.md").split())
+    m = [] if "The call site `hyp_eval.prior` runs in every run, whether or not the similar-evaluation stop found one." in flat \
+        else ["the every-run sentence"]
+    row = "The intake order"
+    skipped = INTAKE[:5] + [INTAKE[6]]
+    r = run_check(tmp, "prior_skipped", turns=(skipped + [GRAPH_C], published_calls(eval_arts())))
+    lines = [line for line in r.out if row in line]
+    ok = not m and lines and lines[0].startswith("FAIL")
+    return ok, (m, lines)
+
+
+def case_a_response_needs_its_capture_and_a_listing_is_no_join(tmp):
+    """SKILL.md: no response without its call site's capture first, and `hyp_eval.prior` after the
+    similar check. check_run.py: a response with no capture record fails its call-site row; a users
+    listing in a tool result is no join."""
+    flat = " ".join(text("SKILL.md").split())
+    m = [p for p in ("No response is written without its call site's `capture` run first, in this run's folder.",
+                     "It runs after the similar-evaluation check, as the intake order sets out.") if p not in flat]
+    events, rd, rec, root_ = build(tmp, "no_capture_record", run={**RUN, "status": "intake", "finished": False},
+                                   publishing=None, turns=(INTAKE[:4],), arts=[],
+                                   responses={**RESPONSES, "hyp_eval.prior": None})
+    (pathlib.Path(rd) / "goal_chooser.hyp_eval.corpus.capture.json").unlink()
+    r = check_run.check(events, rd, rec, partial=True, hypothesis=HYPOTHESIS, member_root=root_)
+    site = [line for line in r.out if "The call site `hyp_eval.corpus`" in line]
+    listing = ("Bash", {"command": f"{S} users list"}, '{"users": [{"handle": "qametabroot", "community": null, "registered": true}]}')
+    events2, rd2, rec2, root2 = build(tmp, "users_listing", run={**RUN, "status": "roster", "finished": False}, publishing=None,
+                                      turns=(INTAKE,), arts=[])
+    with open(events2[0], "a") as f:
+        f.write(json.dumps({"type": "assistant", "message": {"id": "U", "model": "claude-sonnet-5-5", "usage": {"input_tokens": 1, "output_tokens": 1},
+                                                             "content": [{"type": "tool_use", "id": "U", "name": listing[0], "input": listing[1]}]}}) + "\n")
+        f.write(json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "U", "content": listing[2]}]}}) + "\n")
+    r2 = check_run.check(events2, rd2, rec2, partial=True, hypothesis=HYPOTHESIS, member_root=root2)
+    joins = [line for line in r2.out if "no team member joins before the roster" in line]
+    ok = not m and site and site[0].startswith("FAIL") and joins and joins[0].startswith("PASS")
+    return ok, (m, site, joins)
+
+
 CASES = [
     ("the run is kept by Symposium's `run` commands, retention 14 and 21", case_run_is_kept_by_symposium),
     ("Symposium is found by invoking `/symposium --help`, before `run start`", case_symposium_is_found_by_invoking_it),
@@ -963,6 +1076,10 @@ CASES = [
     ("check_run: a refutation rests on establishing evidence against", case_a_refutation_rests_on_establishing_evidence_against),
     ("run.json is written as each answer is given", case_run_json_is_written_as_each_answer_is_given),
     ("a capture that leaves no choice still writes its response", case_a_capture_with_no_choice_still_writes_its_response),
+    ("the goal's text is the hypothesis alone; its description the framing", case_the_goal_text_is_the_hypothesis_alone),
+    ("check_run: an untested claim rests on no tier", case_an_untested_claim_rests_on_no_tier),
+    ("`hyp_eval.prior` runs in every run", case_the_prior_call_site_runs_every_time),
+    ("a response needs its capture; a users listing is no join", case_a_response_needs_its_capture_and_a_listing_is_no_join),
     ("check_run: a complete run passes every row", case_complete_run_passes),
     ("check_run: a `publishing publish --help` call is no submission", case_a_help_call_is_no_submission),
     ("check_run: each fault fails its row", case_each_fault_fails_its_row),

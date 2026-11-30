@@ -223,9 +223,9 @@ The similar-evaluation stop comes before them, at the third input ([SKILL.md](..
 
 ## Phase 1 — Frame
 
-**Lead.** Publish the goal, as the step `open_goal`: the hypothesis as stated, word for word; the
-scope it is asserted in — population, context, conditions; the corpus goals as the evidence base;
-and what a complete result is. It carries `skill`, `mode`, `short_name`, `corpus_sources` and,
+**Lead.** Publish the goal, as the step `open_goal`: its `text` the hypothesis as stated, word for
+word and nothing else; its `description` the scope it is asserted in (population, context,
+conditions), the corpus goals as the evidence base, and what a complete result is. It carries `skill`, `mode`, `short_name`, `corpus_sources` and,
 where the run builds on one, `prior_evaluation`, as [RECORD.md](RECORD.md) fixes them.
 
 **Say that a bounded negative is a complete result.** A goal that names only the question invites
@@ -535,7 +535,7 @@ conditions went untested does not stand with confidence.
 **State the basis.** The first limb needs establishing evidence, and a corpus drawn from published
 papers often holds none against a mechanism claim: the measurements are in another tissue, on
 another agent, or by proxy. A hypothesis can then be contradicted on every mechanism claim and
-come out *weakened*. So say which it is — the outcome rests on **establishing evidence against** a must-hold claim (a refutation), on **evidence for the hypothesis**, or on there being **no
+come out *weakened*. So say which it is — the outcome rests on **establishing evidence against** a claim it decides on (a refutation always does), on **evidence for the hypothesis**, or on there being **no
 establishing evidence against it** — and give the number of establishing items that bear on the
 mechanism claims.
 

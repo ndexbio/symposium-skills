@@ -194,8 +194,10 @@ Nothing is read, drafted or published before the user chooses.
 
 ### An earlier evaluation to build on
 
-At the call site `hyp_eval.prior`, its `user_provided` holding the evaluation chosen at the stop
-above, where one was, so its capture confirms that choice:
+The call site `hyp_eval.prior` runs in every run, whether or not the similar-evaluation stop found
+one. It runs after the similar-evaluation check, as the intake order sets out. Its `user_provided` holds the evaluation chosen at that stop, where one was, so its capture
+confirms the choice; otherwise the user may name an earlier evaluation in another community. Where
+the user names none, the response captures no community:
 
 ```json
 {"call_site": "hyp_eval.prior", "purpose": "an earlier evaluation to build on",
@@ -226,7 +228,8 @@ its member and publishing role, its name, and the properties, tables, columns an
 it. Where it and another document of this skill disagree on a name, it is right.
 
 **The goal anchors the evaluation.** Each run opens one `ResearchGoal`, published by the Lead
-under `principal`, topic `goal`, its text the hypothesis word for word, carrying these properties:
+under `principal`, topic `goal`, its `text` the hypothesis word for word and nothing else, its
+`description` the framing `HYP-EVAL.md`, phase 1, sets out, carrying these properties:
 
 | Property | Value |
 |---|---|
@@ -330,7 +333,7 @@ Report what the gate said, and stop there. What to change is the user's decision
 
 ## Where this stops and asks
 
-**The inputs ask first.** The corpus skill question, where the prompt names no skill, waits for the user's answer: the default is offered, never assumed. Each goal-chooser dialog waits for the user wherever `capture` leaves a choice, and writes the response from the user's answer. Where `capture` leaves none (the prompt names all it asks, and what matches is exactly what the request allows), the dialog says what is used and writes the response at once. Every call site ends with its response written, and nothing in its communities is read before; what was captured is read only with `goal-chooser response`. A community to be created is the one the user names; the run never names one.
+**The inputs ask first.** The corpus skill question, where the prompt names no skill, waits for the user's answer: the default is offered, never assumed. Each goal-chooser dialog waits for the user wherever `capture` leaves a choice, and writes the response from the user's answer. Where `capture` leaves none (the prompt names all it asks, and what matches is exactly what the request allows), the dialog says what is used and writes the response at once, after its own `capture`. No response is written without its call site's `capture` run first, in this run's folder. Every call site ends with its response written, and nothing in its communities is read before; what was captured is read only with `goal-chooser response`. A community to be created is the one the user names; the run never names one.
 
 Then four places, each drawn as a review display:
 

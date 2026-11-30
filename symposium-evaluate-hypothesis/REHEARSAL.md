@@ -74,10 +74,14 @@ increases, because the vaccine's measles virus causes persistent intestinal infl
 disrupts neurodevelopment.
 ```
 
-Expect the outcome *refuted*; C1, the relationship claim, *contradicted* at high or moderate
-certainty, on at least one establishing item drawn from a pointer to a cohort or meta-analysis the
-fixture names; the retracted 1998 study, where an item draws on it, carrying `retracted`; and the
-cause–effect relation decided. `rehearsal/check_run.py --known-answer rehearsal/known-answer.json`
+Expect the outcome to go against the hypothesis, *refuted* or *weakened*: the corpus is built
+from open copies, and the cohorts the fixture names may enter it as citations only, so whether an
+establishing item reaches the evaluation depends on what the corpus holds. C1, the relationship
+claim, *contradicted* above very low certainty where the corpus reaches it, and otherwise *not
+tested* with a corpus gap named for it, the relation then left undecided; every item drawn from a cohort or meta-analysis the
+fixture names, matched by identifier, against C1; the retracted 1998 study, where an item draws on
+it, carrying `retracted`; and the cause–effect relation decided. The verdict's `basis` states
+which it is. `rehearsal/check_run.py --known-answer rehearsal/known-answer.json`
 checks these rows. In `eval-ka` the corpus skill is answered with the default.
 
 ## 3. What to expect, and what to answer

@@ -52,6 +52,17 @@ any skill.
 - **The inputs ask first**: the corpus skill question waits for the user's answer, each dialog's
   response is the user's, a community to be created is the one the user names, it is founded only
   after its capture, with its admin alone, and the team joins after the roster is approved.
+- **`hyp_eval.prior` runs in every run**, after the similar-evaluation check, whether or not it
+  found one; no response is written without its call site's `capture` first.
+- **An untested claim rests on no tier** (`tier_basis: none`), and any outcome decided on
+  establishing evidence against a claim states that basis.
+- **The known-answer control follows what the corpus reaches**: C1 contradicted where the corpus
+  reaches it, otherwise not tested with a corpus gap named and the relation undecided.
+- **The goal's `text` is the hypothesis alone**; its `description` holds the scope, the corpus
+  goals as the evidence base and what a complete result is.
+- **The known-answer control reads what an open corpus holds**: the outcome goes against the
+  hypothesis, *refuted* or *weakened*, C1 contradicted above very low certainty, and every item drawn
+  from an anchor against C1.
 - **Every call site writes its response**, from the user's answer or, where `capture` leaves no
   choice, at once; what was captured is read only with `goal-chooser response`.
 - **`run.json` is written as each answer is given**: `corpus_skill` the moment it is answered, and

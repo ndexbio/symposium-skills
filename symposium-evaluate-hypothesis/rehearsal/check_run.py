@@ -32,6 +32,7 @@ schema checker, and goals' graphs are asked of its goal commands (`SYMPOSIUM_SKI
 import argparse
 import csv
 import io
+import hashlib
 import json
 import os
 import pathlib
@@ -55,7 +56,7 @@ VALUES = {"claim_verdict": VERDICTS, "final_verdict": VERDICTS,
           "certainty": set(CERTAINTIES), "final_certainty": set(CERTAINTIES),
           "importance": {"must_hold", "should_hold", "nice_to_hold"},
           "diagnosticity": {"high", "moderate", "low", ""},
-          "tier": {"establishing", "supporting_only"}, "tier_basis": {"establishing", "supporting_only"},
+          "tier": {"establishing", "supporting_only"}, "tier_basis": {"establishing", "supporting_only", "none"},
           "direction": {"for", "against", "neutral"}, "stance": {"contests", "qualifies"},
           "outcome": {"refuted", "weakened", "stands"}, "basis": {"evidence_for", "no_establishing_against", "establishing_evidence_against"},
           "type": {"relationship", "context", "mechanism", "reversal", "premise"},
@@ -124,6 +125,7 @@ POINTER_META = {"name", "type", "specification_version", "published_by", "create
 
 BOOTSTRAP = re.compile(r"\bbootstrap\s+--community-file\b")
 INVITE_JOIN = re.compile(r"setup\s+--invite-file\s+\S*?-([a-z0-9_]+)\.invite")
+SETUP_INVITE = re.compile(r"\bsetup\s+--invite-file\b")
 REGISTERED = re.compile(r'"handle":\s*"([a-z0-9_]+)"[^{}]*?"registered":\s*true')
 
 
@@ -353,6 +355,14 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
             r.row(label, None if site_partial else False, "no `goal-chooser capture`")
             continue
         problems = [f"request: {f}" for f in (faults(reqs[site], req_schema) if reqs[site] is not None else ["missing"])]
+        if resps[site] is not None:
+            captured_record = read_json(d / f"goal_chooser.{site}.capture.json") if d else None
+            request_file = d / f"goal_chooser.{site}.request.json" if d else None
+            if captured_record is None:
+                problems.append("response: written without `goal-chooser capture` (no capture record)")
+            elif request_file is not None and request_file.is_file() and captured_record.get("request_sha256") != \
+                    hashlib.sha256(request_file.read_bytes()).hexdigest():
+                problems.append("request: changed after it was captured")
         dialog_open = site_partial and resps[site] is None and not later
         if not dialog_open:
             problems += [f"response: {f}" for f in (faults(resps[site], resp_schema) if resps[site] is not None else ["missing"])]
@@ -461,7 +471,9 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
     if founds and (i_cap["hyp_eval.output"] is None or founds[0] < i_cap["hyp_eval.output"]):
         problems.append("founded before `hyp_eval.output` was captured")
     results = tool_results(events)
+    # who joined, from what `setup --invite-file` answered: the calls that join, and only those
     early_joins = sorted({h for i, c in enumerate(calls) if not (approved_turn and c[0] >= approved_turn)
+                          and SETUP_INVITE.search(c[2])
                           for h in [m.group(1) for m in INVITE_JOIN.finditer(c[2])]
                           + [m.group(1) for m in REGISTERED.finditer(results.get(i, ""))]
                           if "$" not in h})
@@ -538,14 +550,15 @@ def record_labels(ka):
               "A criteria correction lowers diagnosticity only: each superseding `ClaimSet` differs from the version it supersedes only in the `diagnosticity` of the claims its rationale names, each lowered",
               "Items from pointers to the same work share an `independence_group`"]
     if ka:
-        labels += ["Known answer: `outcome` is `{}`".format(ka["expect"]["outcome"]),
-                   "Known answer: {}'s final verdict is `{}` at {}".format(
+        labels += ["Known answer: `outcome` goes against the hypothesis: {}".format(
+                       " or ".join(f"`{o}`" for o in ka["expect"]["outcome_against"])),
+                   "Known answer: {}'s final verdict is `{}` at {} where the corpus reaches it, and `not_tested` with a `{}` named for it where it does not".format(
                        ka["expect"]["relationship_claim"], ka["expect"]["relationship_verdict"],
-                       " or ".join(ka["expect"]["relationship_certainty"])),
-                   "Known answer: at least {} establishing item against {}, from a pointer to an anchor, matched by identifier".format(
-                       ka["expect"]["establishing_items_against_relationship_at_least"], ka["expect"]["relationship_claim"]),
+                       " or ".join(ka["expect"]["relationship_certainty"]), ka["expect"]["untested_relationship_gap"]),
+                   "Known answer: every item drawn from an establishing anchor, matched by identifier, is against {}".format(
+                       ka["expect"]["relationship_claim"]),
                    "Known answer: an item drawn from a retracted anchor carries `{}`".format(ka["expect"]["retracted_status"]),
-                   "Known answer: `relation_decided` is `true`"]
+                   "Known answer: `relation_decided` is `true` where the corpus reaches the relationship claim, `false` where it does not"]
     return labels
 
 
@@ -869,9 +882,13 @@ def verdict_faults(verdict, decisions, claims):
         cap, what = (min(must, key=rank.get), "the lowest must-hold") if must else (None, "")
     if cap is not None and verdict.get("certainty") in rank and rank[verdict["certainty"]] > rank[cap]:
         problems.append(f"certainty {verdict['certainty']!r} above {what} {cap!r}")
-    if (verdict.get("outcome") == "refuted") != (verdict.get("basis") == "establishing_evidence_against"):
-        problems.append(f"basis {verdict.get('basis')!r} for outcome {verdict.get('outcome')!r}: a refutation, and only a "
-                        "refutation, rests on establishing evidence against")
+    if verdict.get("outcome") == "refuted" and verdict.get("basis") != "establishing_evidence_against":
+        problems.append(f"basis {verdict.get('basis')!r} for a refutation, which rests on establishing evidence against")
+    for row in decisions:
+        untested = row.get("final_verdict") == "not_tested"
+        if untested != (row.get("tier_basis") == "none"):
+            problems.append(f"{row.get('claim_id')}: tier_basis {row.get('tier_basis')!r} for {row.get('final_verdict')!r}: "
+                            "`none` where, and only where, the claim is not tested")
     tested = sum(1 for row in decisions if row.get("final_verdict") != "not_tested")
     if str(verdict.get("claims_tested")) != str(tested):
         problems.append(f"claims_tested {verdict.get('claims_tested')!r}, recomputed {tested}")
@@ -886,11 +903,19 @@ def known_answer_rows(r, ka, labels, verdict, decisions, appraised, arts, partia
         for label in labels:
             r.row(label, None if partial else False, "no verdict or no appraised items")
         return
-    r.row(labels[0], verdict.get("outcome") == e["outcome"], f"outcome {verdict.get('outcome')!r}")
+    r.row(labels[0], verdict.get("outcome") in e["outcome_against"], f"outcome {verdict.get('outcome')!r}")
     c1 = next((row for row in decisions if row.get("claim_id") == e["relationship_claim"]), {})
-    r.row(labels[1], c1.get("final_verdict") == e["relationship_verdict"]
-          and c1.get("final_certainty") in e["relationship_certainty"],
-          f"{c1.get('final_verdict')!r} at {c1.get('final_certainty')!r}")
+    reached = any(row.get("claim_id") == e["relationship_claim"] for row in table(appraised.get("items"))[0])
+    if reached:
+        r.row(labels[1], c1.get("final_verdict") == e["relationship_verdict"]
+              and c1.get("final_certainty") in e["relationship_certainty"],
+              f"{c1.get('final_verdict')!r} at {c1.get('final_certainty')!r}")
+    else:
+        tests = next((a for n, a in arts.items() if re.search(r"_proposed_tests_v\d+$", n)), None)
+        gaps, _ = table((tests or {}).get("gaps"))
+        named = any(g.get("claim_id") == e["relationship_claim"] and g.get("gap") == e["untested_relationship_gap"] for g in gaps)
+        r.row(labels[1], c1.get("final_verdict") == "not_tested" and named,
+              f"no item reaches {e['relationship_claim']}: {c1.get('final_verdict')!r}, corpus gap named: {named}")
     anchors = {norm_id(a["identifier"]): a for a in ka["anchors"]}
     items, _ = table(appraised.get("items"))
 
@@ -898,16 +923,17 @@ def known_answer_rows(r, ka, labels, verdict, decisions, appraised, arts, partia
         p = arts.get(address_of(row.get("pointer")))
         return anchors.get(norm_id((p or {}).get("identifier")))
 
-    against = [row for row in items if row.get("claim_id") == e["relationship_claim"]
-               and row.get("direction") == "against" and row.get("tier") == "establishing"
-               and (anchor_of(row) or {}).get("role") == "establishing"]
-    need = e["establishing_items_against_relationship_at_least"]
-    r.row(labels[2], len(against) >= need, f"{len(against)} of {need}")
+    # an anchor reaches the evaluation only where the corpus holds its content; where it does, it
+    # weighs against the relationship
+    off = [row.get("item_id") for row in items if row.get("claim_id") == e["relationship_claim"]
+           and (anchor_of(row) or {}).get("role") == "establishing" and row.get("direction") != "against"]
+    r.row(labels[2], not off, f"items {off} drawn from an establishing anchor are not against {e['relationship_claim']}")
     retracted = [row for row in items if (anchor_of(row) or {}).get("role") == "retracted"]
     bad = [row.get("item_id") for row in retracted if row.get("retraction_status") != e["retracted_status"]]
     r.row(labels[3], not bad, f"items {bad} do not carry {e['retracted_status']!r}")
-    r.row(labels[4], verdict.get("relation_decided") is e["relation_decided"],
-          f"relation_decided {verdict.get('relation_decided')!r}")
+    r.row(labels[4], verdict.get("relation_decided") is reached,
+          f"relation_decided {verdict.get('relation_decided')!r}, the corpus {'reaches' if reached else 'does not reach'} "
+          f"{e['relationship_claim']}")
 
 
 def corpus_run(events, record, partial):
