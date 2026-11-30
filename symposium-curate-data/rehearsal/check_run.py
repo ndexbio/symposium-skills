@@ -113,10 +113,11 @@ def tool_calls(events):
 
 
 def turn_replies(events):
-    """The reply each turn ended with: its result event's text, else its last assistant text."""
+    """What each turn replied: the text of every result event in it, joined (a headless session
+    woken again by a background task ends a turn with several), else its last assistant text."""
     replies = []
     for path in events:
-        reply, last = None, ""
+        results, last = [], ""
         if pathlib.Path(path).is_file():
             for line in open(path, encoding="utf-8"):
                 try:
@@ -124,13 +125,13 @@ def turn_replies(events):
                 except ValueError:
                     continue
                 if o.get("type") == "result" and isinstance(o.get("result"), str):
-                    reply = o["result"]
+                    results.append(o["result"])
                 elif o.get("type") == "assistant" and not o.get("parent_tool_use_id"):
                     texts = [c.get("text", "") for c in (o.get("message") or {}).get("content") or []
                              if isinstance(c, dict) and c.get("type") == "text"]
                     if any(texts):
                         last = "\n".join(texts)
-        replies.append(reply if reply is not None else last)
+        replies.append("\n\n".join(results) if results else last)
     return replies
 
 

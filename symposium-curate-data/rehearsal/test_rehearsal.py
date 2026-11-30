@@ -350,6 +350,20 @@ def case_curate_ka2_turn_two_replayed(tmp):
     return ok, got
 
 
+def case_review_table_in_an_earlier_result(tmp):
+    """A turn whose session woke again after the review table, ending with three result events, the
+    table in the first: the table and access rows read it and pass."""
+    events, rd, record = build(tmp, "woke_twice", run={**RUN, "status": "review", "finished": False},
+                               turns=(CALLS,), arts=[], replies=(REVIEW_REPLY,))
+    with open(events[0], "a") as f:
+        for text in ("The gate watcher hit its time limit; I restarted it.", "The gate watcher stopped again."):
+            f.write(json.dumps({"type": "result", "subtype": "success", "result": text}) + "\n")
+    out = check_run.check(events, rd, record, partial=True).out
+    rows = [line for line in out if "The review table is" in line or check_run.OPEN_COPIES_ROW in line]
+    ok = len(rows) == 2 and all(line.startswith("PASS") for line in rows)
+    return ok, rows
+
+
 def case_record_md_fixes_each_artifact_once(tmp):
     """reference/RECORD.md states every topic, property, value and column `check_run.py` checks;
     the index's columns and the values are stated there and nowhere else in the skill."""
@@ -641,6 +655,7 @@ CASES = [
     ("check_run: the control's first review stop, replayed, fails both rows", case_curate_ka_turn_two_replayed),
     ("ACCESS.md looks up each source's open copies first; a mirror's server error goes to the other", case_access_looks_up_open_copies),
     ("check_run: the control's second review stop, replayed, fails only the access row", case_curate_ka2_turn_two_replayed),
+    ("check_run: a review table in a turn's earlier result is read", case_review_table_in_an_earlier_result),
     ("check_run: what RECORD.md allows passes, and extra columns, properties and Contents with it", case_record_allows_what_it_allows),
     ("check_run --known-answer: the control's rows pass, and each fault fails its row", case_known_answer_rows),
     ("watch: a clean stream passes", case_watch_clean_stream_passes),
