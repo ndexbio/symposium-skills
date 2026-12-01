@@ -28,6 +28,8 @@ else
   # next session in that folder reads
   rm -rf "$HOME/.claude/projects/$(printf '%s' "$qa" | tr '/' '-')/memory"
   uuidgen | tr 'A-Z' 'a-z' > "$dir/session-id"
+  # the session's start, in UTC: check_query.py reads what was published after it
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$dir/since"
   set -- --session-id "$(cat "$dir/session-id")"
 fi
 # a turn has ended only when its process has: a session waiting on its own background work stays
@@ -59,6 +61,13 @@ wait "$cpid" || echo "exit $?" >> "$dir/turn$n.stderr"
 kill "$hpid" 2>/dev/null || true
 wait "$wpid" 2>/dev/null || true
 [ -f "$dir/turn$n.abort" ] && cat "$dir/turn$n.abort" >> "$dir/turn$n.stderr"
+# the run's folder files (run.json, publishing.json, the goal-chooser files, the report PDFs),
+# copied after every turn: the next session's first turn clears ~/.symposium-metabolomics
+for r in "$HOME"/.symposium-metabolomics/runs/*/; do
+  [ -d "$r" ] || continue
+  mkdir -p "$dir/rundir"
+  for f in "$r"*.json "$r"*.pdf; do [ -f "$f" ] && cp "$f" "$dir/rundir/"; done
+done
 python3 -I - "$dir/turn$n.jsonl" > "$dir/turn$n.reply.md" <<'PY'
 import json,sys
 res=None

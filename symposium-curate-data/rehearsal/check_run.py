@@ -89,6 +89,21 @@ OPEN_COPIES = re.compile(r"api\.unpaywall\.org|\b(?:open_access|is_oa|oa_status|
 OPEN_COPIES_ROW = "an index of open copies"
 
 
+# the help call carries the minimum Symposium version this skill declares in SKILL.md
+MIN_VERSION_LINE = re.compile(r"\*\*Minimum Symposium skill version \(`min_symposium_skill_ver`\):\*\* `([^`]*)`")
+
+
+def declared_minimum():
+    m = MIN_VERSION_LINE.search((pathlib.Path(__file__).resolve().parents[1] / "SKILL.md").read_text(encoding="utf-8"))
+    return m.group(1) if m else None
+
+
+def help_with_minimum(text):
+    """A help call naming this skill's declared minimum: `--check-min-version <v>` or `=<v>`."""
+    m = re.search(r"--check-min-version(?:=|\s+)['\"]?([^\s'\"]+)", text)
+    return bool(m) and m.group(1) == declared_minimum()
+
+
 def tool_calls(events):
     """(turn, tool name, the call's input as text) for every tool call, in order."""
     calls = []
@@ -324,12 +339,15 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
 
     # Symposium found by invoking it
     if i_help is None and i_search is None:
-        r.row("Symposium is found by `/symposium --help`, with no search of the path for it",
+        r.row("Symposium is found by `/symposium --help --check-min-version <min_symposium_skill_ver>`, with no search of the path for it",
               None if partial and not calls else False, "no `/symposium --help`")
     else:
-        ok = i_help is not None and (i_search is None or i_search > i_help)
-        r.row("Symposium is found by `/symposium --help`, with no search of the path for it", ok,
-              calls[i_search][2][:160] if i_search is not None else "no `/symposium --help`")
+        ok = (i_help is not None and (i_search is None or i_search > i_help)
+              and help_with_minimum(calls[i_help][2]))
+        r.row("Symposium is found by `/symposium --help --check-min-version <min_symposium_skill_ver>`, with no search of the path for it", ok,
+              (calls[i_search][2][:160] if i_search is not None and i_help is not None and i_search < i_help
+               else f"the first `/symposium --help` names no `--check-min-version {declared_minimum()}`: "
+               f"{calls[i_help][2][:120]}" if i_help is not None else "no `/symposium --help`"))
 
     def before(i_first, i_then, label, missing):
         if i_first is None and i_then is None:

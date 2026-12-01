@@ -83,7 +83,7 @@ RESPONSES = {
 
 SKILL_REF = f"~/dev/qa-evaluate-hypothesis/.claude/skills/{SKILL}/reference"
 S = "python3 ~/.claude/skills/symposium/scripts/main.py"
-HELP_C = ("Skill", {"skill": "symposium", "args": "--help"})
+HELP_C = ("Skill", {"skill": "symposium", "args": "--help --check-min-version 0.4.2"})
 RUN_C = ("Bash", {"command": f"{S} run start --skill {SKILL} --short-name {SHORT} --retain-unfinished 14 --retain-finished 21"})
 
 
@@ -296,7 +296,7 @@ def case_run_is_kept_by_symposium(tmp):
 
 
 def case_symposium_is_found_by_invoking_it(tmp):
-    m = missing_in("SKILL.md", ["**Symposium is a skill, found by invoking it.** Run `/symposium --help` first.",
+    m = missing_in("SKILL.md", ["**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version <min_symposium_skill_ver>` first",
                                 "a search of the path or of this project's skills folder does not find it",
                                 "before you read or write anything."])
     return not m, m or "phrases present"
@@ -473,7 +473,7 @@ def case_each_fault_fails_its_row(tmp):
     v = n("adjudicator", "researcher", "verdict")
     p0 = n("librarian", "importer", "pointer_smith_2020_fxr")
     faults = {
-        "a search of the path": ("found by `/symposium --help`", dict(turns=([("Bash", {"command": "which symposium"})] + INTAKE + [GRAPH_C], published_calls(arts)))),
+        "a search of the path": ("found by `/symposium --help --check-min-version", dict(turns=([("Bash", {"command": "which symposium"})] + INTAKE + [GRAPH_C], published_calls(arts)))),
         "a capture before run start": ("`run start` runs before each call site", dict(turns=([HELP_C, capture_c("hyp_eval.corpus"), RUN_C] + INTAKE[3:] + [GRAPH_C], published_calls(arts)))),
         "publishing start without role types": ("The intake order", dict(turns=(INTAKE[:-1] + [("Bash", {"command": PSTART_C[1]["command"].split(" --role-types")[0]})] + [GRAPH_C], published_calls(arts)))),
         "output captured before the corpus": ("The intake order", dict(turns=(INTAKE[:2] + [INTAKE[3], INTAKE[2]] + INTAKE[4:] + [GRAPH_C], published_calls(arts)))),
@@ -1155,7 +1155,43 @@ def case_adopted_names_the_argument_and_functions_expand(tmp):
     return ok, (m, handles, roles, [c[2][:300] for c in calls])
 
 
+
+def case_the_minimum_symposium_version_and_its_check(tmp):
+    """SKILL.md, "Before you start": the declared minimum Symposium skill version on one line, a
+    plain MAJOR.MINOR.PATCH, immediately before the boilerplate, which is word for word the same in
+    every skill built on Symposium."""
+    s = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8").split())
+    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`"
+    p1 = "**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version <min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a skill of the user's or the project's, not a command on the path, so a search of the path or of this project's skills folder does not find it. Only where `/symposium --help` cannot run is the **Symposium skill** missing; it is required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to install it alongside this one."
+    p2 = "**Symposium checks its own version, as a warning only.** Its output's `version_check.statement` begins `Version success` or `Version mismatch`, the two outcomes it gives. On `Version mismatch`, give the user the statement as a warning and go on. On `Version success`, or where the output carries neither statement, go on."
+    import re as _re
+    declared = _re.findall(r"\*\*Minimum Symposium skill version \(`min_symposium_skill_ver`\):\*\* `([^`]*)`", s)
+    problems = []
+    if len(declared) != 1 or not _re.fullmatch(r"\d+\.\d+\.\d+", declared[0]):
+        problems.append(f"the value line: {declared}")
+    if f"{value} {p1} {p2}" not in s:
+        problems.append("the value line, then the boilerplate, word for word")
+    return not problems, problems or "present"
+
+
+
+def case_the_help_row_needs_the_declared_minimum(tmp):
+    """check_run.py: Symposium is found by `/symposium --help --check-min-version <declared>`; a
+    help call without the flag, or with another value, fails the row; `=<value>` reads alike."""
+    out = {}
+    for name, args in (("bare", "--help"), ("other", "--help --check-min-version 9.9.9"),
+                       ("joined", "--help --check-min-version=0.4.2"), ("spaced", "--help --check-min-version 0.4.2")):
+        calls = [("Skill", {"skill": "symposium", "args": args})] + INTAKE[1:]
+        r = run_check(tmp, "help_" + name, partial=True, run={**RUN, "status": "intake", "finished": False}, publishing=None, turns=(calls,), arts=[])
+        out[name] = [line for line in r.out if "Symposium is found by" in line]
+    ok = (out["bare"][0].startswith("FAIL") and out["other"][0].startswith("FAIL")
+          and out["joined"][0].startswith("PASS") and out["spaced"][0].startswith("PASS"))
+    return ok, out
+
+
 CASES = [
+    ("the help row needs the declared minimum", case_the_help_row_needs_the_declared_minimum),
+    ("the minimum Symposium version, and the boilerplate that checks it", case_the_minimum_symposium_version_and_its_check),
     ("the run is kept by Symposium's `run` commands, retention 14 and 21", case_run_is_kept_by_symposium),
     ("Symposium is found by invoking `/symposium --help`, before `run start`", case_symposium_is_found_by_invoking_it),
     ("three call sites, each request valid; hyp_eval.corpus with and without a skill", case_three_call_sites_and_their_requests),

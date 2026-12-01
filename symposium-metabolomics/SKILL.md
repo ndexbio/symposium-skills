@@ -229,11 +229,19 @@ Record each answer the user gives once, and reuse it. Ask nothing twice.
 
 ## Before you start
 
-**Symposium is a skill, found by invoking it.** Run `/symposium --help` first. It is installed as
-a skill of the user's or the project's, and is not a command on the path, so a search of the path
-or of this project's skills folder does not find it. Only where `/symposium --help` cannot run is
-the **Symposium skill** missing; it is required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to
-install it alongside this one.
+**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`
+
+**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version
+<min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a
+skill of the user's or the project's, not a command on the path, so a search of the path or of this
+project's skills folder does not find it. Only where `/symposium --help` cannot run is the
+**Symposium skill** missing; it is required. Say so, and point the user at
+**https://github.com/ndexbio/symposium/releases** to install it alongside this one.
+
+**Symposium checks its own version, as a warning only.** Its output's `version_check.statement`
+begins `Version success` or `Version mismatch`, the two outcomes it gives. On `Version mismatch`,
+give the user the statement as a warning and go on. On `Version success`, or where the output
+carries neither statement, go on.
 
 **The Symposium in place has to have the `run`, `goal-chooser` and `publishing` commands, and
 document goals and their graphs.** `/symposium --help` lists its commands, and its own routing of what to read

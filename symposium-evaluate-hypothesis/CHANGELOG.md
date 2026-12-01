@@ -29,6 +29,10 @@ any skill.
 
 ### Changed
 
+- **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
+  skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
+  passed to the user as a warning, and the run goes on.
+
 - **Refuted takes establishing evidence at moderate or high certainty;** a must-hold claim
   contradicted at low certainty weakens. `relation_decided` and `mechanism_decided` are JSON
   booleans, and a defect report is named for its claim. `adopted` names the Argument by its

@@ -5,6 +5,21 @@ is where the version lives: the build stamps it into the zip's name and into the
 frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
+## Unreleased
+
+### Changed
+
+- **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
+  skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
+  passed to the user as a warning, and the run goes on.
+- **The README's worked example names the example study's input files**, in `rehearsal/inputs/`.
+- **The rehearsal runs from one script.** `rehearsal/driver/rehearse.sh` takes every step —
+  checks, deploy, the communities, analyze, the similar-run check, the decoy, both interpret runs
+  and both queries, each read with its check script — pausing after each with where it stands;
+  stops are answered from `answers.md` by an answering agent, shown for confirmation or sent
+  unattended. `drive.sh` copies the run folder after every turn; `fetch_files.py` fetches the
+  files a record cites; the query prompts take their communities as placeholders.
+
 ## 0.1.0 — 2026-11-17
 
 The first version. Built from the metabolomics interpretation skillset v4.3, which kept its work

@@ -458,7 +458,27 @@ def case_approval_time_capture_state_and_full_closing(tmp):
     return not missing, missing or "phrases present"
 
 
+
+def case_the_minimum_symposium_version_and_its_check(tmp):
+    """SKILL.md, "Before you start": the declared minimum Symposium skill version on one line, a
+    plain MAJOR.MINOR.PATCH, immediately before the boilerplate, which is word for word the same in
+    every skill built on Symposium."""
+    s = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8").split())
+    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`"
+    p1 = "**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version <min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a skill of the user's or the project's, not a command on the path, so a search of the path or of this project's skills folder does not find it. Only where `/symposium --help` cannot run is the **Symposium skill** missing; it is required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to install it alongside this one."
+    p2 = "**Symposium checks its own version, as a warning only.** Its output's `version_check.statement` begins `Version success` or `Version mismatch`, the two outcomes it gives. On `Version mismatch`, give the user the statement as a warning and go on. On `Version success`, or where the output carries neither statement, go on."
+    import re as _re
+    declared = _re.findall(r"\*\*Minimum Symposium skill version \(`min_symposium_skill_ver`\):\*\* `([^`]*)`", s)
+    problems = []
+    if len(declared) != 1 or not _re.fullmatch(r"\d+\.\d+\.\d+", declared[0]):
+        problems.append(f"the value line: {declared}")
+    if f"{value} {p1} {p2}" not in s:
+        problems.append("the value line, then the boilerplate, word for word")
+    return not problems, problems or "present"
+
+
 CASES = [
+    ("the minimum Symposium version, and the boilerplate that checks it", case_the_minimum_symposium_version_and_its_check),
     ("a complete run folder passes every run-state row", case_a_complete_run_folder_passes),
     ("a pointer's tables are matched to their own source files", case_pointer_tables_matched_to_their_own_files),
     ("approval time first, capture at every call site, UNTESTED, the closing never shortened",

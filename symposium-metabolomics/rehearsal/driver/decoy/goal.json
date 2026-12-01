@@ -1,0 +1,29 @@
+{
+  "artifact": {
+    "name": "qa_member_principal_ibd_diagnosis_metabolome_goal_v1",
+    "type": "ResearchGoal",
+    "specification_version": "1.0",
+    "published_by": "@qa_member",
+    "title": "Goal: how diagnosis (Crohn's disease vs ulcerative colitis) relates to the fecal metabolome in MSV000082221 (positive mode)",
+    "authors": [
+      "qa_member"
+    ],
+    "groundable": false,
+    "text": "Investigate this IBD study. How does the metabolome differ between Crohn's disease and ulcerative colitis?",
+    "skill": "symposium-metabolomics",
+    "mode": "analyze",
+    "short_name": "ibd_diagnosis_metabolome",
+    "task": "a9552f8e5018401ba4af91934f916289 on gnps2.org",
+    "description": "Rehearsal fixture: a second analysis goal on the same task, added so the interpret rehearsal can check that interpret lists every analysis, takes the user's choice, and uses nothing of an analysis it was not given. Its one table is illustrative, not a result."
+  },
+  "objects": [
+    {
+      "name": "text_span",
+      "type": "Content",
+      "groundable": false,
+      "description": "The question, word for word, in the `text` property. Not evidence.",
+      "addressing_method": "quote=\"<passage of the question>\""
+    }
+  ],
+  "relationships": []
+}

@@ -29,6 +29,10 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
 
 ### Changed
 
+- **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
+  skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
+  passed to the user as a warning, and the run goes on.
+
 - **A run reads only its own community**, never another community's record: `SKILL.md` says so,
   and `watch.py` stops a session that opens another community's member folder.
 

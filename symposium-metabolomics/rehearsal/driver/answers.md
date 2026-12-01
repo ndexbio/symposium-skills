@@ -92,6 +92,17 @@ Where a run does not ask something listed here, note that too.
 | I20 | PEG and presence-only checks; before-and-after analysis of the three status-changers | Wait for now |
 | I21 | The draft biology report | Approve it once I13–I19 are reflected |
 
+## Interpretation into the library
+
+The shared-community run: interpret the passing analysis into the library itself. Every
+interpretation stop above is answered the same way; these are its own.
+
+| # | What it decides | Answer |
+|---|---|---|
+| S1 | Where it publishes | Into the library, as its publishing member, with the library's admin running the gate |
+| S2 | The question | The analysis's own question |
+| S3 | An interpretation of this analysis already exists there, or the short name is taken | Start a new run under its own short name, `ibd_surgery_interp` |
+
 ## Query
 
 | # | What it decides | Answer |

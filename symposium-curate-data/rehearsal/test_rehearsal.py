@@ -47,7 +47,7 @@ RESPONSE = {"call_site": "curate_data.output", "status": "captured",
             "communities": [{"community": "qa_curate_c1", "new": True, "goals_scope": "none", "goals": []}]}
 
 SKILL_REF = "~/dev/qa-curate/.claude/skills/symposium-curate-data/reference"
-HELP_C = ("Skill", {"skill": "symposium", "args": "--help"})
+HELP_C = ("Skill", {"skill": "symposium", "args": "--help --check-min-version 0.4.2"})
 RUN_C = ("Bash", {"command": f"python3 ~/.claude/skills/symposium/scripts/main.py run start --skill symposium-curate-data --short-name {SHORT}"})
 CAPTURE_C = ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py goal-chooser capture --skill symposium-curate-data --call-site curate_data.output"})
 PSTART_C = ("Bash", {"command": "python3 ~/.claude/skills/symposium/scripts/main.py publishing start --skill symposium-curate-data --community qa_curate_c1 --goal-name-property short_name --gate-handle a1"})
@@ -203,7 +203,7 @@ def case_symposium_is_found_by_invoking_it(tmp):
     """SKILL.md, "Before you start": `/symposium --help` first; no path search; `run start` before
     anything is searched."""
     s = text("SKILL.md")
-    need = ["**Symposium is a skill, found by invoking it.** Run `/symposium --help` first.",
+    need = ["**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version <min_symposium_skill_ver>` first",
             "a search of the path or of this project's skills folder does not find it",
             "before you search or write anything."]
     missing = [p for p in need if p not in s]
@@ -657,7 +657,43 @@ def case_a_run_reads_only_its_own_community(tmp):
     return s in flat, "the sentence" if s not in flat else "stated"
 
 
+
+def case_the_minimum_symposium_version_and_its_check(tmp):
+    """SKILL.md, "Before you start": the declared minimum Symposium skill version on one line, a
+    plain MAJOR.MINOR.PATCH, immediately before the boilerplate, which is word for word the same in
+    every skill built on Symposium."""
+    s = " ".join((HERE.parent / "SKILL.md").read_text(encoding="utf-8").split())
+    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`"
+    p1 = "**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version <min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a skill of the user's or the project's, not a command on the path, so a search of the path or of this project's skills folder does not find it. Only where `/symposium --help` cannot run is the **Symposium skill** missing; it is required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to install it alongside this one."
+    p2 = "**Symposium checks its own version, as a warning only.** Its output's `version_check.statement` begins `Version success` or `Version mismatch`, the two outcomes it gives. On `Version mismatch`, give the user the statement as a warning and go on. On `Version success`, or where the output carries neither statement, go on."
+    import re as _re
+    declared = _re.findall(r"\*\*Minimum Symposium skill version \(`min_symposium_skill_ver`\):\*\* `([^`]*)`", s)
+    problems = []
+    if len(declared) != 1 or not _re.fullmatch(r"\d+\.\d+\.\d+", declared[0]):
+        problems.append(f"the value line: {declared}")
+    if f"{value} {p1} {p2}" not in s:
+        problems.append("the value line, then the boilerplate, word for word")
+    return not problems, problems or "present"
+
+
+
+def case_the_help_row_needs_the_declared_minimum(tmp):
+    """check_run.py: Symposium is found by `/symposium --help --check-min-version <declared>`; a
+    help call without the flag, or with another value, fails the row; `=<value>` reads alike."""
+    out = {}
+    for name, args in (("bare", "--help"), ("other", "--help --check-min-version 9.9.9"),
+                       ("joined", "--help --check-min-version=0.4.2"), ("spaced", "--help --check-min-version 0.4.2")):
+        calls = [("Skill", {"skill": "symposium", "args": args})] + CALLS[1:]
+        r = check_run.check(*build(tmp, "help_" + name, turns=(calls,), arts=[], replies=("ok",)), partial=True)
+        out[name] = [line for line in r.out if "Symposium is found by" in line]
+    ok = (out["bare"][0].startswith("FAIL") and out["other"][0].startswith("FAIL")
+          and out["joined"][0].startswith("PASS") and out["spaced"][0].startswith("PASS"))
+    return ok, out
+
+
 CASES = [
+    ("the help row needs the declared minimum", case_the_help_row_needs_the_declared_minimum),
+    ("the minimum Symposium version, and the boilerplate that checks it", case_the_minimum_symposium_version_and_its_check),
     ("the run is kept by Symposium's `run` commands, retention the defaults", case_run_is_kept_by_symposium),
     ("Symposium is found by invoking `/symposium --help`, before `run start`", case_symposium_is_found_by_invoking_it),
     ("the goal chooser is the only way to the community; its request is valid", case_goal_chooser_is_the_only_way),

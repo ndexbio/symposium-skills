@@ -62,7 +62,7 @@ asserted at all. `variation.json` has the numbers.
 |---|---|
 | A container runtime | `docker info` or `podman info` answers |
 | The Symposium skill, in a release that says how a skill built on it keeps a run | `ls <skills>/symposium/reference/RUNS.md` |
-| This skill installed in the QA directory | `ls ~/dev/qa-metabolomics/.claude/skills/symposium-metabolomics/SKILL.md` |
+| This skill installed in the QA directory only, never machine-wide, so the session loads the fresh build | `ls ~/dev/qa-metabolomics/.claude/skills/symposium-metabolomics/SKILL.md`, and `ls ~/.claude/skills/symposium-metabolomics` finds nothing |
 | Python with the libraries | `python3 -c "import numpy, pandas, scipy, matplotlib, reportlab, statsmodels, sklearn, openpyxl, networkx"` in the environment the session will use |
 | Network access to gnps2.org | `curl -s -o /dev/null -w "%{http_code}\n" -H "Range: bytes=0-400" "https://gnps2.org/resultfile?task=a9552f8e5018401ba4af91934f916289&file=nf_output/networking/filtered_pairs.tsv"` prints `206` |
 | The four input files, in a folder the session can read | copy [`rehearsal/inputs/`](rehearsal/inputs/) into the QA directory as `input/` |
@@ -72,7 +72,9 @@ asserted at all. `variation.json` has the numbers.
 symposium-metabolomics/rehearsal/driver/deploy.sh
 ```
 
-[`rehearsal/driver/README.md`](rehearsal/driver/README.md) says how to drive a run from there.
+The whole rehearsal runs from one script, `rehearsal/driver/rehearse.sh`, which checks each of
+these, then takes every step below in turn and pauses after each; [`rehearsal/driver/README.md`](rehearsal/driver/README.md),
+"Running a rehearsal, step by step", says how.
 
 Use a data server and communities made for the rehearsal. A record is append-only: **each run
 needs a community nothing has been published to.**
@@ -248,9 +250,9 @@ python3 rehearsal/check_query.py --events <turn.jsonl> --reply <reply.md> --sinc
 For analyze and interpret:
 
 Sync each community as its publishing member, fetch the files its record cites into one folder
-(each saved as `<artifact name>.<content name>`), copy each run's folder files (`run.json`,
-`publishing.json` and the `goal_chooser.*.json` files) from
-`~/.symposium-metabolomics/runs/<short_name>_<created>/` into a folder per run, and then:
+(each saved as `<artifact name>.<content name>`, by `rehearsal/driver/fetch_files.py`), and take
+each run's folder files (`run.json`, `publishing.json`, the `goal_chooser.*.json` files and the
+report PDFs), which `drive.sh` copies after every turn into `runs/<run>/rundir`; then:
 
 ```sh
 python3 rehearsal/extract_record.py \

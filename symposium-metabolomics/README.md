@@ -98,10 +98,17 @@ Three things hold whichever way you ask:
 
 ### Worked example: analyze
 
+The example's study is in this repository: its four input files are in
+[`rehearsal/inputs/`](rehearsal/inputs/) — the sample metadata, the run order, the curated
+annotations and the study's clinical metadata. Copy that folder to one your session can read, here
+`~/ibd/`, and name the files as they are named there.
+
 ```
 You    Analyze GNPS2 Everything Bagel task a9552f8e5018401ba4af91934f916289 into our library
        ibd_library. I want to know how surgery impacts the metabolome, both initially and over
-       time. Metadata is in ~/ibd/gnps_metadata.tsv, run order in ~/ibd/run_order.xlsx.
+       time. Metadata is in ~/ibd/gnps_metadata_MSV000082221.tsv, run order in
+       ~/ibd/CMI_IBD_fecal_metadata_ms_positive.xlsx, annotations in
+       ~/ibd/eb_curated_annotations_MSV000082221.tsv.
        Internal standards were sulfamethazine and sulfadimethoxine.
 
 Skill  Starting analyze: GNPS2 task a9552f8e… into the library community ibd_library.
