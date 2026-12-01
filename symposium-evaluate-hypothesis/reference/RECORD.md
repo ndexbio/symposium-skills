@@ -22,7 +22,7 @@ always in it, is this document's.
 - `<account>` and `<role>`: the member who publishes, and the publishing role.
 - `<short name>`: the goal short name, `goal_short_name_default` in
   `/symposium publishing status --skill symposium-evaluate-hypothesis`.
-- `<topic>`: fixed below for every artifact. `<id>` is a claim's id in lowercase (`c3`). `<key>`
+- `<topic>`: fixed below for every artifact. `<id>` is a claim's id in lowercase (`c3`); a defect report takes the id of the claim whose Argument or `items` rows hold the defect (`defect_c2`). `<key>`
   names a corpus source: the first author's surname, the year and two words of its subject,
   lowercase and joined by underscores — `smith_2021_fxr_bile`.
 - `_v<N>`: `_v1`, then a correction as `_v2` that supersedes it. A run supersedes only artifacts
@@ -101,7 +101,7 @@ rationale names, each lowered.
 | `importance` | as in the claim set |
 | `final_verdict` | as in [The values](#the-values) |
 | `final_certainty` | as in [The values](#the-values) |
-| `adopted` | the Argument adopted, by address, as a link: `[<claim>](@<name>)` |
+| `adopted` | the Argument adopted, by its own address, as a link: `[<claim>](@<name>)`, naming the Argument and none of its Objects; the verdict's Grounds are what cite its primary Assertion |
 | `skeptic_agreed_unseen` | `true` or `false` |
 | `tier_basis` | `establishing`, `supporting_only`, or `none` where the claim is not tested: the tier of the evidence the final verdict rests on |
 
@@ -126,7 +126,7 @@ rationale names, each lowered.
 | `stance` | `contests`, `qualifies` |
 | `outcome` | `refuted`, `weakened`, `stands` |
 | `basis` | `evidence_for`, `no_establishing_against`, `establishing_evidence_against` |
-| `relation_decided`, `mechanism_decided` | `true`, `false` |
+| `relation_decided`, `mechanism_decided` | `true` or `false`, as JSON booleans, unquoted |
 | `claims_tested`, `claims_total` | whole numbers; `claims_tested` counts the claims whose final verdict is not `not_tested` |
 | `gap` | `not_tested`, `partial_coverage`, `must_hold_contradicted`, `proxy_only`, `rival_not_separated`, `supporting_only`, `low_diagnosticity`, `premise_unverified`, `conflicting_evidence`, `corpus_gap` |
 | `recommendation` | `accept`, `reject`, `pursue`, `pursue_to_discriminate`, `deprioritize`, `abstain` |

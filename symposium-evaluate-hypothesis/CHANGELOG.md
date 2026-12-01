@@ -29,6 +29,11 @@ any skill.
 
 ### Changed
 
+- **Refuted takes establishing evidence at moderate or high certainty;** a must-hold claim
+  contradicted at low certainty weakens. `relation_decided` and `mechanism_decided` are JSON
+  booleans, and a defect report is named for its claim. `adopted` names the Argument by its
+  own address.
+
 - **A run reads only its own communities:** the corpus goals' graphs, the eval community and an
   evaluation built on; never another community's record. `watch.py` stops a session that opens
   another community's member folder, and `check_run.py` has a row for it.

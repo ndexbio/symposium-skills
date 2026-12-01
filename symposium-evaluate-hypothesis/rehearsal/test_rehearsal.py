@@ -1062,7 +1062,8 @@ def case_a_response_needs_its_capture_and_a_listing_is_no_join(tmp):
 def case_the_similar_check_applies_to_an_existing_community(tmp):
     """SKILL.md: the similar-evaluation check runs where the eval community already exists.
     check_run.py: a new eval community with no similar check passes the intake order; an existing one
-    with no similar check fails it."""
+    with no similar check fails it; a new one whose check runs after `hyp_eval.prior` passes it, the
+    check not applying there."""
     flat = " ".join(text("SKILL.md").split())
     m = [] if "The check runs where the eval community already exists; a community the run founds holds no evaluation, and the check does not apply." in flat else ["the sentence"]
     row = "The intake order"
@@ -1071,10 +1072,13 @@ def case_the_similar_check_applies_to_an_existing_community(tmp):
     existing = {**RESPONSES, "hyp_eval.output": {"call_site": "hyp_eval.output", "status": "captured",
                 "communities": [{"community": EVAL, "user_context": f"{EVAL}/evaladmin", "new": False,
                                  "goals_scope": "none", "goals": []}]}}
-    for name, resp in (("new", RESPONSES), ("existing", existing)):
-        r = run_check(tmp, "similar_" + name, responses=resp, turns=(no_similar + [GRAPH_C], published_calls(eval_arts())))
+    late_similar = INTAKE[:4] + [INTAKE[5], INTAKE[4], INTAKE[6]]
+    for name, resp, calls in (("new", RESPONSES, no_similar), ("existing", existing, no_similar),
+                              ("new_late", RESPONSES, late_similar)):
+        r = run_check(tmp, "similar_" + name, responses=resp, turns=(calls + [GRAPH_C], published_calls(eval_arts())))
         out[name] = [line for line in r.out if row in line]
-    ok = not m and out["new"] and out["new"][0].startswith("PASS") and out["existing"] and out["existing"][0].startswith("FAIL")
+    ok = (not m and out["new"] and out["new"][0].startswith("PASS") and out["existing"] and out["existing"][0].startswith("FAIL")
+          and out["new_late"] and out["new_late"][0].startswith("PASS"))
     return ok, (m, out)
 
 
@@ -1097,6 +1101,58 @@ def case_a_run_reads_only_its_own_communities(tmp):
         rows[name] = [line for line in r.out if "The run reads only its own communities: no record, member folder or file of another community" in line]
     c_ok = rows["other"] and rows["other"][0].startswith("FAIL") and rows["own"] and rows["own"][0].startswith("PASS")
     return not m and w_ok and c_ok, (m, trips, clean, rows)
+
+
+def case_turn5_rules_are_stated_and_read(tmp):
+    """HYP-EVAL.md, phase 9: refuted needs establishing evidence at moderate or high certainty, and a
+    low-certainty contradiction weakens. RECORD.md: booleans unquoted; `defect_<id>` names a claim.
+    check_run.py: a sub-agent's brief is no command; an item on C1 from a source that is no
+    establishing anchor leaves C1 unreached."""
+    hyp, rec = " ".join(text("reference/HYP-EVAL.md").split()), " ".join(text("reference/RECORD.md").split())
+    m = [p for p, s in (("1. A must-hold claim is *contradicted* on establishing evidence at *moderate* or *high* certainty → the hypothesis is **refuted**.", hyp), ("2. A should-hold claim is *contradicted*, a must-hold claim is contradicted on supporting-only evidence or at *low* certainty, or a must-hold claim is *mixed* at *moderate* or *high* certainty →", hyp),
+                        ("| `relation_decided`, `mechanism_decided` | `true` or `false`, as JSON booleans, unquoted |", rec), ("`<id>` is a claim's id in lowercase (`c3`); a defect report takes the id of the claim whose Argument or `items` rows hold the defect (`defect_c2`).", rec)) if p not in s]
+    brief = ("Agent", {"description": "Skeptic unseen verdicts", "subagent_type": "general-purpose",
+                       "prompt": f"Publish your defect report with {S} publishing publish --skill {SKILL} --role critic d.json"})
+    r = run_check(tmp, "agent_brief", turns=(INTAKE + [brief], published_calls(eval_arts())))
+    pub_rows = [line for line in r.out if "Nothing is published before" in line or "Each submission names" in line]
+    ka, arts, corpus = ka_build(c1=("not_tested", "very_low"), outcome="weakened", relation=False)
+    arts2 = []
+    for a in arts:
+        if "pointer_madsen" in a["name"]:
+            continue
+        if a["name"].endswith("_data_appraisal_v1"):
+            lines = a["items"].split("\n")
+            a = {**a, "items": "\n".join([lines[0], lines[2]])}
+        if a["name"].endswith("_proposed_tests_v1"):
+            a = {**a, "gaps": csv_text(check_run.TABLES["gaps"], [("C1", "corpus_gap")])}
+        if a["name"].endswith("_verdict_v1"):
+            a = {**a, "claims_tested": 0}
+        arts2.append(a)
+    kas = [line for line in failing(run_check(tmp, "ka_non_anchor_item", known=ka, arts=arts2, corpus=corpus))
+           if "Known answer" in line]
+    ok = not m and len(pub_rows) == 2 and all(x.startswith("PASS") for x in pub_rows) and not kas
+    return ok, (m, pub_rows, kas)
+
+
+def case_adopted_names_the_argument_and_functions_expand(tmp):
+    """RECORD.md: `adopted` names the Argument by its own address, none of its Objects. check_run.py:
+    a shell function defined in a command is read with its arguments, so `pub librarian importer x`
+    is a submission by `librarian` as `importer`."""
+    rec = " ".join(text("reference/RECORD.md").split())
+    want = "| `adopted` | the Argument adopted, by its own address, as a link: `[<claim>](@<name>)`, naming the Argument and none of its Objects; the verdict's Grounds are what cite its primary Assertion |"
+    m = [] if want in rec else ["the `adopted` row"]
+    calls = check_run.tool_calls([])
+    d = pathlib.Path(tmp) / "func"
+    d.mkdir()
+    ev = d / "t.jsonl"
+    ev.write_text(json.dumps({"type": "assistant", "message": {"id": "F", "content": [
+        {"type": "tool_use", "id": "F", "name": "Bash", "input": {"command": "cd /r\nS=/s/main.py\npub(){ python3 $S publishing publish --skill symposium-evaluate-hypothesis --publisher-handle $1 --role $2 $3 | python3 -c \"import json,sys;d=json.load(sys.stdin);print(d['artifact'])\"; }\npub librarian importer drafts/p.json; sleep 35"}}]}}) + "\n")
+    calls = check_run.tool_calls([str(ev)])
+    pubs = [c for c in calls if check_run.PUB_PUBLISH.search(c[2])]
+    handles = [check_run.PUBLISHER.findall(c[2]) for c in pubs]
+    roles = [check_run.ROLE.findall(c[2]) for c in pubs]
+    ok = not m and handles == [["librarian"]] and roles == [["importer"]]
+    return ok, (m, handles, roles, [c[2][:300] for c in calls])
 
 
 CASES = [
@@ -1122,6 +1178,8 @@ CASES = [
     ("a response needs its capture; a users listing is no join", case_a_response_needs_its_capture_and_a_listing_is_no_join),
     ("the similar check applies to an existing eval community", case_the_similar_check_applies_to_an_existing_community),
     ("a run reads only its own communities", case_a_run_reads_only_its_own_communities),
+    ("the integration rule, booleans, defect names, briefs and C1 reached", case_turn5_rules_are_stated_and_read),
+    ("`adopted` names the Argument; shell functions are read with their arguments", case_adopted_names_the_argument_and_functions_expand),
     ("check_run: a complete run passes every row", case_complete_run_passes),
     ("check_run: a `publishing publish --help` call is no submission", case_a_help_call_is_no_submission),
     ("check_run: each fault fails its row", case_each_fault_fails_its_row),

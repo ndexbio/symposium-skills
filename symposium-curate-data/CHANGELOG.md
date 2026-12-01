@@ -29,8 +29,8 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
 
 ### Changed
 
-- **`watch.py` stops a session that opens another community's member folder**, its record copy
-  among them.
+- **A run reads only its own community**, never another community's record: `SKILL.md` says so,
+  and `watch.py` stops a session that opens another community's member folder.
 
 - **Runs are kept as Symposium keeps runs**, with `/symposium run start`, in
   `~/.symposium-curate-data/runs/<short name>_<created>/`.

@@ -133,6 +133,8 @@ gate; nothing is published until the review table is approved.
 its role, its name, and the properties, tables, columns and values always in it. Where it and
 another document of this skill disagree on a name, it is right.
 
+**A run reads only its own community.** It never opens another community's record, its record copy, its member folders or its files, for any purpose. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from another run's artifacts.
+
 **The goal anchors the corpus.** Each run opens one `ResearchGoal`, publishing role `principal`,
 topic `goal`, its text the hypothesis word for word, carrying these properties:
 

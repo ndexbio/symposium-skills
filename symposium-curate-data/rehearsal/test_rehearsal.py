@@ -650,6 +650,13 @@ def case_watch_another_communitys_record_trips(tmp):
     return ok, (out, own)
 
 
+def case_a_run_reads_only_its_own_community(tmp):
+    """SKILL.md, "What the run publishes": a run never opens another community's record."""
+    flat = " ".join(text("SKILL.md").split())
+    s = "**A run reads only its own community.** It never opens another community's record, its record copy, its member folders or its files, for any purpose. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from another run's artifacts."
+    return s in flat, "the sentence" if s not in flat else "stated"
+
+
 CASES = [
     ("the run is kept by Symposium's `run` commands, retention the defaults", case_run_is_kept_by_symposium),
     ("Symposium is found by invoking `/symposium --help`, before `run start`", case_symposium_is_found_by_invoking_it),
@@ -673,6 +680,7 @@ CASES = [
     ("check_run: what RECORD.md allows passes, and extra columns, properties and Contents with it", case_record_allows_what_it_allows),
     ("check_run --known-answer: the control's rows pass, and each fault fails its row", case_known_answer_rows),
     ("watch: a clean stream passes", case_watch_clean_stream_passes),
+    ("a run reads only its own community", case_a_run_reads_only_its_own_community),
     ("watch: each tripwire fires", case_watch_each_tripwire_fires),
     ("watch: another community's record trips", case_watch_another_communitys_record_trips),
 ]

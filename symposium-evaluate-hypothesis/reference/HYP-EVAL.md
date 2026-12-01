@@ -510,9 +510,10 @@ them.
 
 **The rule, in order; the first that applies decides.**
 
-1. A must-hold claim is *contradicted* on establishing evidence → the hypothesis is **refuted**.
-2. A should-hold claim is *contradicted*, a must-hold claim is contradicted on supporting-only or
-   low-certainty evidence, or a must-hold claim is *mixed* at *moderate* or *high* certainty →
+1. A must-hold claim is *contradicted* on establishing evidence at *moderate* or *high* certainty →
+   the hypothesis is **refuted**.
+2. A should-hold claim is *contradicted*, a must-hold claim is contradicted on supporting-only
+   evidence or at *low* certainty, or a must-hold claim is *mixed* at *moderate* or *high* certainty →
    **weakened**. Comparable weight for and against a claim the hypothesis cannot do without is a
    necessary condition that has not held.
 3. Otherwise → **stands**.

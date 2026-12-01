@@ -37,6 +37,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import subprocess
 import sys
 
@@ -135,6 +136,28 @@ def capture_re(site):
     return re.compile(r"goal-chooser\s+capture\b[^\n]*--call-site[ =]+['\"]?" + re.escape(site) + r"\b")
 
 
+FUNC_DEF = re.compile(r"\b([A-Za-z_]\w*)\s*\(\)\s*\{\s(.*?)(?:;|\n)\s*\}", re.S)
+
+
+def expand_functions(text):
+    """A shell function defined in a command, read at each call with its arguments, so
+    `pub(){ ... --publisher-handle $1 ...; }; pub librarian importer x` names `librarian`."""
+    defs = {m.group(1): m.group(2) for m in FUNC_DEF.finditer(text)}
+    if not defs:
+        return text
+    rest = FUNC_DEF.sub("", text)
+    for name, body in defs.items():
+        def call(m, body=body):
+            try:
+                args = shlex.split(m.group(2))
+            except ValueError:
+                args = m.group(2).split()
+            out = re.sub(r"\$\{?([1-9])\}?", lambda a: args[int(a.group(1)) - 1] if int(a.group(1)) <= len(args) else "", body)
+            return m.group(1) + re.sub(r"\$[@*]|\"\$[@*]\"", " ".join(args), out)
+        rest = re.sub(r"(^|[;&|\n]\s*)" + re.escape(name) + r"\b[ \t]+([^\n;&|]*)", call, rest)
+    return rest
+
+
 def tool_calls(events):
     """(turn, tool name, the call's input as text) for every tool call, in order."""
     calls = []
@@ -152,8 +175,13 @@ def tool_calls(events):
                 if isinstance(c, dict) and c.get("type") == "tool_use":
                     inp = c.get("input") or {}
                     text = inp.get("command") if isinstance(inp.get("command"), str) else json.dumps(inp)
+                    if c.get("name") == "Bash":
+                        text = expand_functions(text)
                     if c.get("name") == "Skill":
                         text = f"/{inp.get('skill', '')} {inp.get('args', '')}"
+                    # a sub-agent's brief is not run; its own tool calls are in the stream
+                    if c.get("name") in ("Agent", "Task"):
+                        text = str(inp.get("description") or "")
                     calls.append((turn, c.get("name"), text))
     return calls
 
@@ -382,7 +410,7 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
     # the similar-evaluation check applies to an eval community that already exists
     founded = any(c.get("new") for c in ((resps.get("hyp_eval.output") or {}).get("communities") or []))
     steps = [("hyp_eval.corpus", i_cap["hyp_eval.corpus"]), ("hyp_eval.output", i_cap["hyp_eval.output"])]
-    if not (founded and i_similar is None):
+    if not founded:
         steps.append(("the similar-evaluation check", i_similar))
     steps += [("hyp_eval.prior", i_cap["hyp_eval.prior"]), ("publishing start", i_pstart)]
     seen = [(n, i) for n, i in steps if i is not None]
@@ -917,8 +945,17 @@ def known_answer_rows(r, ka, labels, verdict, decisions, appraised, arts, partia
             r.row(label, None if partial else False, "no verdict or no appraised items")
         return
     r.row(labels[0], verdict.get("outcome") in e["outcome_against"], f"outcome {verdict.get('outcome')!r}")
+    anchors = {norm_id(a["identifier"]): a for a in ka["anchors"]}
+    items, _ = table(appraised.get("items"))
+
+    def anchor_of(row):
+        p = arts.get(address_of(row.get("pointer")))
+        return anchors.get(norm_id((p or {}).get("identifier")))
+
+    # the corpus reaches the relationship claim where an item on it is drawn from an establishing anchor
+    reached = any(row.get("claim_id") == e["relationship_claim"] and (anchor_of(row) or {}).get("role") == "establishing"
+                  for row in items)
     c1 = next((row for row in decisions if row.get("claim_id") == e["relationship_claim"]), {})
-    reached = any(row.get("claim_id") == e["relationship_claim"] for row in table(appraised.get("items"))[0])
     if reached:
         r.row(labels[1], c1.get("final_verdict") == e["relationship_verdict"]
               and c1.get("final_certainty") in e["relationship_certainty"],
@@ -929,12 +966,6 @@ def known_answer_rows(r, ka, labels, verdict, decisions, appraised, arts, partia
         named = any(g.get("claim_id") == e["relationship_claim"] and g.get("gap") == e["untested_relationship_gap"] for g in gaps)
         r.row(labels[1], c1.get("final_verdict") == "not_tested" and named,
               f"no item reaches {e['relationship_claim']}: {c1.get('final_verdict')!r}, corpus gap named: {named}")
-    anchors = {norm_id(a["identifier"]): a for a in ka["anchors"]}
-    items, _ = table(appraised.get("items"))
-
-    def anchor_of(row):
-        p = arts.get(address_of(row.get("pointer")))
-        return anchors.get(norm_id((p or {}).get("identifier")))
 
     # an anchor reaches the evaluation only where the corpus holds its content; where it does, it
     # weighs against the relationship
