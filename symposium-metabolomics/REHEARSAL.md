@@ -26,10 +26,11 @@ fixture, so a rehearsal runs this skill only.
 
 | In [`rehearsal/`](rehearsal/) | What it is |
 |---|---|
-| [`prompt.txt`](rehearsal/prompt.txt) | the first prompt, which starts analyze |
-| [`prompt-interpret.txt`](rehearsal/prompt-interpret.txt) | the request that starts interpret |
-| [`prompt-query.txt`](rehearsal/prompt-query.txt) | a question about the published analysis and interpretation, which starts query |
-| [`answers.md`](rehearsal/answers.md) | the answer to give at each stop, keyed by what it decides |
+| [`driver/`](rehearsal/driver/README.md) | how a run is driven: `drive.sh`, `deploy.sh`, `held.py`, `test_drive.py`, and the prompts and answers below |
+| [`prompt.txt`](rehearsal/driver/prompt.txt) | the first prompt, which starts analyze |
+| [`prompt-interpret.txt`](rehearsal/driver/prompt-interpret.txt) | the request that starts interpret |
+| [`prompt-query.txt`](rehearsal/driver/prompt-query.txt) | a question about the published analysis and interpretation, which starts query |
+| [`answers.md`](rehearsal/driver/answers.md) | the answer to give at each stop, keyed by what it decides |
 | [`inputs/`](rehearsal/inputs/) | the four files the user supplied (1.5 MB) |
 | [`gold/`](rehearsal/gold/) | the gold run's small outputs as it wrote them: decision logs, preferences, hypothesis record, pattern summary, tables under 50 KB |
 | [`gold-manifest.json`](rehearsal/gold-manifest.json) | every file of the gold run with its size, its digest and what it becomes in a record |
@@ -40,7 +41,7 @@ fixture, so a rehearsal runs this skill only.
 | [`compare.py`](rehearsal/compare.py) | prints the assertion table for a run |
 | [`watch.py`](rehearsal/watch.py) | follows a headless session as it runs, and stops it at the first fault |
 | [`check_query.py`](rehearsal/check_query.py) | checks a query session: what it read, what it cited, and that it published and started nothing |
-| [`prompt-query-2.txt`](rehearsal/prompt-query-2.txt) | a question over two interpretation communities and no library |
+| [`prompt-query-2.txt`](rehearsal/driver/prompt-query-2.txt) | a question over two interpretation communities and no library |
 | [`fixtures/`](rehearsal/fixtures/) | the task's feature table, `aligned_features.csv`, gzipped (7.6 MB), for `criteria.py`; never copied to the QA directory, since a session fetches it from GNPS2 itself |
 | [`criteria.py`](rehearsal/criteria.py) | the analysis rules the prose states, run on the feature table and the four input files, against gold's numbers (`make test`) |
 | [`test_rules.py`](rehearsal/test_rules.py) | the interpretation and review rules the prose states, against gold's own tables (`make test`) |
@@ -68,8 +69,10 @@ asserted at all. `variation.json` has the numbers.
 | A data server, and for each community an admin and a publishing member on this machine | found the communities before the run; Symposium's documents say how |
 
 ```sh
-make -C symposium-metabolomics deploy-local SKILLS=$HOME/dev/qa-metabolomics/.claude/skills
+symposium-metabolomics/rehearsal/driver/deploy.sh
 ```
+
+[`rehearsal/driver/README.md`](rehearsal/driver/README.md) says how to drive a run from there.
 
 Use a data server and communities made for the rehearsal. A record is append-only: **each run
 needs a community nothing has been published to.**
@@ -85,8 +88,8 @@ The two modes are rehearsed apart, so a change to how interpretation is written 
 second analysis.
 
 **Analyze.** Found a new library community. In a fresh session in the QA directory, paste
-[`prompt.txt`](rehearsal/prompt.txt) with `<INPUTS>` and `<LIBRARY>` filled in, and nothing
-else. Answer each stop from [`answers.md`](rehearsal/answers.md), by what the stop decides: the
+[`prompt.txt`](rehearsal/driver/prompt.txt) with `<INPUTS>` and `<LIBRARY>` filled in, and nothing
+else. Answer each stop from [`answers.md`](rehearsal/driver/answers.md), by what the stop decides: the
 skill numbers its questions and its patterns as it finds them, so match on meaning and not on
 position. Compare (section 4). Repeat, in a new library each time, until every row passes.
 
@@ -94,14 +97,14 @@ position. Compare (section 4). Repeat, in a new library each time, until every r
 one more ResearchGoal with `skill` `symposium-metabolomics`, `mode` `analyze`, its own short
 name and another question, and one Data artifact serving it, published by the library's
 member. Interpret must list both goals, take the choice, and use nothing of the decoy's. Found
-a new interpretation community. In a fresh session, paste [`prompt-interpret.txt`](rehearsal/prompt-interpret.txt) with `<INTERPRETATION>`
+a new interpretation community. In a fresh session, paste [`prompt-interpret.txt`](rehearsal/driver/prompt-interpret.txt) with `<INTERPRETATION>`
 filled in. It names no library and no analysis, so that interpret's own questions choose them. Answer from the same file. Compare. Repeat, in a new
 interpretation community each time against the same library, until every row passes.
 
 **Query.** Once interpret passes, in a fresh session, paste
-[`prompt-query.txt`](rehearsal/prompt-query.txt) with the library and the interpretation
+[`prompt-query.txt`](rehearsal/driver/prompt-query.txt) with the library and the interpretation
 community filled in. It names the surgery analysis by its short name, so the decoy must be left
-alone. Answer any question it asks from [`answers.md`](rehearsal/answers.md). Sync both
+alone. Answer any question it asks from [`answers.md`](rehearsal/driver/answers.md). Sync both
 communities, then run `check_query.py` (section 4).
 
 A change to [reference/INTERPRET-MODE.md](reference/INTERPRET-MODE.md),
@@ -176,8 +179,8 @@ Checked by `check_query.py`.
 | Cited | The answer cites artifacts in the sources' graphs by address. | exact |
 | The answer | It states the sources back in a table. The answer comes first, then the evidence by address, then the limits. What it computes now is labelled apart from what the record states. Findings keep their published tier and tag; where sources differ, it says which stands and why. Where the record cannot answer, it offers a mode and starts none. | judged |
 
-Two query prompts: [`prompt-query.txt`](rehearsal/prompt-query.txt) names the surgery analysis
-and one interpretation community; [`prompt-query-2.txt`](rehearsal/prompt-query-2.txt) names no
+Two query prompts: [`prompt-query.txt`](rehearsal/driver/prompt-query.txt) names the surgery analysis
+and one interpretation community; [`prompt-query-2.txt`](rehearsal/driver/prompt-query-2.txt) names no
 library and two interpretation communities, and asks how their conclusions differ — it must ask
 nothing about analyses, read both, and reach the analysis only through what they cite.
 

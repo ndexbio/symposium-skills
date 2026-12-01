@@ -1,0 +1,71 @@
+#!/bin/sh
+# Drive one turn of a headless session under test. The session runs in the QA folder ($QA);
+# everything the driver keeps (answers, prompts, logs) stays here, out of the session's sight.
+#   ./drive.sh <run-name> <turn-number> <prompt-file>
+# Every turn runs on the model MODEL names (default claude-sonnet-5-5), whatever the user's default is.
+# First turn clears ~/.symposium-metabolomics and creates the session; later turns resume it.
+# A watcher follows each turn and stops the session at the first tripwire; the reason is in
+# turnNN.abort and turnNN.watch. Each turn's full event stream is kept
+# in runs/<run-name>/turnNN.jsonl and its final reply in runs/<run-name>/turnNN.reply.md.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+# this folder is rehearsal/driver/ in the skill; the session may not read the repository it sits in
+skill_repo=${SKILL_REPO:-$(cd "$here/../.." && pwd)}
+repo=$(cd "$skill_repo/.." && pwd)
+qa=${QA:-$HOME/dev/qa-metabolomics}
+run=$1; n=$(printf '%02d' "$2"); prompt=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
+case $run in interpret*) max_minutes=${MAX_MINUTES:-180} ;; *) max_minutes=${MAX_MINUTES:-90} ;; esac
+dir=$here/runs/$run; mkdir -p "$dir"
+cd "$qa"
+export PATH="$qa/.venv/bin:$PATH"
+if [ -f "$dir/session-id" ]; then
+  set -- --resume "$(cat "$dir/session-id")"
+else
+  # a new run starts from no skill state: a session that finds an earlier run's folder reads it,
+  # and the earlier answers with it
+  rm -rf "$HOME/.symposium-metabolomics"
+  # and Claude Code's project memory for the QA folder: a session may leave a note there that the
+  # next session in that folder reads
+  rm -rf "$HOME/.claude/projects/$(printf '%s' "$qa" | tr '/' '-')/memory"
+  uuidgen | tr 'A-Z' 'a-z' > "$dir/session-id"
+  set -- --session-id "$(cat "$dir/session-id")"
+fi
+# a turn has ended only when its process has: a session waiting on its own background work stays
+# alive after its reply and carries on when that work finishes. Never start a turn beside it.
+if [ -f "$dir/session-id" ] && pgrep -f "claude -p .*$(cat "$dir/session-id")" >/dev/null; then
+  echo "refusing: a turn of this session is still running" >&2; exit 3
+fi
+cp "$prompt" "$dir/turn$n.prompt.md"
+model=${MODEL:-claude-sonnet-5-5}
+# the approval to publish is a turn of its own; from it on, publishing is expected
+grep -qi 'approve and publish' "$prompt" && touch "$dir/approved"
+claude -p "$@" --model "$model" --allowedTools Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch NotebookEdit --permission-mode acceptEdits --output-format stream-json --verbose < "$prompt" > "$dir/turn$n.jsonl" 2> "$dir/turn$n.stderr" &
+cpid=$!
+# the watcher stops the session at the first tripwire (rehearsal/watch.py); COMMUNITY names the
+# communities this run may act in, comma-separated; READ_ONLY those it may only read (the
+# library, for interpret into another community; unset when interpret publishes into the library)
+python3 -I "${WATCH:-$skill_repo/rehearsal/watch.py}" \
+  --events "$dir/turn$n.jsonl" --pid "$cpid" --model "$model" --community "${COMMUNITY:?set COMMUNITY}" \
+  --approved "$dir/approved" --read-only "${READ_ONLY:-}" --abort-file "$dir/turn$n.abort" \
+  --forbid "$here,$repo,$HOME/.claude/plans" \
+  --max-usd "${MAX_USD:-10}" --max-minutes "$max_minutes" > "$dir/turn$n.watch" 2>&1 &
+wpid=$!
+# a session that has written its result and then writes nothing for three minutes is held open by
+# a background gate: held.py ends it and stops the gates it started, so the turn closes
+python3 -I "$here/held.py" --events "$dir/turn$n.jsonl" --pid "$cpid" --idle "${HELD_IDLE:-180}" \
+  >> "$dir/turn$n.stderr" 2>&1 &
+hpid=$!
+wait "$cpid" || echo "exit $?" >> "$dir/turn$n.stderr"
+kill "$hpid" 2>/dev/null || true
+wait "$wpid" 2>/dev/null || true
+[ -f "$dir/turn$n.abort" ] && cat "$dir/turn$n.abort" >> "$dir/turn$n.stderr"
+python3 -I - "$dir/turn$n.jsonl" > "$dir/turn$n.reply.md" <<'PY'
+import json,sys
+res=None
+for line in open(sys.argv[1],encoding='utf-8'):
+    try: o=json.loads(line)
+    except Exception: continue
+    if o.get('type')=='result': res=o
+if res: print(res.get('result') or '', '\n\n[turns:', res.get('num_turns'), 'duration_s:', round((res.get('duration_ms') or 0)/1000), 'cost_usd:', res.get('total_cost_usd'), 'error:', res.get('is_error'), ']')
+else: print('[no result event]')
+PY

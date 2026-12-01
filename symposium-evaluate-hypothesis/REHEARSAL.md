@@ -3,7 +3,8 @@
 What a correct run looks like, end to end.
 
 This is the baseline a change to this skill's prose is read against. A run is driven from the
-driver folder `~/dev/qa-evaluate-hypothesis-driver`, kept out of the session's sight: its
+driver folder [`rehearsal/driver/`](rehearsal/driver/README.md), kept out of the session's sight; its
+README says how to drive a run. Its
 `drive.sh` runs a **fresh** headless session in the QA folder `~/dev/qa-evaluate-hypothesis` on
 `claude-sonnet-5-5`, sends the prompt below and then each answer from its `answers.md`, and runs
 this skill's `rehearsal/watch.py`, which stops the session at its first fault. Between turns,
@@ -25,7 +26,7 @@ Symposium's own documentation is part of what this rehearsal tests.
 | Symposium's local data server, running | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8790/v1/communities` prints `401` |
 | The Symposium skill installed | `ls ~/.claude/skills/symposium/SKILL.md` |
 | This skill and the curation skill installed in the QA folder | `ls ~/dev/qa-evaluate-hypothesis/.claude/skills/` lists both; the driver's `deploy.sh` installs them, each from its built zip |
-| The driver folder | `ls ~/dev/qa-evaluate-hypothesis-driver/drive.sh ~/dev/qa-evaluate-hypothesis-driver/answers.md` |
+| The driver folder | `ls rehearsal/driver/drive.sh rehearsal/driver/answers.md` |
 | Network access | the corpus runs query public indexes; the evaluations need none beyond the data server |
 
 ## 2. The runs

@@ -1,0 +1,10 @@
+numpy
+pandas
+scipy>=1.10
+matplotlib
+statsmodels
+scikit-learn
+openpyxl
+networkx
+reportlab
+pypdf

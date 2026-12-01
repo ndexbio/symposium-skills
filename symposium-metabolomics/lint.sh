@@ -82,7 +82,7 @@ fi
 # them from SKILL.md or README.md resolves here and dangles for everyone who
 # installed the release.
 
-for doc in $(find . -name '*.md' -not -path './dist/*' | sed 's|^\./||' | LC_ALL=C sort); do
+for doc in $(find . -name '*.md' -not -path './dist/*' -not -path './rehearsal/driver/runs/*' | sed 's|^\./||' | LC_ALL=C sort); do
 	dir=$(dirname "$doc")
 	# Markdown inline links, minus absolute URLs and pure anchors.
 	targets=$(sed -n 's/.*](\([^)#][^)]*\)).*/\1/p' "$doc" |
