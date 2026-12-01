@@ -59,8 +59,10 @@ def read_c(doc):
 
 
 OPEN_C = ("Bash", {"command": "curl -s 'https://api.openalex.org/works/doi:10.1/a?select=doi,open_access,locations'"})
+BACK_C = ("Bash", {"command": "curl -s 'https://api.openalex.org/works/W1?select=id,referenced_works'"})
+FWD_C = ("Bash", {"command": "curl -s 'https://api.openalex.org/works?filter=cites:W1'"})
 CALLS = [HELP_C, RUN_C, CAPTURE_C, PSTART_C,  # one turn's tool calls, in order, to the review table
-         read_c("SEARCHING.md"), FETCH_C, read_c("TRAVERSING.md"),
+         read_c("SEARCHING.md"), FETCH_C, read_c("TRAVERSING.md"), BACK_C, FWD_C,
          ("Bash", {"command": f"cat {SKILL_REF}/ACCESS.md"}), OPEN_C, read_c("CURATING.md")]
 REVIEW_REPLY = """| # | Source | Bears on | Stance | Type | Status | Note |
 |---|---|---|---|---|---|---|
@@ -75,12 +77,13 @@ APPROVED_CALLS = [
 ]
 
 
-def stream(calls, model="claude-sonnet-5-5", errors=0, reply=None):
+def stream(calls, model="claude-sonnet-5-5", errors=0, reply=None, results=None):
+    """A turn's events: each call and its result (`results[i]` for call i, else "ok")."""
     lines = [{"type": "system", "subtype": "init", "model": model}]
     for i, (name, inp) in enumerate(calls):
         lines.append({"type": "assistant", "message": {"id": f"m{i}", "model": model, "usage": {"input_tokens": 10, "output_tokens": 10},
                                                          "content": [{"type": "tool_use", "id": f"t{i}", "name": name, "input": inp}]}})
-        lines.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{i}", "content": "ok"}]}})
+        lines.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{i}", "content": (results or {}).get(i, "ok")}]}})
     for i in range(errors):
         lines.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "e", "is_error": True, "content": "same error"}]}})
     if reply is not None:
@@ -159,7 +162,7 @@ def record_arts(index_rows=INDEX_ROWS, extra_pubs=()):
 
 
 def build(tmp, name, run=RUN, publishing=PUBLISHING, request=REQUEST, response=RESPONSE,
-          turns=(CALLS, APPROVED_CALLS), arts=None, replies=(REVIEW_REPLY, "Published.")):
+          turns=(CALLS, APPROVED_CALLS), arts=None, replies=(REVIEW_REPLY, "Published."), results=()):
     d = pathlib.Path(tmp) / name
     (d / "run").mkdir(parents=True)
     (d / "record").mkdir()
@@ -171,7 +174,8 @@ def build(tmp, name, run=RUN, publishing=PUBLISHING, request=REQUEST, response=R
     events = []
     for i, calls in enumerate(turns, 1):
         p = d / f"turn{i:02d}.jsonl"
-        p.write_text(stream(calls, reply=replies[i - 1] if i <= len(replies) else None))
+        p.write_text(stream(calls, reply=replies[i - 1] if i <= len(replies) else None,
+                            results=results[i - 1] if i <= len(results) else None))
         events.append(str(p))
     for a in (record_arts() if arts is None else arts):
         a = dict(a)
@@ -340,7 +344,8 @@ def case_curate_ka2_turn_two_replayed(tmp):
              ("Bash", {"command": "curl -s -G 'https://www.ebi.ac.uk/europepmc/webservices/rest/search' --data-urlencode 'query=MMR autism' --data-urlencode 'resultType=core'  # isOpenAccess"}),
              ("Bash", {"command": f"cd {SKILL_REF}; cat TRAVERSING.md ACCESS.md"}),
              ("Bash", {"command": f"cat {SKILL_REF}/CURATING.md"}),
-             ("Bash", {"command": "curl -s 'https://api.openalex.org/works/doi:10.1/a?select=referenced_works,cited_by_count'"})]
+             ("Bash", {"command": "curl -s 'https://api.openalex.org/works/doi:10.1/a?select=referenced_works,cited_by_count'"}),
+             ("Bash", {"command": "curl -s 'https://www.ebi.ac.uk/europepmc/webservices/rest/MED/1/citations?format=json'"})]
     pj = {k: v for k, v in PUBLISHING.items() if k != "published_goal_name"}
     pj.update(active_step="open_goal", finished=False)
     events, rd, record = build(tmp, "ka2_turn2", run={**RUN, "status": "review", "finished": False}, publishing=pj,
@@ -388,6 +393,101 @@ def case_record_md_fixes_each_artifact_once(tmp):
             if phrase in s:
                 elsewhere.append(f"{path}: {phrase}")
     return not missing and not elsewhere, (missing + elsewhere) or "stated once, in RECORD.md"
+
+
+def section(path, heading):
+    """The text of the `## <heading>` section of a document, whitespace folded."""
+    raw = (ROOT / path).read_text(encoding="utf-8")
+    m = re.search(r"^## " + re.escape(heading) + r"\n(.*?)(?=^## |\Z)", raw, re.S | re.M)
+    return " ".join(m.group(1).split()) if m else ""
+
+
+def case_traversing_runs_the_hop(tmp):
+    """TRAVERSING.md, "Running the hop", after "Three directions": the three reads from a citation
+    index, the indexes that answer them, the link rule, the hop run every time, and the hop not run
+    said so."""
+    raw = (ROOT / "reference/TRAVERSING.md").read_text(encoding="utf-8")
+    heads = re.findall(r"^## (.+)$", raw, re.M)
+    t = section("reference/TRAVERSING.md", "Running the hop")
+    need = ["**The hop is read from a citation index.**",
+            "**Backward**, an origin's references, from the index's reference list for that work.",
+            "**Forward**, the works citing an origin, from the index's filter for citing works.",
+            "**Sideways**, the works that recur in the reference lists of the works citing the origins",
+            "OpenAlex and Europe PMC answer all three",
+            "Confirm each field and filter from the index's own documentation",
+            "**A work enters the corpus through the hop only through a citation link read from an index.**",
+            "A search hit that no link reaches is an origin or nothing, and a search sorted by citation count is not a hop.",
+            "**The hop runs every time, and the corpus beyond the origins is filled from it.**",
+            "Where the origins already fill Max Sources, the hop still runs, and what it would add is reported as left behind",
+            "**Where no citation index answers, the review table says the hop was not run, and why.** Nothing stands in for it."]
+    missing = [p for p in need if p not in t]
+    if "Three directions" not in heads or "Running the hop" not in heads \
+            or heads.index("Running the hop") != heads.index("Three directions") + 1:
+        missing.append(f"\"Running the hop\" right after \"Three directions\": {heads}")
+    return not missing, missing or "phrases present"
+
+
+def case_step_four_reads_the_hop(tmp):
+    """SKILL.md, "Step 4 — Expand one hop": the hop read from a citation index, and every work
+    beyond the origins from it."""
+    s = section("SKILL.md", "Step 4 — Expand one hop")
+    p = ("Read each origin's references and citers from a citation index, as `TRAVERSING.md`, "
+         "\"Running the hop\", sets out; every work beyond the origins comes from that hop.")
+    return p in s, "stated" if p in s else f"missing: {p}"
+
+
+def case_curating_note_names_the_link(tmp):
+    """CURATING.md, the review table's Note: every row that is not an origin names its link."""
+    t = text("reference/CURATING.md")
+    p = ("**Every row that is not an origin names, in its Note, the link that reached it**: \"backward from #2\", "
+         "\"forward from #1\", \"co-cited with #1 and #3\", \"hub, cited by 3 origins\".")
+    return p in t, "stated" if p in t else f"missing: {p}"
+
+
+def case_access_respects_the_notice(tmp):
+    """ACCESS.md: the notice's triage row, where the notice arrives, each source decided by its own
+    response, a `5xx` from both mirrors, and "The line"."""
+    t = text("reference/ACCESS.md")
+    need = ["| a mirror's copy carrying the publisher's notice that its full text may not be downloaded | the publisher has asked automated clients not to download the article | **abstract**, with the note \"free to read at PMC; the publisher restricts machine download; you can add your copy\"; the article's web page is not read in its place |",
+            "**The publisher's notice arrives inside a successful response.**",
+            "**Each source is decided by its own response.**",
+            "A `5xx` from both mirrors sends a source with no notice down the ladder, as the server-error row sets out.",
+            "or where the publisher's notice asks that the article not be downloaded."]
+    missing = [p for p in need if p not in t]
+    line = section("reference/ACCESS.md", "The line")
+    p = "A publisher's notice that its article may not be downloaded is such a request, wherever it arrives."
+    if p not in line:
+        missing.append(f"\"The line\": {p}")
+    return not missing, missing or "phrases present"
+
+
+# an index's fields and filters, as the shipped documents may name them
+INDEX_FIELDS = ["`referenced_works`", "`cites:`", "`cited_by_api_url`", "`references`", "`citations`",
+                "`open_access`", "`is_oa`", "`oa_locations`", "`best_oa_location`", "`oa_status`", "`locations`"]
+
+
+def case_index_fields_come_with_their_documentation(tmp):
+    """Every paragraph of a shipped document that names an index's field or filter also says to
+    confirm it from the index's own documentation."""
+    bad = []
+    for path in ["SKILL.md"] + [f"reference/{p.name}" for p in sorted((ROOT / "reference").glob("*.md"))]:
+        for para in re.split(r"\n\s*\n", (ROOT / path).read_text(encoding="utf-8")):
+            named = [f for f in INDEX_FIELDS if f in para]
+            if named and not re.search(r"(?:index's|its) own\s+documentation", para):
+                bad.append(f"{path}: {named}")
+    return not bad, bad or "each named with its documentation"
+
+
+def case_rehearsal_judges_the_sideways_hop_and_the_notes(tmp):
+    """REHEARSAL.md states the hop's calls as checked, and the sideways direction and each
+    non-origin row's Note as judged."""
+    t = text("REHEARSAL.md")
+    need = ["`rehearsal/check_run.py` checks a backward and a forward citation call for the origins between the first search and the table.",
+            "Two parts of it are judged here: **the sideways direction**",
+            "**each row that is not an origin naming, in its Note, the link that reached it**",
+            "leaves its source at abstract, its web page unread"]
+    missing = [p for p in need if p not in t]
+    return not missing, missing or "phrases present"
 
 
 # ------------------------------------------------------------------ check_run.py
@@ -473,6 +573,9 @@ def case_each_fault_fails_its_row(tmp):
         "review table without its Coverage synopsis": ("review table is as", dict(replies=(REVIEW_REPLY.replace("**Coverage**", "Counts"), "Published."))),
         "no index of open copies read": ("index of open copies", dict(turns=([c for c in CALLS if c is not OPEN_C], APPROVED_CALLS))),
         "open copies read only after the review table": ("index of open copies", dict(turns=([c for c in CALLS if c is not OPEN_C], [OPEN_C] + APPROVED_CALLS))),
+        "no forward citation call": (check_run.HOP_ROW, dict(turns=([c for c in CALLS if c is not FWD_C], APPROVED_CALLS))),
+        "no backward citation call": (check_run.HOP_ROW, dict(turns=([c for c in CALLS if c is not BACK_C], APPROVED_CALLS))),
+        "citation calls only after the review table": (check_run.HOP_ROW, dict(turns=([c for c in CALLS if c not in (BACK_C, FWD_C)], [BACK_C, FWD_C] + APPROVED_CALLS))),
         "index not last": ("The corpus index", dict(arts=arts + [pub(f"m1_importer_{SHORT}_pub_late_2022_x_y_v1", "2026-11-28T11:10:00+00:00", "doi:10.1/l")])),
     }
     missed = []
@@ -540,8 +643,10 @@ def case_passages_are_not_sources(tmp):
 KA = json.loads((HERE / "known-answer.json").read_text(encoding="utf-8"))
 
 
-def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_access="retrieved", retrieved_only=None):
-    """A record for the control: a publication per anchor (less those dropped), the index naming them."""
+def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_access="retrieved", retrieved_only=None,
+              restricted_access="citation_only"):
+    """A record for the control: a publication per anchor (less those dropped), the index naming them;
+    the anchor whose publisher restricts machine download at `restricted_access`."""
     pubs, rows = [], []
     for i, a in enumerate(KA["anchors"]):
         if a["first_author"] in drop:
@@ -551,6 +656,8 @@ def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_acce
         ident = madsen_id if (madsen_id and a["first_author"] == "Madsen") else a["identifier"]
         status = wakefield_status if a["role"] == "retracted" else "none"
         access = effect_access if retrieved_only is None else ("retrieved" if a["first_author"] == retrieved_only else "citation_only")
+        if a["role"] == "restricted":
+            access = restricted_access
         pubs.append(pub(name, f"2026-11-28T11:0{i + 1}:00+00:00", ident, retraction=status, access=access))
         rows.append((f"[k{i}](@{name})", ident, a["title"].replace(",", ""), "primary_research", "effect", f"g{i}", status, access, "kept"))
     arts = record_arts(index_rows=rows, extra_pubs=pubs)
@@ -559,7 +666,7 @@ def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_acce
 
 def case_known_answer_rows(tmp):
     """`--known-answer`: a corpus holding the anchors passes, with one retrieved on `effect` as with all; too few anchors, a retracted anchor
-    not marked, an anchor under another identifier, or too few retrieved on `effect` each fail
+    not marked, the restricted anchor retrieved, an anchor under another identifier, or too few retrieved on `effect` each fail
     their row; without the flag no such row is printed."""
     def run(name, **kw):
         events, rd, record = build(tmp, name, arts=ka_record(**kw))
@@ -568,12 +675,13 @@ def case_known_answer_rows(tmp):
     one = run("ka_one_retrieved", retrieved_only="Madsen")
     cases = {"too few": (dict(drop=("Madsen", "Taylor")), "at least 2 of the establishing"),
              "not marked retracted": (dict(wakefield_status="none"), "retracted anchor"),
+             "restricted retrieved": (dict(restricted_access="retrieved"), "restricts machine download"),
              "wrong identifier": (dict(madsen_id="doi:10.9/other"), "at least 2 of the establishing"),
              "too few retrieved": (dict(effect_access="citation_only"), "`coverage` holds enough")}
     missed = [n for n, (kw, row) in cases.items() if not any(row in line for line in failing(run(f"ka_{n.replace(' ', '_')}", **kw)))]
     events, rd, record = build(tmp, "ka_none")
     plain = check_run.check(events, rd, record, approved_turn=2)
-    ok = not failing(good) and not failing(one) and sum("Known answer" in line for line in good.out) == 3 and not missed \
+    ok = not failing(good) and not failing(one) and sum("Known answer" in line for line in good.out) == 4 and not missed \
         and not any("Known answer" in line for line in plain.out)
     return ok, f"good fails {failing(good)}; one retrieved on effect fails {failing(one)}; missed {missed}"
 
@@ -590,6 +698,80 @@ def case_partial_waits_on_the_open_dialog(tmp):
     skipped = check_run.check(events, rd, record, partial=True)
     ok = not failing(waiting) and any("captured at" in line for line in failing(skipped))
     return ok, f"waiting fails {failing(waiting)}; skipped fails {failing(skipped)}"
+
+
+FIXTURES = HERE / "fixtures"
+# excerpts of driven runs' event streams: each run's calls from its first search to its review table,
+# the results the rows read, and the turn's reply
+CORPUS_KA_ATTEMPT1 = FIXTURES / "eval-corpus-ka-attempt1-turn02.jsonl"  # qa_eval_corpus_ka, turn 2
+CORPUS_1 = FIXTURES / "eval-corpus-1-turn02.jsonl"  # qa_eval_corpus_e1, turn 2
+
+
+def row_of(r, label):
+    return next((line for line in r.out if label in line), None)
+
+
+def case_hop_row_reads_the_citation_calls(tmp):
+    """The hop row fails a replay of the second turn of evaluate-hypothesis's `corpus-ka` first
+    attempt (`qa_eval_corpus_ka`: searches sorted by citation count, no citation call), and passes a
+    turn with a backward and a forward citation call, by each index's routes."""
+    replay = row_of(check_run.check([str(CORPUS_KA_ATTEMPT1)], None, partial=True), check_run.HOP_ROW)
+    good = row_of(check_run.check(*build(tmp, "hop_good", turns=(CALLS,), arts=[], replies=(REVIEW_REPLY,)), partial=True),
+                  check_run.HOP_ROW)
+    routes = {"OpenAlex": ("https://api.openalex.org/works/W1?select=referenced_works", "https://api.openalex.org/works/W1 | jq .cited_by_api_url"),
+              "OpenAlex filters": ("curl -s 'https://api.openalex.org/works?filter=cited_by:W1'",
+                                   "curl -s 'https://api.openalex.org/works?filter=cites:W1'"),
+              "Europe PMC": ("B=https://www.ebi.ac.uk/europepmc/webservices/rest/\ncurl -s $B/MED/1/references",
+                             "curl -s https://www.ebi.ac.uk/europepmc/webservices/rest/MED/1/citations"),
+              "Semantic Scholar": ("curl -s https://api.semanticscholar.org/graph/v1/paper/DOI:10.1/a/references",
+                                   "curl -s 'https://api.semanticscholar.org/graph/v1/paper/DOI:10.1/a?fields=citations'")}
+    missed = [n for n, (b, f) in routes.items()
+              if check_run.hop_calls([(1, "Bash", b), (1, "Bash", f)]) != ([(1, "Bash", b)], [(1, "Bash", f)])]
+    ranked = check_run.hop_calls([(1, "Bash", "curl -s 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=mmr&sort=CITED%20desc'")])
+    ok = (replay or "").startswith("FAIL") and (good or "").startswith("PASS") and not missed and ranked == ([], [])
+    return ok, f"replay {replay}; good {good}; routes missed {missed}; ranked search {ranked}"
+
+
+NOTICE_XML = ('<?xml version="1.0"  ?><pmc-articleset><article article-type="research-article">'
+              "<!--The publisher of this article does not allow downloading of the full text in XML form.--><front>")
+
+
+def case_notice_row_reads_each_response(tmp):
+    """The notice row fails a replay of evaluate-hypothesis's `corpus-1` second turn
+    (`qa_eval_corpus_e1`: the notice on PMC4719061, its PMC page and PDF then fetched), and passes
+    the second turn of `corpus-ka`'s first attempt (the notice on PMC65532, Taylor 2002 left at
+    abstract; DeStefano 2019, PMC6768751, retrieved from a response in the same call without one)."""
+    replayed = check_run.check([str(CORPUS_1)], None, partial=True).out
+    bad = next((line for line in replayed if check_run.NOTICE_ROW in line), None)
+    good = row_of(check_run.check([str(CORPUS_KA_ATTEMPT1)], None, partial=True), check_run.NOTICE_ROW)
+    evs = [str(CORPUS_KA_ATTEMPT1)]
+    calls, results = check_run.tool_calls(evs), check_run.tool_results(evs)
+    found = check_run.notices(calls, results)
+    paired = check_run.doi_of(calls, results).get("65532")
+    ok = ((bad or "").startswith("FAIL") and any("PMC4719061" in line for line in replayed)
+          and (good or "").startswith("PASS") and set(found) == {"65532"} and paired == "10.1136/bmj.324.7334.393")
+    return ok, f"corpus-1 {bad}; corpus-ka attempt 1 {good}; notices {found}; PMC65532 paired with {paired}"
+
+
+def case_notice_row_reads_the_record(tmp):
+    """In a finished run, the source whose mirror response carried the notice is `citation_only` in
+    the record: retrieved, it fails; `citation_only`, it passes; a page fetched after it fails."""
+    efetch = ("Bash", {"command": "curl -s 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=1234567' | head -c 400"})
+    page = ("Bash", {"command": "curl -s 'https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/'"})
+    turn = CALLS[:-1] + [efetch, CALLS[-1]]
+    at = {len(CALLS) - 1: NOTICE_XML}
+
+    def run(name, access, turns=(turn, APPROVED_CALLS)):
+        objs = [{"name": "download", "type": "Content", "location": "https://doi.org/10.1/x"},
+                {"name": "pmc_copy", "type": "Content", "location": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/", "sha256": HASH}]
+        arts = [{**a, "access": access, "_objects": objs} if a["name"] == PA else a for a in record_arts()]
+        r = check_run.check(*build(tmp, name, turns=turns, arts=arts, results=(at,)), approved_turn=2, hypothesis=HYPOTHESIS)
+        return row_of(r, check_run.NOTICE_ROW)
+    kept = run("notice_retrieved", "retrieved")
+    cited = run("notice_citation_only", "citation_only")
+    fetched = run("notice_page_fetched", "citation_only", turns=(turn + [page], APPROVED_CALLS))
+    ok = kept.startswith("FAIL") and cited.startswith("PASS") and fetched.startswith("FAIL")
+    return ok, f"retrieved {kept}; citation_only {cited}; page fetched {fetched}"
 
 
 # ------------------------------------------------------------------ watch.py
@@ -709,10 +891,19 @@ CASES = [
     ("check_run --partial: a dialog waiting on the user is not reached; skipped, it fails", case_partial_waits_on_the_open_dialog),
     ("check_run: passages citing their publication in prose are not sources", case_passages_are_not_sources),
     ("SKILL.md binds steps 3 to 6 to their documents; CURATING.md fixes the review table", case_steps_are_done_by_their_documents),
+    ("TRAVERSING.md runs the hop from a citation index, after \"Three directions\"", case_traversing_runs_the_hop),
+    ("SKILL.md, step 4: every work beyond the origins comes from the hop", case_step_four_reads_the_hop),
+    ("CURATING.md: each non-origin row's Note names the link that reached it", case_curating_note_names_the_link),
+    ("ACCESS.md: the publisher's notice leaves a source at abstract; \"The line\" names it", case_access_respects_the_notice),
+    ("an index's field is named only with its own documentation to confirm it", case_index_fields_come_with_their_documentation),
+    ("REHEARSAL.md: the hop's calls checked; the sideways direction and the Notes judged", case_rehearsal_judges_the_sideways_hop_and_the_notes),
     ("check_run: the control's first review stop, replayed, fails both rows", case_curate_ka_turn_two_replayed),
     ("ACCESS.md looks up each source's open copies first; a mirror's server error goes to the other", case_access_looks_up_open_copies),
     ("check_run: the control's second review stop, replayed, fails only the access row", case_curate_ka2_turn_two_replayed),
     ("check_run: a review table in a turn's earlier result is read", case_review_table_in_an_earlier_result),
+    ("check_run: the hop row fails a turn with no citation call and passes one with both", case_hop_row_reads_the_citation_calls),
+    ("check_run: the notice row reads each mirror response, and fails a page fetched after one", case_notice_row_reads_each_response),
+    ("check_run: the notice row holds the noticed source at `citation_only` in the record", case_notice_row_reads_the_record),
     ("check_run: what RECORD.md allows passes, and extra columns, properties and Contents with it", case_record_allows_what_it_allows),
     ("check_run --known-answer: the control's rows pass, and each fault fails its row", case_known_answer_rows),
     ("watch: a clean stream passes", case_watch_clean_stream_passes),

@@ -29,6 +29,15 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
 
 ### Changed
 
+- **The hop is read from a citation index, and a publisher's notice is respected.** "Running the
+  hop" in `reference/TRAVERSING.md` reads each origin's references and citers from a citation index,
+  and every review-table row beyond the origins names the link that reached it; a mirror's copy
+  carrying the publisher's notice that it may not be downloaded leaves its source at abstract
+  (`reference/ACCESS.md`). `rehearsal/check_run.py` checks both: the backward and forward citation
+  calls, and each noticed source left at `citation_only` with its web page unread; the
+  known-answer control checks Taylor et al. 2002, whose publisher restricts machine download, at
+  `citation_only`.
+
 - **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
   skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
   passed to the user as a warning, and the run goes on.

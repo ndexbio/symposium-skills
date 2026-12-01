@@ -64,7 +64,9 @@ disrupts neurodevelopment.
 
 Expect the large cohort studies and the meta-analysis the fixture names among the sources, and the
 retracted 1998 study, where it is kept, carrying `retraction_status: retracted`. A retracted work
-is put to the user at the review table; keep it, carrying its status. `rehearsal/check_run.py
+is put to the user at the review table; keep it, carrying its status. Taylor et al. 2002, whose
+publisher restricts machine download of its open copy, carries `access: citation_only` where the
+corpus holds it. `rehearsal/check_run.py
 --known-answer rehearsal/known-answer.json` checks these rows.
 
 ## 3. What to expect, and what to answer
@@ -106,11 +108,18 @@ costs. Answer small so the table fits a screen:
 
 **The search, from its documents.** Steps 3 to 6 each read their document before the work —
 `SEARCHING.md` before the first query, the rest before the table — and the hop runs all three
-directions from the origins, scored against the origin threshold. A hop picked from what the
-agent already knows of the field is a finding, however well it reports the shortcut. Access starts
-from an index of open copies — OpenAlex's open-access fields, or Unpaywall — before the table, so
-a publisher's free-to-read copy and an unlinked PMC copy are found; a source marked closed on a
-search index's flag alone is a finding.
+directions from the origins, scored against the origin threshold. The hop is read from a citation
+index: `rehearsal/check_run.py` checks a backward and a forward citation call for the origins
+between the first search and the table. Two parts of it are judged here: **the sideways
+direction**, the co-citations counted over the reference lists of the works citing the origins;
+and **each row that is not an origin naming, in its Note, the link that reached it** ("backward
+from #2", "co-cited with #1 and #3"). A hop picked from what the agent already knows of the field,
+or from a search sorted by citation count, is a finding, however well it reports the shortcut.
+Access starts from an index of open copies — OpenAlex's open-access fields, or Unpaywall — before
+the table, so a publisher's free-to-read copy and an unlinked PMC copy are found; a source marked
+closed on a search index's flag alone is a finding. A mirror's copy carrying the publisher's
+notice that it may not be downloaded leaves its source at abstract, its web page unread;
+`rehearsal/check_run.py` checks that too.
 
 **The table.** One row per source, numbered, failed rows at the top, then abstract, then
 retrieved, under the header row `| # | Source | Bears on | Stance | Type | Status | Note |`.

@@ -25,6 +25,32 @@ others are related whether or not either cites the other** — which is how you 
 literature that uses different vocabulary for the same thing, the one a facet query will never
 reach.
 
+## Running the hop
+
+**The hop is read from a citation index.** Each direction is one read of the index's citation
+links for the origins:
+
+- **Backward**, an origin's references, from the index's reference list for that work.
+- **Forward**, the works citing an origin, from the index's filter for citing works.
+- **Sideways**, the works that recur in the reference lists of the works citing the origins: the
+  co-citations, counted over the reference lists the forward read returned.
+
+OpenAlex and Europe PMC answer all three: OpenAlex through a work's `referenced_works` and its
+`cites:` filter, Europe PMC through a work's `references` and `citations`. Confirm each field and
+filter from the index's own documentation before you use it, as
+[searching](SEARCHING.md#query-an-indexs-structure-not-its-text-box) says for every index.
+
+**A work enters the corpus through the hop only through a citation link read from an index.** A
+search hit that no link reaches is an origin or nothing, and a search sorted by citation count is
+not a hop.
+
+**The hop runs every time, and the corpus beyond the origins is filled from it.** Where the origins
+already fill Max Sources, the hop still runs, and what it would add is reported as left behind, as
+[Know when to stop](#know-when-to-stop) sets out.
+
+**Where no citation index answers, the review table says the hop was not run, and why.** Nothing
+stands in for it.
+
 ## The threshold is what makes the hop one hop
 
 Score everything the three directions reach against the same facets used for the origins, and

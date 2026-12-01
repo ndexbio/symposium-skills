@@ -148,6 +148,10 @@ Its header row is exactly this, so every run's table reads the same:
 author, year, short title); **Bears on** the clauses it speaks to; **Stance**, **Type** and
 **Status** as this document defines them; **Note** what the row needs said.
 
+**Every row that is not an origin names, in its Note, the link that reached it**: "backward from
+#2", "forward from #1", "co-cited with #1 and #3", "hub, cited by 3 origins". The link is the one
+[traversing](TRAVERSING.md#running-the-hop) read from the citation index.
+
 ### 2. The coverage synopsis
 
 A few lines under the table, headed **Coverage**:

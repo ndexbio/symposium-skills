@@ -20,8 +20,10 @@ answers. The fifth is a different object and is worth checking **even when the f
 answered**. The sixth is what you are left holding.
 
 **Look up each source's open copies first**, in an index that lists where a work can be read
-free: OpenAlex's `open_access` and the `locations` it marks `is_oa`, or Unpaywall's `oa_locations`.
-A search index's own open-access flag is not that list: it misses a publisher's free-to-read copy
+free: OpenAlex's `open_access` and the `locations` it marks `is_oa`, or Unpaywall's `oa_locations`,
+each field confirmed from the index's own documentation, as
+[searching](SEARCHING.md#query-an-indexs-structure-not-its-text-box) says for every index. A search
+index's own open-access flag is not that list: it misses a publisher's free-to-read copy
 and PMC copies it has not linked. Each copy the lookup lists counts at its rung: a free copy at the
 publisher at rung 1, a PMC copy at rung 2, a preprint at rung 3, a repository deposit at rung 4. A
 source is closed only where neither that lookup nor the PMC mirror holds a copy.
@@ -57,11 +59,22 @@ reason to skip its data availability statement.** Check this rung for every sour
 | `302` to a login or SSO host | account required | next rung |
 | `429`, or a `Retry-After` header | rate limited — the one temporary failure here | back off, honour the header, try again |
 | `5xx` from a mirror | the mirror failed, not the document | the other mirror (Europe PMC or NCBI's PMC), then the next rung |
+| a mirror's copy carrying the publisher's notice that its full text may not be downloaded | the publisher has asked automated clients not to download the article | **abstract**, with the note "free to read at PMC; the publisher restricts machine download; you can add your copy"; the article's web page is not read in its place |
 | `503`, a bot-mitigation interstitial, a captcha | the host is declining automated requests | leave that host alone, next rung |
 | a `robots.txt` exclusion covering the path | the host has asked you not to | next rung, or the host's own API |
 | `404` on a DOI | link rot | re-resolve through the DOI resolver and look for a replacement |
 | publisher HTML, or a PDF with a text layer | a document — **retrieved** | extract from it; [taking](TAKING.md) says how |
 | a PDF with no text layer | retrievable, not yet quotable | a rendering question for [taking](TAKING.md), not an access one |
+
+**The publisher's notice arrives inside a successful response.** NCBI's PMC copy of such an article
+answers `200` and opens with it, as a comment at the top of the XML: "The publisher of this article
+does not allow downloading of the full text in XML form." Read the head of every mirror response for
+it before counting the copy.
+
+**Each source is decided by its own response.** A notice bears on the article it arrived with, and
+on that article alone: a call that fetches several sources settles each from the response to its own
+request. A `5xx` from both mirrors sends a source with no notice down the ladder, as the
+server-error row sets out.
 
 ## The `200` is the trap
 
@@ -86,14 +99,15 @@ retrieved source**, and its passages are taken from it like any other's.
 Leaving such a source as a citation because its text arrived without structure empties the
 corpus for no reason the source gave. What the lack of structure costs is care in the rendering,
 and [taking](TAKING.md#rendering-from-html-or-a-flat-pdf) covers that. A source falls short of
-*retrieved* only where no rung answered, where the body was a wall, or where the copy holds no
-text at all.
+*retrieved* only where no rung answered, where the body was a wall, where the copy holds no
+text at all, or where the publisher's notice asks that the article not be downloaded.
 
 ## The line
 
 This skill reaches sources the way any reader without a subscription does. It uses the open
 copy, the mirror, the preprint, the author's deposit, the data, or the abstract — and where a host
-has asked automated clients to stay away, it stays away.
+has asked automated clients to stay away, it stays away. A publisher's notice that its article may
+not be downloaded is such a request, wherever it arrives.
 
 Credentials, institutional proxies, shared accounts and ways around bot mitigation are outside
 what it does, and automating someone's authenticated session is outside it too.

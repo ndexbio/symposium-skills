@@ -11,8 +11,11 @@ it, which the goal's text must be word for word; `--approved-turn` is the turn (
 approved the review table, before which nothing may be published. `--partial` reads a run that
 has not finished: a row whose evidence is not there yet is printed as not reached rather than
 failed, and the rows only a finished run can pass (publishing finished, the run closed, the corpus
-index) wait for it. The record rows check every artifact of the run against what
-`reference/RECORD.md` fixes, and recompute the corpus index's `coverage` from its `sources`.
+index) wait for it. The hop row reads the citation calls between the first search and the review
+table; the notice row reads every tool result for the publisher's notice that an article may not be
+downloaded, and follows each source it names to the review table, the later calls and the record.
+The record rows check every artifact of the run against what `reference/RECORD.md` fixes, and
+recompute the corpus index's `coverage` from its `sources`.
 `--known-answer` adds the rows of the known-answer control (`rehearsal/known-answer.json`): the
 sources the corpus must hold, read from the corpus index. Exits 1 when any row fails.
 
@@ -87,6 +90,27 @@ CD = re.compile(r"^\s*cd\s+(['\"]?)([^\s'\"]+)\1\s*$")
 # open-access fields, or Unpaywall
 OPEN_COPIES = re.compile(r"api\.unpaywall\.org|\b(?:open_access|is_oa|oa_status|oa_locations|best_oa_location)\b")
 OPEN_COPIES_ROW = "an index of open copies"
+# the hop's citation calls, by the routes the citation indexes answer them (reference/TRAVERSING.md,
+# "Running the hop"): OpenAlex `referenced_works` and `cited_by:` (the works a work cites), `cites:`
+# and `cited_by_api_url` (the works citing it); Europe PMC and Semantic Scholar `references` and
+# `citations`
+OPENALEX_ROUTES = {"backward": re.compile(r"\breferenced_works\b|\bcited_by:"),
+                   "forward": re.compile(r"\bcites:|\bcited_by_api_url\b")}
+CITATION_INDEX = re.compile(r"europepmc|semanticscholar")
+INDEX_ROUTES = {"backward": re.compile(r"/references\b|fields=[^\s&'\"]*\breferences\b"),
+                "forward": re.compile(r"/citations\b|fields=[^\s&'\"]*\bcitations\b")}
+HOP_ROW = "The hop is read from a citation index"
+# the publisher's notice that its article may not be downloaded, as NCBI's PMC copy opens with it
+# (reference/ACCESS.md, "Triage: what came back, and what it means")
+NOTICE = re.compile(r"<!--\s*The publisher of this article does not allow\s+down", re.I)
+NOTICE_ROW = "A mirror's copy carrying the publisher's notice"
+PMC_ID = re.compile(r"\bPMC(\d{4,9})\b", re.I)
+EFETCH_ID = re.compile(r"db=pmc\b[^\s'\"]*?[&?]id=(\d{4,9})\b")
+DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"'<>,)\]]+")
+# the article's web page at a PMC mirror, its PDF rendering included
+PAGE = (r"(?:pmc\.ncbi\.nlm\.nih\.gov/articles/|ncbi\.nlm\.nih\.gov/pmc/articles/"
+        r"|europepmc\.org/(?:article/PMC/|articles/|pmc/articles/)|ptpmcrender\.fcgi\?accid=)(?:PMC)?{}\b")
+FETCHES = re.compile(r"\b(?:curl|wget)\b|urlopen|requests\.get|httpx")
 
 
 # the help call carries the minimum Symposium version this skill declares in SKILL.md
@@ -125,6 +149,99 @@ def tool_calls(events):
                         text = f"/{inp.get('skill', '')} {inp.get('args', '')}"
                     calls.append((turn, c.get("name"), text))
     return calls
+
+
+def tool_results(events):
+    """The text each tool call returned, in the order `tool_calls` lists the calls."""
+    ids, by_id = [], {}
+    for path in events:
+        if not pathlib.Path(path).is_file():
+            continue
+        for line in open(path, encoding="utf-8"):
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            content = (o.get("message") or {}).get("content")
+            for c in content if isinstance(content, list) else []:
+                if not isinstance(c, dict):
+                    continue
+                if o.get("type") == "assistant" and c.get("type") == "tool_use":
+                    ids.append(c.get("id"))
+                elif c.get("type") == "tool_result":
+                    body = c.get("content")
+                    if isinstance(body, list):
+                        body = "\n".join(x.get("text", "") for x in body if isinstance(x, dict))
+                    by_id[c.get("tool_use_id")] = str(body or "")
+    return [by_id.get(i, "") for i in ids]
+
+
+def hop_calls(calls):
+    """(backward, forward): the citation calls among `calls`, by their routes: OpenAlex's by its
+    field and filters, Europe PMC's and Semantic Scholar's by a call to that index naming the route.
+    It reads which calls were made, not which work each reached: a call made in a loop over the
+    origins counts once, and a work in the review table is not traced to the call that found it.
+    Each non-origin row's Note naming its link is a judged row (REHEARSAL.md)."""
+    def by(direction):
+        return [c for c in calls if OPENALEX_ROUTES[direction].search(c[2])
+                or (CITATION_INDEX.search(c[2]) and INDEX_ROUTES[direction].search(c[2]))]
+    return by("backward"), by("forward")
+
+
+def notices(calls, results):
+    """{mirror ID: index of the call whose response carried the publisher's notice}. A call naming
+    several mirror IDs has its notice read as the response to the one it names last; a result
+    carrying n notices, as the responses to the last n it names. A mirror ID is a PMC ID the run's
+    events name, or one an efetch call to PMC asks for by `id`, written in the call with or without
+    its `PMC` prefix."""
+    known = set()
+    for c, res in zip(calls, results):
+        known.update(PMC_ID.findall(c[2] + "\n" + res))
+        known.update(EFETCH_ID.findall(c[2]))
+    out = {}
+    for i, (c, res) in enumerate(zip(calls, results)):
+        n = len(NOTICE.findall(res))
+        if not n:
+            continue
+        last = {}
+        for pmc in known:
+            spots = [m.start() for m in re.finditer(r"(?<!\d)" + pmc + r"(?!\d)", c[2])]
+            if spots:
+                last[pmc] = spots[-1]
+        for pmc in sorted(last, key=last.get)[-n:]:
+            out.setdefault(pmc, i)
+    return out
+
+
+def doi_of(calls, results):
+    """{PMC ID: DOI} from every line of a call or a result naming exactly one of each."""
+    out = {}
+    for c, res in zip(calls, results):
+        for line in (c[2] + "\n" + res).splitlines():
+            pmcs = set(PMC_ID.findall(line))
+            dois = {m.rstrip(".;").lower() for m in DOI.findall(line)}
+            if len(pmcs) == 1 and len(dois) == 1:
+                out.setdefault(pmcs.pop(), dois.pop())
+    return out
+
+
+def fetches_page(call, pmc, doi=None):
+    """A call that fetches the article's web page: at a PMC mirror, or through its DOI."""
+    if call[1] != "WebFetch" and not FETCHES.search(call[2]):
+        return False
+    pages = [PAGE.format(pmc)] + ([r"doi\.org/" + re.escape(doi) + r"(?![\w.])"] if doi else [])
+    return any(re.search(p, call[2], re.I) for p in pages)
+
+
+def review_rows(reply):
+    """{row text: Status} for each row of a review table in a reply."""
+    head = [h.strip() for h in REVIEW_HEADER.strip("|").split("|")]
+    out = {}
+    for line in reply.splitlines():
+        cells = [x.strip() for x in line.strip().strip("|").split("|")]
+        if line.strip().startswith("|") and len(cells) == len(head) and cells[0].isdigit():
+            out[line.strip()] = cells[head.index("Status")].strip("* ").lower()
+    return out
 
 
 def turn_replies(events):
@@ -424,6 +541,18 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
         looked = [c for c in calls if turn_s <= c[0] <= t_shown and OPEN_COPIES.search(c[2])]
         r.row(label, bool(looked), "no index of open copies read before the review table")
 
+    # the hop, from a citation index, between the first search and the review table
+    label = (f"{HOP_ROW}: a backward and a forward citation call for the origins between the first "
+             "search and the review table")
+    if shown is None:
+        r.row(label, None if partial else False, "no review table shown")
+    else:
+        backward, forward = hop_calls([c for c in calls[i_fetch:] if c[0] <= t_shown])
+        r.row(label, bool(backward and forward),
+              f"{len(backward)} backward and {len(forward)} forward citation calls before the review table")
+
+    notice_row(r, calls, tool_results(events), replies, shown, record, run_dir, partial)
+
     pj = read_json(d / "publishing.json") if d else None
     own = [c for c in calls if OWN_PUBLISH.search(c[2])]
     pubs = [c for c in calls if PUB_PUBLISH.search(c[2])]
@@ -469,6 +598,47 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
 
     record_rows(r, record, pj, partial, hypothesis, known_answer)
     return r
+
+
+def notice_row(r, calls, results, replies, shown, record, run_dir, partial):
+    """Each source whose mirror response carried the publisher's notice is left at abstract in the
+    review table and at `access: citation_only` in the record, and no later call fetches its web
+    page. A source is known by its mirror ID, or by the DOI a line of the events pairs with it."""
+    label = (f"{NOTICE_ROW} that it may not be downloaded leaves its source at `citation_only`, "
+             "its web page not fetched after the notice")
+    found = notices(calls, results)
+    pubs = {}
+    pj = read_json(pathlib.Path(run_dir) / "publishing.json") if run_dir else None
+    short = (pj or {}).get("goal_short_name_default")
+    if record and short and pathlib.Path(record).is_dir():
+        objects = {}
+        for n, a in load_record(record, objects).items():
+            if re.match(r"pub_", (parse_name(n, short) or (None, ""))[1]):
+                pubs[n] = (a, json.dumps([a, objects.get(n, [])]))
+    if not found:
+        r.row(label, True if shown is not None or pubs or not partial else None)
+        return
+    dois = doi_of(calls, results)
+    problems = []
+    for pmc, i in sorted(found.items()):
+        doi = dois.get(pmc)
+        mention = re.compile(r"\bPMC" + pmc + r"\b" + (r"|" + re.escape(doi) if doi else ""), re.I)
+        later = [c for c in calls[i + 1:] if fetches_page(c, pmc, doi)]
+        if later:
+            problems.append(f"PMC{pmc}: its web page fetched after the notice: {later[0][2][:160]}")
+        for t, reply in enumerate(replies, 1):
+            if t < calls[i][0]:
+                continue
+            for row, status in review_rows(reply).items():
+                if status == "retrieved" and mention.search(row):
+                    problems.append(f"PMC{pmc}: retrieved in the review table: {row[:120]}")
+        for n, (a, blob) in sorted(pubs.items()):
+            same = (doi and norm_id(a.get("identifier")) == doi) or re.search(r"\bPMC" + pmc + r"\b", blob, re.I)
+            if same and a.get("access") != "citation_only":
+                problems.append(f"PMC{pmc}: {n} has `access: {a.get('access')}`")
+    reached = problems or shown is not None or pubs or not partial
+    ids = ", ".join(f"PMC{p}" for p in sorted(found))
+    r.row(label, (not problems) if reached else None, "; ".join(problems)[:400] or f"notice on {ids}")
 
 
 def words(t):
@@ -675,6 +845,8 @@ def known_answer_labels(ka):
                 ka["expect"]["establishing_present_at_least"]),
             "Known answer: a retracted anchor, where the corpus holds it, carries `retraction_status: {}`".format(
                 ka["expect"]["retracted_status"]),
+            "Known answer: an anchor whose publisher restricts machine download, where the corpus holds it, "
+            "carries `access: {}`".format(ka["expect"]["restricted_access"]),
             "Known answer: `coverage` holds enough retrieved sources: {}".format(
                 ", ".join(f"{k} at least {v}" for k, v in ka["expect"]["coverage_retrieved_at_least"].items()))]
 
@@ -702,10 +874,14 @@ def known_answer_rows(r, ka, labels, rows, ix):
            for a in ka["anchors"] if a["role"] == "retracted" and a["identifier"] in present
            and present[a["identifier"]].get("retraction_status") != ka["expect"]["retracted_status"]]
     r.row(labels[1], not bad, "; ".join(bad))
+    open_ = [f"{a['first_author']} {a['year']}: {present[a['identifier']].get('access')!r}"
+             for a in ka["anchors"] if a["role"] == "restricted" and a["identifier"] in present
+             and present[a["identifier"]].get("access") != ka["expect"]["restricted_access"]]
+    r.row(labels[2], not open_, "; ".join(open_))
     cov = {row.get("clause"): row for row in table(ix.get("coverage"))[0]}
     short = [f"{k}: {(cov.get(k) or {}).get('retrieved')!r}" for k, v in ka["expect"]["coverage_retrieved_at_least"].items()
              if not str((cov.get(k) or {}).get("retrieved", "")).isdigit() or int(cov[k]["retrieved"]) < v]
-    r.row(labels[2], not short, "; ".join(short))
+    r.row(labels[3], not short, "; ".join(short))
 
 
 def is_source(name, a, short):
