@@ -119,7 +119,7 @@ not be downloaded is such a request, wherever it arrives.
 Credentials, institutional proxies, shared accounts and ways around bot mitigation are outside
 what it does, and automating someone's authenticated session is outside it too.
 
-Where lawful access exists, it belongs to the user. The [review table](CURATING.md#the-review-loop)
+Where lawful access exists, it belongs to the user. The [review table](CURATING.md#the-review-display)
 shows them which sources are closed and what each would contribute, and they can add a document
 they obtained through their own means. That is the escalation, and it is theirs to take.
 

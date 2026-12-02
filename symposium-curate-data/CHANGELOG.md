@@ -29,6 +29,10 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
 
 ### Changed
 
+- **The review table is `CURATING.md`'s.** `SKILL.md` names `CURATING.md` wherever it names the
+  review table, and step 6 reads it in full before the table is drawn; step 5 ends only when every
+  source carries the status and note `ACCESS.md` gives it. `ACCESS.md` links the review display by
+  its own heading.
 - **The user's own OpenAlex API key is used where it is saved.** "Before you start" checks for
   `~/.config/openalex/api_key` without reading it out, and where it is absent says where a free key
   comes from; `SEARCHING.md`, "An OpenAlex API key", passes it on every OpenAlex request, read from

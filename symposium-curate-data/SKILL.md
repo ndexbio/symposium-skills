@@ -32,7 +32,7 @@ Five documents share this vocabulary. It is fixed here.
 | **origin** | a work the search kept as a direct answer to the hypothesis, and a starting point for traversal |
 | **source** | a work that is in the corpus |
 | **corpus** | the sources this run will publish |
-| **row** | a source as the review table shows it |
+| **row** | a source as the review table shows it, as [`CURATING.md`](reference/CURATING.md#the-review-display) sets it out |
 | **location** | a URL, DOI or accession where a document lives |
 | **address** | a Symposium artifact reference, written `@name` |
 | **the record** | the Symposium community record being published to |
@@ -64,9 +64,10 @@ through Symposium's `publishing` commands. What is this skill's own:
 - **A finished run** is one whose closing report has been given. Once it is given, set `status`
   to `closed` in `run.json`, then run `/symposium run finish`, which marks it finished.
 
-The review table is redrawn after every action, so render it from `run.json` rather than from
-memory, and write each action to it before redrawing. A run that stops for any reason — the
-review loop, the hand-off, a lost session — resumes by reading it.
+The review table, as [`CURATING.md`](reference/CURATING.md#the-review-display) sets it out, is
+redrawn after every action, so render it from `run.json` rather than from memory, and write each
+action to it before redrawing. A run that stops for any reason — the review loop, the hand-off, a
+lost session — resumes by reading it.
 
 **You are the one writer of `run.json`.** A sub-agent returns what it did as a file of its own in
 the run's folder, named for the artifact, and you record it.
@@ -143,7 +144,8 @@ somewhere it may not go.
 start --skill symposium-curate-data --community <community> --goal-name-property short_name
 (--gate-handle <h> | --no-gate)`. Where it refuses because the short name is taken, ask the user
 for another and run it again with `--goal-short-name <n>`. This checks the short name and the
-gate; nothing is published until the review table is approved.
+gate; nothing is published until the review table, as
+[`CURATING.md`](reference/CURATING.md#the-review-display) sets it out, is approved.
 
 ## What the run publishes, and under which names
 
@@ -207,8 +209,8 @@ is how many of the strongest it holds on to. More of them reach into parts of th
 cite nobody in common; fewer give a tighter, deeper cluster around the strongest work. Default
 **10**.
 
-**Max Sources** — the size of the finished corpus: every work that reaches the review table and
-the record. It is the origins plus everything one citation hop away that scored high enough to
+**Max Sources** — the size of the finished corpus: every work that reaches the review table (as
+[`CURATING.md`](reference/CURATING.md#the-review-display) sets it out) and the record. It is the origins plus everything one citation hop away that scored high enough to
 keep, after duplicates collapse. It is the budget for everything downstream, since each source is
 fetched, triaged, shown as a row, and published. Default **40**.
 
@@ -252,12 +254,18 @@ definition. Read each origin's references and citers from a citation index, as `
 Descend the ladder for each source, triage what comes back, and leave each one carrying a status
 and a note.
 
+**Step 5 ends when every source carries the status and note `ACCESS.md` gives it.** No source is
+left to fetch after the review; step 6 starts only then.
+
 ## Step 6 — Curate, and review with the user
 
 → **[reference/CURATING.md](reference/CURATING.md)**
 
 Identity, retraction status, independence and coverage. Then the review loop: a table of every
 source with its status, which the user works over row by row until they approve it.
+
+**Read `CURATING.md` in full before drawing the review table.** Its header row and its
+**Coverage** synopsis are fixed there, and a table drawn without it is not the review table.
 
 Nothing is published before they do.
 
@@ -410,7 +418,9 @@ Three places:
 
 1. **The community**, at the goal-chooser call site, before anything is searched.
 2. **The scale**, in step 2, before anything is searched.
-3. **The review table**, in step 6, before any of the corpus becomes artifacts.
+3. **The review table**, in step 6, as
+   [`CURATING.md`](reference/CURATING.md#the-review-display) sets it out, before any of the
+   corpus becomes artifacts.
 
 ## On scripts
 

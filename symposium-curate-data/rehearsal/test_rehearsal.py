@@ -306,6 +306,21 @@ def case_steps_are_done_by_their_documents(tmp):
     return not missing and not docs, (missing + docs) or "phrases present"
 
 
+def case_the_review_table_is_curatings(tmp):
+    """SKILL.md: every paragraph or table row naming the review table names `CURATING.md` too;
+    step 6 has it read before the table is drawn; step 5 ends with every source settled."""
+    raw = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    parts = []
+    for block in raw.split("\n\n"):
+        parts += block.splitlines() if block.lstrip().startswith("|") else [block]
+    loose = [" ".join(p.split())[:80] for p in parts if "review table" in p and "CURATING.md" not in p]
+    need = ["**Read `CURATING.md` in full before drawing the review table.**",
+            "**Step 5 ends when every source carries the status and note `ACCESS.md` gives it.**",
+            "No source is left to fetch after the review; step 6 starts only then."]
+    missing = [p for p in need if p not in text("SKILL.md")]
+    return not loose and not missing, (loose + missing) or "every mention linked"
+
+
 def case_curate_ka_turn_two_replayed(tmp):
     """The control's first review stop, as it ran: three of the four documents read, the search
     run, a table without `Bears on` and `Type` and no synopsis. Both new rows fail it."""
@@ -942,6 +957,7 @@ CASES = [
     ("check_run --partial: a dialog waiting on the user is not reached; skipped, it fails", case_partial_waits_on_the_open_dialog),
     ("check_run: passages citing their publication in prose are not sources", case_passages_are_not_sources),
     ("SKILL.md binds steps 3 to 6 to their documents; CURATING.md fixes the review table", case_steps_are_done_by_their_documents),
+    ("SKILL.md names CURATING.md wherever it names the review table; step 5 ends settled", case_the_review_table_is_curatings),
     ("TRAVERSING.md runs the hop from a citation index, after \"Three directions\"", case_traversing_runs_the_hop),
     ("SKILL.md, step 4: every work beyond the origins comes from the hop", case_step_four_reads_the_hop),
     ("CURATING.md: each non-origin row's Note names the link that reached it", case_curating_note_names_the_link),
