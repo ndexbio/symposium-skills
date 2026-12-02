@@ -61,8 +61,8 @@ through Symposium's `publishing` commands. What is this skill's own:
 - **The run's folder holds** its goal-chooser files, fetched copies, drafts, and what each
   sub-agent returns. Every file the run writes goes there — a `community.json`, an artifact's
   JSON, a script's output — and nowhere else.
-- **A finished run** is one whose closing report has been given; `/symposium run finish` marks
-  it.
+- **A finished run** is one whose closing report has been given. Once it is given, set `status`
+  to `closed` in `run.json`, then run `/symposium run finish`, which marks it finished.
 
 The review table is redrawn after every action, so render it from `run.json` rather than from
 memory, and write each action to it before redrawing. A run that stops for any reason — the

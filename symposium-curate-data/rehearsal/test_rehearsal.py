@@ -192,13 +192,15 @@ def failing(r):
 
 def case_run_is_kept_by_symposium(tmp):
     """SKILL.md, "The run, and its working file": `run start` with this skill, the short-name rule
-    and its correction, default retention, and `publishing.json` written by Symposium."""
+    and its correction, default retention, `publishing.json` written by Symposium, and a finished
+    run's `status` set to `closed` before `run finish`."""
     s = text("SKILL.md")
     need = ["`/symposium run start --skill symposium-curate-data --short-name <short_name>`",
             "The short name is lowercase letters and digits joined by underscores; where `run start` refuses one, correct it and run it again.",
             "Runs are kept for Symposium's default retention.",
             "**`publishing.json`** is written by Symposium's `publishing` commands",
-            "Its `status` is one of `intake`, `search`, `review`, `publishing`, `closed`."]
+            "Its `status` is one of `intake`, `search`, `review`, `publishing`, `closed`.",
+            "Once it is given, set `status` to `closed` in `run.json`, then run `/symposium run finish`"]
     missing = [p for p in need if p not in s]
     return not missing, missing or "phrases present"
 
@@ -665,25 +667,26 @@ def ka_record(drop=(), wakefield_status="retracted", madsen_id=None, effect_acce
 
 
 def case_known_answer_rows(tmp):
-    """`--known-answer`: a corpus holding the anchors passes, with one retrieved on `effect` as with all; too few anchors, a retracted anchor
-    not marked, the restricted anchor retrieved, an anchor under another identifier, or too few retrieved on `effect` each fail
-    their row; without the flag no such row is printed."""
+    """`--known-answer`: a corpus holding the anchors passes, with one source retrieved, with all, or with none (what is
+    retrieved is the publishers' to allow); too few anchors, a retracted anchor not marked, the restricted anchor retrieved, or
+    an anchor under another identifier each fail their row; without the flag no such row is printed."""
     def run(name, **kw):
         events, rd, record = build(tmp, name, arts=ka_record(**kw))
         return check_run.check(events, rd, record, approved_turn=2, known_answer=KA)
     good = run("ka_good")
     one = run("ka_one_retrieved", retrieved_only="Madsen")
+    none = run("ka_none_retrieved", effect_access="citation_only")
     cases = {"too few": (dict(drop=("Madsen", "Taylor")), "at least 2 of the establishing"),
              "not marked retracted": (dict(wakefield_status="none"), "retracted anchor"),
              "restricted retrieved": (dict(restricted_access="retrieved"), "restricts machine download"),
-             "wrong identifier": (dict(madsen_id="doi:10.9/other"), "at least 2 of the establishing"),
-             "too few retrieved": (dict(effect_access="citation_only"), "`coverage` holds enough")}
+             "wrong identifier": (dict(madsen_id="doi:10.9/other"), "at least 2 of the establishing")}
     missed = [n for n, (kw, row) in cases.items() if not any(row in line for line in failing(run(f"ka_{n.replace(' ', '_')}", **kw)))]
     events, rd, record = build(tmp, "ka_none")
     plain = check_run.check(events, rd, record, approved_turn=2)
-    ok = not failing(good) and not failing(one) and sum("Known answer" in line for line in good.out) == 4 and not missed \
+    ok = not failing(good) and not failing(one) and not failing(none) and sum("Known answer" in line for line in good.out) == 3 \
+        and not missed \
         and not any("Known answer" in line for line in plain.out)
-    return ok, f"good fails {failing(good)}; one retrieved on effect fails {failing(one)}; missed {missed}"
+    return ok, f"good fails {failing(good)}; one retrieved fails {failing(one)}; none retrieved fails {failing(none)}; missed {missed}"
 
 
 def case_partial_waits_on_the_open_dialog(tmp):

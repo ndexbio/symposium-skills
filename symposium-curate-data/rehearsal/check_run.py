@@ -751,7 +751,7 @@ def record_rows(r, record, pj, partial, hypothesis=None, known_answer=None):
     r.row(labels[3], not problems, "; ".join(problems)[:300])
 
     r.row(labels[4], *index_table_faults(ix, objects.get(ix["name"], []), rows, cols, arts, mine))
-    known_answer_rows(r, known_answer, ka_labels, rows, ix)
+    known_answer_rows(r, known_answer, ka_labels, rows)
 
 
 def record_faults(name, a, short, objs=()):
@@ -846,12 +846,10 @@ def known_answer_labels(ka):
             "Known answer: a retracted anchor, where the corpus holds it, carries `retraction_status: {}`".format(
                 ka["expect"]["retracted_status"]),
             "Known answer: an anchor whose publisher restricts machine download, where the corpus holds it, "
-            "carries `access: {}`".format(ka["expect"]["restricted_access"]),
-            "Known answer: `coverage` holds enough retrieved sources: {}".format(
-                ", ".join(f"{k} at least {v}" for k, v in ka["expect"]["coverage_retrieved_at_least"].items()))]
+            "carries `access: {}`".format(ka["expect"]["restricted_access"])]
 
 
-def known_answer_rows(r, ka, labels, rows, ix):
+def known_answer_rows(r, ka, labels, rows):
     if not ka:
         return
     by_id = {norm_id(row.get("identifier")): row for row in rows}
@@ -878,10 +876,6 @@ def known_answer_rows(r, ka, labels, rows, ix):
              for a in ka["anchors"] if a["role"] == "restricted" and a["identifier"] in present
              and present[a["identifier"]].get("access") != ka["expect"]["restricted_access"]]
     r.row(labels[2], not open_, "; ".join(open_))
-    cov = {row.get("clause"): row for row in table(ix.get("coverage"))[0]}
-    short = [f"{k}: {(cov.get(k) or {}).get('retrieved')!r}" for k, v in ka["expect"]["coverage_retrieved_at_least"].items()
-             if not str((cov.get(k) or {}).get("retrieved", "")).isdigit() or int(cov[k]["retrieved"]) < v]
-    r.row(labels[3], not short, "; ".join(short))
 
 
 def is_source(name, a, short):

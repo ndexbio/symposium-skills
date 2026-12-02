@@ -37,6 +37,8 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
   calls, and each noticed source left at `citation_only` with its web page unread; the
   known-answer control checks Taylor et al. 2002, whose publisher restricts machine download, at
   `citation_only`.
+- **A finished run is marked `closed`.** Once the closing report is given, `run.json`'s `status`
+  is set to `closed`, then `/symposium run finish` marks the run finished.
 
 - **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
   skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
