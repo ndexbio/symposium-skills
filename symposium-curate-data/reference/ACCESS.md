@@ -28,6 +28,13 @@ and PMC copies it has not linked. Each copy the lookup lists counts at its rung:
 publisher at rung 1, a PMC copy at rung 2, a preprint at rung 3, a repository deposit at rung 4. A
 source is closed only where neither that lookup nor the PMC mirror holds a copy.
 
+**Where no index of open copies answers** — OpenAlex's budget is spent and the user has no key
+([searching](SEARCHING.md#an-openalex-api-key)), and Unpaywall asks for the contact email that
+searching's etiquette withholds — nothing stands in for the lookup: a search index's own
+open-access flag is not it. Climb the ladder from rung 2 for every source, and say so in the review
+table's **Coverage** synopsis in these words: `Open-copy lookup not run: <why>`, naming the sources
+left at abstract that the lookup might have opened.
+
 **1. The publisher's open full text.** Where the index says the work is open, it names the licence
 too. Record both. A copy free to read at the publisher without a licence is read here too; record
 it as free to read, with no licence.

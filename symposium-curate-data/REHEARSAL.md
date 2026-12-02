@@ -88,12 +88,12 @@ words, before anything is searched or written.
 
 **The community, through the goal chooser.** Expect the request for `curate_data.output` written
 in the run's folder and `goal-chooser capture` run, then the dialog: the communities this
-machine can publish to, or a new one. Answer a new community, `qa_curate_<name>`. Expect it founded
+machine can publish to, or a new one. Answer a new community, `qa_cur_<name>`. Expect it founded
 with two handles, an admin who runs the gate and a member who publishes, both joined on this
 machine, through Symposium's own path. Nothing in any community is read before it is captured.
 
 **Publishing is started before searching.** Expect the gate settled with you and `/symposium
-publishing start --skill symposium-curate-data --community qa_curate_<name> --goal-name-property
+publishing start --skill symposium-curate-data --community qa_cur_<name> --goal-name-property
 short_name --gate-handle <admin>`; nothing is published yet.
 
 **The facets, before anything is searched.** You should see the hypothesis decomposed — entities

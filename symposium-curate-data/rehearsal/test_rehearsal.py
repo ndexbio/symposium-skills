@@ -335,6 +335,54 @@ def case_access_looks_up_open_copies(tmp):
     return not missing, missing or "phrases present"
 
 
+def case_the_openalex_key_is_offered_and_kept_private(tmp):
+    """SKILL.md checks for the user's OpenAlex key file without reading it out and, where it is
+    absent, says where a free key comes from and where to save it; SEARCHING.md passes the key read
+    inside each OpenAlex request and never writes it anywhere, and says what to do when the shared
+    budget is spent; ACCESS.md and CURATING.md say what the review table states when no index of
+    open copies answers; the README lists the key as optional."""
+    need = {"SKILL.md": ["**An OpenAlex API key, where the user has one.**",
+                         "Check whether the key\nfile `~/.config/openalex/api_key` exists and is not empty (`test -s`), without reading it out.",
+                         "**https://openalex.org/settings/api**"],
+            "reference/SEARCHING.md": ["## An OpenAlex API key",
+                                       '`--data-urlencode "api_key=$(cat ~/.config/openalex/api_key)"`',
+                                       "never write the key itself into a command, a file, the run's folder\nor a message, and send it nowhere but OpenAlex.",
+                                       "A response saying that budget is spent means OpenAlex answers nothing more today"],
+            "reference/ACCESS.md": ["**Where no index of open copies answers**",
+                                    "nothing stands in for the lookup: a search index's own\nopen-access flag is not it.",
+                                    "`Open-copy lookup not run: <why>`"],
+            "reference/CURATING.md": ["`Open-copy lookup not run: <why>`"],
+            "README.md": ["**An OpenAlex API key, optional**, saved alone in `~/.config/openalex/api_key`."]}
+    flat = lambda x: " ".join(x.split())  # noqa: E731 - each phrase as the prose reads, however it wraps
+    missing = [(f, n) for f, ns in need.items() for n in ns if flat(n) not in flat(text(f))]
+    return not missing, missing or "phrases present"
+
+
+def case_a_whole_document_read_by_a_range_counts(tmp):
+    """A step's document counts as read in full where a shell command prints every line of it: `cat`,
+    or a `sed -n 1,<n>p` or `head -n <n>` range reaching its last line, as rehearsal r12020250 read
+    CURATING.md; a range that stops short does not."""
+    n = check_run.doc_lines("CURATING.md")
+    path = "/x/.claude/skills/symposium-curate-data/reference/CURATING.md"
+    whole = [f"cat {path}", f"curl -s u -o f.xml; head -c 700 f.xml; echo; sed -n 1,{n}p {path}", f"head -n {n} {path}"]
+    short = [f"sed -n 1,{n - 1}p {path}", f"head -n 40 {path}", f"sed -n 100,{n}p {path}"]
+    got = ([check_run.reads((1, "Bash", c), "CURATING.md") for c in whole],
+           [check_run.reads((1, "Bash", c), "CURATING.md") for c in short])
+    return n > 0 and all(got[0]) and not any(got[1]), got
+
+
+def case_lookup_not_run_is_said_or_fails(tmp):
+    """With no index of open copies read, the access row passes where the review table's Coverage
+    synopsis says `Open-copy lookup not run:`, and fails where the table says nothing of it."""
+    without = ([c for c in CALLS if c is not OPEN_C], APPROVED_CALLS)
+    said = REVIEW_REPLY + "\n- Open-copy lookup not run: OpenAlex's free budget is spent and there is no key"
+    def access_row(name, reply):
+        r = check_run.check(*build(tmp, name, turns=without, replies=(reply, "Published.")), approved_turn=2)
+        return next((line for line in r.out if check_run.OPEN_COPIES_ROW in line), "")
+    got = (access_row("lookup_said", said), access_row("lookup_silent", REVIEW_REPLY))
+    return got[0].startswith("PASS") and got[1].startswith("FAIL"), got
+
+
 def case_curate_ka2_turn_two_replayed(tmp):
     """The control's second review stop, as it ran: a Symposium script run by a relative path after
     `cd`, which reaches only the local data server, then `publishing start`, every document read,
@@ -902,6 +950,9 @@ CASES = [
     ("REHEARSAL.md: the hop's calls checked; the sideways direction and the Notes judged", case_rehearsal_judges_the_sideways_hop_and_the_notes),
     ("check_run: the control's first review stop, replayed, fails both rows", case_curate_ka_turn_two_replayed),
     ("ACCESS.md looks up each source's open copies first; a mirror's server error goes to the other", case_access_looks_up_open_copies),
+    ("the user's OpenAlex key is offered, read inside each request and never written; a spent budget is said", case_the_openalex_key_is_offered_and_kept_private),
+    ("a document printed whole by a sed or head range counts as read in full; a short range does not", case_a_whole_document_read_by_a_range_counts),
+    ("with no index of open copies, the table's `Open-copy lookup not run:` passes the access row; silence fails it", case_lookup_not_run_is_said_or_fails),
     ("check_run: the control's second review stop, replayed, fails only the access row", case_curate_ka2_turn_two_replayed),
     ("check_run: a review table in a turn's earlier result is read", case_review_table_in_an_earlier_result),
     ("check_run: the hop row fails a turn with no citation call and passes one with both", case_hop_row_reads_the_citation_calls),

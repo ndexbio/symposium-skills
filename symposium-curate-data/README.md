@@ -16,6 +16,12 @@ reaches a record through Symposium: the session, the community membership, the v
 publishing and the gate. Symposium will also take you through standing up a data server and
 founding a community if you have not got one.
 
+**An OpenAlex API key, optional**, saved alone in `~/.config/openalex/api_key`. OpenAlex answers
+requests without a key from one small free daily budget shared by everything on your network; your
+own free key, from [openalex.org/settings/api](https://openalex.org/settings/api), has a budget of
+its own. The skill reads the file inside each OpenAlex request and never shows the key. Without it
+the skill still runs; where the shared budget runs out, it says so and searches the other indexes.
+
 **A community to publish to**: one you are a member of, joined on this machine, or a new one the
 skill founds with you through Symposium — an admin who runs the gate and a member who publishes.
 You choose it with Symposium's goal chooser at the start of the run.

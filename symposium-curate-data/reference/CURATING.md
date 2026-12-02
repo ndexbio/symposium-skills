@@ -158,7 +158,8 @@ A few lines under the table, headed **Coverage**:
 
 - counts across both axes — cause / effect / rationale, and supports / contradicts / background
 - the independence groups, and which rows share one
-- the access tally — retrieved, abstract, failed
+- the access tally — retrieved, abstract, failed; and, where the open-copy lookup could not run,
+  `Open-copy lookup not run: <why>`, as [access](ACCESS.md#the-ladder) sets out
 - **the content line** — how many of the sources will enter the record with content, out of the
   total, and the same by clause. Where that is under half, or a clause has fewer than two, say so
   here in one line, with what would change it: retry, or a copy the user adds through their own

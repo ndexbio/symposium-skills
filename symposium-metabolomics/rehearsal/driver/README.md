@@ -62,7 +62,7 @@ It takes no arguments (`--help` prints its usage) and needs nothing more: it run
 its first step to its summary. Each run of it:
 
 - names the rehearsal `r<MMDDHHMM>`, in UTC, and its two new communities after it,
-  `qa_metab_lib_<name>` and `qa_metab_int_<name>`, on the local data server only;
+  `qa_mlib_<name>` and `qa_mint_<name>`, on the local data server only;
 - cleans what is local: the previous rehearsal's folder, `runs/rehearsal/`; the skill's run folders,
   `~/.symposium-metabolomics/`, which it marks with a `.rehearsal` file; and the QA folder's skills, which
   `make deploy-local` installs clean. The driver's other `runs/` folders are never touched;

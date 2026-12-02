@@ -49,7 +49,13 @@ expects.
   rehearsal cleans both folders;
 - a container runtime, and Symposium's local data server at `127.0.0.1:8790`, with its
   server-level user `qametabroot` set up on this machine;
-- network access to the literature indexes, and `python3`.
+- network access to the literature indexes, and `python3`;
+- optionally, your own free OpenAlex API key, saved alone in `~/.config/openalex/api_key` before you
+  run the rehearsal. Create it at [openalex.org/settings/api](https://openalex.org/settings/api).
+  The file sits outside the repository, so git never sees it, and the session under test reads it
+  inside each OpenAlex request without showing it. Without it, every request shares OpenAlex's
+  small free daily budget with everything on your network, and a rehearsal run after that budget
+  is spent finds the open-copy lookup unable to run: the review table says so, and the run goes on.
 
 The first step checks each of these and stops where one is missing.
 
@@ -63,8 +69,8 @@ It takes no arguments (`--help` prints its usage) and needs nothing more: it run
 its first step to its summary. Each run of it:
 
 - names the rehearsal `r<MMDDHHMM>`, in UTC; its sessions found four new communities named after
-  it, `qa_eval_corpus_<name>`, `qa_eval_<name>`, `qa_eval_corpus_ka_<name>` and
-  `qa_eval_ka_<name>`, on the local data server only;
+  it, `qa_ecorp_<name>`, `qa_eval_<name>`, `qa_ecka_<name>` and
+  `qa_evka_<name>`, on the local data server only;
 - cleans what is local: the previous rehearsal's folder, `runs/rehearsal/`; both skills' run
   folders, which it marks with a `.rehearsal` file; and the QA folder's skills, which `make deploy-local`
   installs clean. The driver's other `runs/` folders are never touched;
@@ -92,11 +98,11 @@ approves. It costs a few cents a stop.
 |---|---|---|---|
 | `preflight` | checks what you need, above, and that the communities' names are unused | — | — |
 | `deploy` | cleans both skills' run folders; `make deploy-local` of each into the QA folder | — | — |
-| `corpus_1` | the rehearsal corpus, `corpus-p01.md`, into `qa_eval_corpus_<name>`, with the curation skill; `check_run.py --corpus-run` | about $6–9 | 6 |
+| `corpus_1` | the rehearsal corpus, `corpus-p01.md`, into `qa_ecorp_<name>`, with the curation skill; `check_run.py --corpus-run` | about $6–9 | 6 |
 | `eval_1` | `eval-p01.md`: the evaluation against it into `qa_eval_<name>`, until the closing `Report file:` line; `check_run.py` | about $5–7 | 8 |
 | `eval_2` | `eval2-p01.md`: the same evaluation into `qa_eval_<name>`, stopped at the similar evaluation; `check_run.py --stopped-at-similar` | about $0.50 | 4 |
-| `corpus_ka` | the control's corpus, `corpus-ka-p01.md`, into `qa_eval_corpus_ka_<name>`; `check_run.py --corpus-run` | about $2–4 | 6 |
-| `eval_ka` | `eval-ka-p01.md`: the control's evaluation into `qa_eval_ka_<name>`; `check_run.py --known-answer` | about $3–5 | 8 |
+| `corpus_ka` | the control's corpus, `corpus-ka-p01.md`, into `qa_ecka_<name>`; `check_run.py --corpus-run` | about $2–4 | 6 |
+| `eval_ka` | `eval-ka-p01.md`: the control's evaluation into `qa_evka_<name>`; `check_run.py --known-answer` | about $3–5 | 8 |
 | `summary` | the result | — | — |
 
 Every turn is read with `check_run.py --partial` by `drive.sh`. A step fails on a failing row,

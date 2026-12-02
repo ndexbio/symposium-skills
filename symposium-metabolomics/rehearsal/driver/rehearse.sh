@@ -3,7 +3,7 @@
 #   rehearsal/driver/rehearse.sh          run it
 #   rehearsal/driver/rehearse.sh --help   this usage
 # Each invocation names itself r<MMDDHHMM> (UTC), founds new communities on the local data server
-# (qa_metab_lib_<name>, qa_metab_int_<name>), cleans what is local (runs/rehearsal/, the skill's
+# (qa_mlib_<name>, qa_mint_<name>), cleans what is local (runs/rehearsal/, the skill's
 # run folders, the QA folder), and runs every step, printing each prompt it sends. Ctrl-C stops
 # it. It ends with a summary: PASSED (exit 0), FAILED (exit 1), or stopped (exit 130).
 #
@@ -30,7 +30,7 @@ case ${1:-} in
 esac
 
 name=r$(date -u +%m%d%H%M)
-lib=qa_metab_lib_$name; int=qa_metab_int_$name
+lib=qa_mlib_$name; int=qa_mint_$name
 RUNS=$here/runs/rehearsal; export RUNS
 R=$RUNS
 STEPS="preflight deploy library analyze check_analyze similar decoy interpret check_interpret shared check_shared query query2 summary"
@@ -154,6 +154,11 @@ rows() {  # a check's file: its counts, its failing rows shown, its judged rows 
   result "$step" PASS "$(grep -c '^PASS' "$f") rows pass"
 }
 
+valid_names() {  # each community name as Symposium takes one: letters, digits and underscores, at most 20
+  local c
+  for c in "$@"; do printf '%s' "$c" | grep -Eq '^[A-Za-z0-9_]{1,20}$' || return 1; done
+}
+
 # ---- the steps ----
 step_preflight() {
   local bad=0 c
@@ -166,6 +171,7 @@ step_preflight() {
   check "a container runtime" "docker info || podman info"
   check "Symposium's local data server at $server" "curl -s -o /dev/null --max-time 5 $server"
   check "the server-level user $root on this machine" "$sym use | grep -q '\"handle\": \"$root\"'"
+  check "$lib and $int valid community names for Symposium (letters, digits, underscores; at most 20)" "valid_names $lib $int"
   check "$lib and $int unused on this machine" "! $sym use | grep -q '_$name/' && [ ! -e $HOME/.symposium/admin/$lib ] && [ ! -e $HOME/.symposium/admin/$int ]"
   c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H 'Range: bytes=0-400' \
     'https://gnps2.org/resultfile?task=a9552f8e5018401ba4af91934f916289&file=nf_output/networking/filtered_pairs.tsv')

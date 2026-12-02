@@ -29,9 +29,17 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
 
 ### Changed
 
+- **The user's own OpenAlex API key is used where it is saved.** "Before you start" checks for
+  `~/.config/openalex/api_key` without reading it out, and where it is absent says where a free key
+  comes from; `SEARCHING.md`, "An OpenAlex API key", passes it on every OpenAlex request, read from
+  the file inside the command and never written anywhere, and says what to do once OpenAlex's
+  shared keyless budget is spent. Where no index of open copies answers, nothing stands in for the
+  lookup, and the review table says `Open-copy lookup not run: <why>` (`ACCESS.md`, `CURATING.md`).
+- **`check_run.py` counts a document read whole by a `sed` or `head` range** reaching its last
+  line, beside `cat` and the Read tool, and its access row passes on `Open-copy lookup not run:`.
 - **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
   arguments, runs the known-answer control and the rehearsal run on new throwaway communities on
-  the local data server, printing each prompt it sends; each stop is relayed from `answers.md` by
+  the local data server, each name valid for Symposium (at most 20 characters), printing each prompt it sends; each stop is relayed from `answers.md` by
   `answer.py`, a question it does not list marked `UNLISTED`, and each run is read with
   `check_run.py`. It cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions
   and their gates, and ends with a summary, PASSED or FAILED, and the judged rows to read. The

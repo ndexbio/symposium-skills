@@ -372,10 +372,11 @@ def case_rehearse_runs_from_the_first_step(tmp):
     ok = (code == 1 and not (r / "old").exists() and (driver / "runs/curate-ka").is_dir()
           and (t / "home/.symposium-curate-data/.rehearsal").is_file()
           and (t / "qa/.claude/skills/symposium-curate-data/SKILL.md").is_file()
-          and "PASS  preflight" in log and "PASS  deploy" in log and "| I want to build a literature corpus" in log
+          and "PASS  preflight" in log and "note  no OpenAlex API key" in log and "valid community names" in log
+          and "PASS  deploy" in log and "| I want to build a literature corpus" in log
           and second == "4 origins, 12 sources.\n" and "answers.md rows used: The scale" in log
           and "UNLISTED: the font" in log and "is finished" in log and "Known answer" in (run / "check.txt").read_text()
-          and "FAILED at curate_ka: curate-ka-r" in log and "qa_curate_ka_r" in prompt and "Approve and publish" in prompt)
+          and "FAILED at curate_ka: curate-ka-r" in log and "qa_cka_r" in prompt and "Approve and publish" in prompt)
     return ok, f"exit {code}; second {second!r}; {log[-700:]}"
 
 

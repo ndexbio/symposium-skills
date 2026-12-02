@@ -43,7 +43,13 @@ the other way round: it is installed machine-wide, as every skill built on it ex
 - no run of your own in `~/.symposium-curate-data`: the rehearsal cleans that folder;
 - a container runtime, and Symposium's local data server at `127.0.0.1:8790`, with its
   server-level user `qametabroot` set up on this machine;
-- network access to the literature indexes, and `python3`.
+- network access to the literature indexes, and `python3`;
+- optionally, your own free OpenAlex API key, saved alone in `~/.config/openalex/api_key` before you
+  run the rehearsal. Create it at [openalex.org/settings/api](https://openalex.org/settings/api).
+  The file sits outside the repository, so git never sees it, and the session under test reads it
+  inside each OpenAlex request without showing it. Without it, every request shares OpenAlex's
+  small free daily budget with everything on your network, and a rehearsal run after that budget
+  is spent finds the open-copy lookup unable to run: the review table says so, and the run goes on.
 
 The first step checks each of these and stops where one is missing.
 
@@ -57,7 +63,7 @@ It takes no arguments (`--help` prints its usage) and needs nothing more: it run
 its first step to its summary. Each run of it:
 
 - names the rehearsal `r<MMDDHHMM>`, in UTC; its sessions found two new communities named after
-  it, `qa_curate_ka_<name>` and `qa_curate_<name>`, on the local data server only;
+  it, `qa_cka_<name>` and `qa_cur_<name>`, on the local data server only;
 - cleans what is local: the previous rehearsal's folder, `runs/rehearsal/`; the skill's run folders,
   `~/.symposium-curate-data/`, which it marks with a `.rehearsal` file; and the QA folder's skills, which
   `make deploy-local` installs clean. The driver's other `runs/` folders are never touched;
@@ -85,8 +91,8 @@ community: the session asks for it, and the relay answers from the run's facts.
 |---|---|---|---|
 | `preflight` | checks what you need, above, and that the communities' names are unused | — | — |
 | `deploy` | cleans the skill's run folders; `make deploy-local` into the QA folder | — | — |
-| `curate_ka` | the known-answer control, `ka-p01.md`, into `qa_curate_ka_<name>`: each stop relayed, `check_run.py --partial` after each turn, then `check_run.py --known-answer` over the whole run | about $2–4 | 6 |
-| `curate_1` | the rehearsal hypothesis, `p01.md`, into `qa_curate_<name>`: the same, without the known answer | about $7–12 | 6 |
+| `curate_ka` | the known-answer control, `ka-p01.md`, into `qa_cka_<name>`: each stop relayed, `check_run.py --partial` after each turn, then `check_run.py --known-answer` over the whole run | about $2–4 | 6 |
+| `curate_1` | the rehearsal hypothesis, `p01.md`, into `qa_cur_<name>`: the same, without the known answer | about $7–12 | 6 |
 | `summary` | the result | — | — |
 
 A step fails on a failing row, `drive.sh`'s exit 4 (a row reached failed, or the watcher stopped

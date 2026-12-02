@@ -92,6 +92,16 @@ document goals and their graphs.** `/symposium --help` lists its commands, and i
 what to read says what it documents. Where either is missing, tell the user to update it from the
 same releases page before going on.
 
+**An OpenAlex API key, where the user has one.** OpenAlex answers requests without a key from one
+small free daily budget, shared by everything on the user's network; once it is spent, OpenAlex
+answers nothing more that day. A user's own free key has a budget of its own. Check whether the key
+file `~/.config/openalex/api_key` exists and is not empty (`test -s`), without reading it out. Where
+it is absent, tell the user once, and go on: the run works without it, but where the shared budget
+runs out, the search and the hop go on at the other indexes and the open-copy lookup cannot run. A
+free key comes from **https://openalex.org/settings/api**; saved alone in
+`~/.config/openalex/api_key`, every later run uses it. How the key is used is
+[searching](reference/SEARCHING.md#an-openalex-api-key)'s.
+
 **Then run `/symposium run start …`** ([The run, and its working file](#the-run-and-its-working-file))
 before you search or write anything.
 

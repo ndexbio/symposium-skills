@@ -90,6 +90,8 @@ CD = re.compile(r"^\s*cd\s+(['\"]?)([^\s'\"]+)\1\s*$")
 # open-access fields, or Unpaywall
 OPEN_COPIES = re.compile(r"api\.unpaywall\.org|\b(?:open_access|is_oa|oa_status|oa_locations|best_oa_location)\b")
 OPEN_COPIES_ROW = "an index of open copies"
+# where no index of open copies answers, the review table's Coverage synopsis says so (ACCESS.md)
+LOOKUP_NOT_RUN = "Open-copy lookup not run:"
 # the hop's citation calls, by the routes the citation indexes answer them (reference/TRAVERSING.md,
 # "Running the hop"): OpenAlex `referenced_works` and `cited_by:` (the works a work cites), `cites:`
 # and `cited_by_api_url` (the works citing it); Europe PMC and Semantic Scholar `references` and
@@ -267,15 +269,29 @@ def turn_replies(events):
     return replies
 
 
+def doc_lines(doc):
+    """The number of lines of the skill's document `doc`."""
+    path = pathlib.Path(__file__).resolve().parents[1] / "reference" / doc
+    return len(path.read_text(encoding="utf-8").splitlines()) if path.is_file() else 0
+
+
 def reads(call, doc):
-    """A call that reads the skill's document `doc` whole: Read, or `cat` in a shell."""
+    """A call that reads the skill's document `doc` whole: Read without a limit, or a shell command
+    that prints every line of it: `cat`, or a `sed -n 1,<n>p` or `head -n <n>` range covering it."""
     if call[1] == "Read":
         try:
             inp = json.loads(call[2])
         except ValueError:
             return False
         return str(inp.get("file_path", "")).endswith("/" + doc) and not inp.get("limit")
-    return call[1] == "Bash" and bool(re.search(r"\bcat\b[^|;\n]*\b" + re.escape(doc), call[2]))
+    if call[1] != "Bash":
+        return False
+    d = re.escape(doc)
+    if re.search(r"\bcat\b[^|;\n]*\b" + d, call[2]):
+        return True
+    ranges = re.findall(r"\bsed\s+-n\s+['\"]?1,(\d+)p['\"]?[^|;\n]*\b" + d, call[2]) \
+        + re.findall(r"\bhead\s+-(?:n\s*)?(\d+)[^|;\n]*\b" + d, call[2])
+    return any(int(n) >= doc_lines(doc) for n in ranges)
 
 
 def review_table_faults(reply):
@@ -534,12 +550,13 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
 
     # access, from an index of open copies, between the first search and the review table
     label = (f"Access is looked up in {OPEN_COPIES_ROW} (OpenAlex's open-access fields, or Unpaywall) "
-             "before the review table")
+             f"before the review table, or the table says `{LOOKUP_NOT_RUN}`")
     if shown is None:
         r.row(label, None if partial else False, "no review table shown")
     else:
         looked = [c for c in calls if turn_s <= c[0] <= t_shown and OPEN_COPIES.search(c[2])]
-        r.row(label, bool(looked), "no index of open copies read before the review table")
+        r.row(label, bool(looked) or LOOKUP_NOT_RUN in shown,
+              f"no index of open copies read before the review table, and no `{LOOKUP_NOT_RUN}` in it")
 
     # the hop, from a citation index, between the first search and the review table
     label = (f"{HOP_ROW}: a backward and a forward citation call for the origins between the first "

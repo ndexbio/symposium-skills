@@ -426,10 +426,11 @@ def case_rehearse_runs_from_the_first_step(tmp):
           and all((h / ".rehearsal").is_file() and not (h / "runs/x").exists() for h in homes)
           and (t / "qa/.claude/skills/symposium-evaluate-hypothesis/SKILL.md").is_file()
           and (t / "qa/.claude/skills/symposium-curate-data/SKILL.md").is_file()
-          and "PASS  preflight" in log and "PASS  deploy" in log and "| I want to build a literature corpus" in log
+          and "PASS  preflight" in log and "note  no OpenAlex API key" in log and "valid community names" in log
+          and "PASS  deploy" in log and "| I want to build a literature corpus" in log
           and second == "4 origins, 12 sources.\n" and "answers.md rows used: The scale" in log
           and "UNLISTED: the colour" in log and "is finished" in log and (run / "check.txt").is_file()
-          and "FAILED at corpus_1: corpus-1-r" in log and "qa_eval_corpus_r" in prompt and "Approve and publish" in prompt)
+          and "FAILED at corpus_1: corpus-1-r" in log and "qa_ecorp_r" in prompt and "Approve and publish" in prompt)
     return ok, f"exit {code}; second {second!r}; {log[-700:]}"
 
 

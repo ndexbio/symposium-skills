@@ -141,6 +141,19 @@ tell the user that it did, and move on to the others.
 Beyond that: pace the requests, honour `Retry-After` when you receive it, page with cursors rather
 than deep offsets, and request only the fields you are going to read.
 
+## An OpenAlex API key
+
+Where `~/.config/openalex/api_key` exists, pass the key on every OpenAlex request as its `api_key`
+parameter, read from the file inside the command that makes the request:
+`--data-urlencode "api_key=$(cat ~/.config/openalex/api_key)"`, or the same read in a script. The
+key is the user's credential: never write the key itself into a command, a file, the run's folder
+or a message, and send it nowhere but OpenAlex.
+
+Without the file, OpenAlex answers from one free daily budget shared by everything on the user's
+network. A response saying that budget is spent means OpenAlex answers nothing more today: tell the
+user so, once, with where a free key comes from, and carry the search and the hop on at the other
+indexes. The open-copy lookup is then [access](ACCESS.md#the-ladder)'s to settle.
+
 ## Record how a work was found
 
 Every hit keeps the **query family**, the **index** and the **query string** that found it.

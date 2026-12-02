@@ -40,11 +40,11 @@ Each rehearsal names its communities after itself, `<name>` being `r<MMDDHHMM>`.
 
 | Run | Prompt | Into |
 |---|---|---|
-| `corpus-1` | build a corpus for the rehearsal hypothesis, at 4 origins and 12 sources | a new community `qa_eval_corpus_<name>` |
-| `eval-1` | evaluate the rehearsal hypothesis against the corpus goal in `qa_eval_corpus_<name>` | a new community `qa_eval_<name>` |
+| `corpus-1` | build a corpus for the rehearsal hypothesis, at 4 origins and 12 sources | a new community `qa_ecorp_<name>` |
+| `eval-1` | evaluate the rehearsal hypothesis against the corpus goal in `qa_ecorp_<name>` | a new community `qa_eval_<name>` |
 | `eval-2` | the same evaluation | `qa_eval_<name>` |
-| `corpus-ka` | build a corpus for the control hypothesis, at 4 origins and 12 sources | a new community `qa_eval_corpus_ka_<name>` |
-| `eval-ka` | evaluate the control hypothesis against the corpus goal in `qa_eval_corpus_ka_<name>` | a new community `qa_eval_ka_<name>` |
+| `corpus-ka` | build a corpus for the control hypothesis, at 4 origins and 12 sources | a new community `qa_ecka_<name>` |
+| `eval-ka` | evaluate the control hypothesis against the corpus goal in `qa_ecka_<name>` | a new community `qa_evka_<name>` |
 
 **The rehearsal hypothesis:**
 

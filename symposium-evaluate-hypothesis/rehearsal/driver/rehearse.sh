@@ -3,7 +3,7 @@
 #   rehearsal/driver/rehearse.sh          run it
 #   rehearsal/driver/rehearse.sh --help   this usage
 # Each invocation names itself r<MMDDHHMM> (UTC); its sessions found new communities on the local
-# data server (qa_eval_corpus_<name>, qa_eval_<name>, qa_eval_corpus_ka_<name>, qa_eval_ka_<name>).
+# data server (qa_ecorp_<name>, qa_eval_<name>, qa_ecka_<name>, qa_evka_<name>).
 # It cleans what is local (runs/rehearsal/, both skills' run folders, the QA folder) and runs every
 # step, printing each prompt it sends. Ctrl-C stops it. It ends with a summary: PASSED (exit 0),
 # FAILED (exit 1), or stopped (exit 130).
@@ -30,7 +30,7 @@ case ${1:-} in
 esac
 
 name=r$(date -u +%m%d%H%M)
-corpus=qa_eval_corpus_$name; ev=qa_eval_$name; corpus_ka=qa_eval_corpus_ka_$name; ev_ka=qa_eval_ka_$name
+corpus=qa_ecorp_$name; ev=qa_eval_$name; corpus_ka=qa_ecka_$name; ev_ka=qa_evka_$name
 RUNS=$here/runs/rehearsal; export RUNS
 R=$RUNS
 STEPS="preflight deploy corpus_1 eval_1 eval_2 corpus_ka eval_ka summary"
@@ -181,6 +181,11 @@ eval_run() {  # run kind eval-community corpus-community first-prompt-template h
   fi
 }
 
+valid_names() {  # each community name as Symposium takes one: letters, digits and underscores, at most 20
+  local c
+  for c in "$@"; do printf '%s' "$c" | grep -Eq '^[A-Za-z0-9_]{1,20}$' || return 1; done
+}
+
 # ---- the steps ----
 step_preflight() {
   local bad=0 h
@@ -196,8 +201,12 @@ step_preflight() {
   check "a container runtime" "docker info || podman info"
   check "Symposium's local data server at $server" "curl -s -o /dev/null --max-time 5 $server"
   check "the server-level user $root on this machine" "$sym use | grep -q '\"handle\": \"$root\"'"
+  check "$corpus, $ev, $corpus_ka and $ev_ka valid community names for Symposium (letters, digits, underscores; at most 20)" "valid_names $corpus $ev $corpus_ka $ev_ka"
   check "$corpus, $ev, $corpus_ka and $ev_ka unused on this machine" "! $sym use | grep -q '_$name/' && [ ! -e $HOME/.symposium/admin/$corpus ] && [ ! -e $HOME/.symposium/admin/$ev ]"
   check "network access to the literature indexes (api.openalex.org)" "curl -s -o /dev/null --max-time 20 https://api.openalex.org/works?per-page=1"
+  # optional: a run without it shares OpenAlex's small free daily budget (the driver README, "What you need")
+  if [ -s "$HOME/.config/openalex/api_key" ]; then say "  ok    an OpenAlex API key in ~/.config/openalex/api_key"
+  else say "  note  no OpenAlex API key in ~/.config/openalex/api_key; optional, the driver README says how to add one"; fi
   [ $bad = 0 ] || fail "a requirement is missing (above); the driver README, \"What you need\", says how to put each in place"
   result preflight PASS "every requirement in place"
 }

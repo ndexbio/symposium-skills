@@ -346,8 +346,8 @@ def case_rehearse_runs_from_the_first_step(tmp):
     inputs = sorted(p.name for p in (t / "qa/input").iterdir()) if (t / "qa/input").is_dir() else []
     ok = (code == 1 and not (r / "old").exists() and (driver / "runs/analyze-i9").is_dir()
           and (home / ".rehearsal").is_file() and (t / "qa/.claude/skills/symposium-metabolomics/SKILL.md").is_file()
-          and len(inputs) == 4 and "PASS  preflight" in log and "PASS  deploy" in log and "founded qa_metab_lib_r" in log
-          and "qa_metab_lib_r" in first and "/qa/input/gnps_metadata" in first and "<" not in first
+          and len(inputs) == 4 and "PASS  preflight" in log and "valid community names" in log and "PASS  deploy" in log and "founded qa_mlib_r" in log
+          and "qa_mlib_r" in first and "/qa/input/gnps_metadata" in first and "<" not in first
           and second == "Solvent blanks, ratio 5.\n" and "| Solvent blanks, ratio 5." in log
           and "answers.md rows used: A8" in log and "UNLISTED: the colour of the figures" in log
           and "Report file: /x/r.pdf" in log and "FAILED at check_analyze" in log and "Total cost: $2.02" in log
