@@ -8,8 +8,10 @@ user made, keyed by **what it decides**, in the order it came up. Question numbe
 IDs (P1, P19, ...) belong to that one session; a new run numbers things differently, so match on
 the meaning and give the answer in the right-hand column.
 
-Where a run asks something not listed here, take its recommendation and note that it did.
-Where a run does not ask something listed here, note that too.
+The relay, `answer.py`, answers each stop from this file, the stop asked and only that stop.
+Where a run asks something not listed here, it takes the run's recommendation and marks the
+question `UNLISTED`; the rehearsal's summary lists each one. The communities are the ones named in
+the run's facts. The approval words are "Approve and publish".
 
 ## Facts supplied in the first prompt
 

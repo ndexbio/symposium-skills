@@ -1,4 +1,4 @@
-"""drive.sh and deploy.sh end to end, with a stand-in for the session and for Symposium.
+"""drive.sh and rehearse.sh end to end, with stand-ins for the session, the relay and Symposium.
 
     python3 test_drive.py
 
@@ -17,6 +17,7 @@ import json
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -137,24 +138,10 @@ def case_hypothesis_files_match_their_prompts(tmp):
                ("corpus-p01.md", "eval-p01.md", "eval2-p01.md", "corpus-ka-p01.md", "eval-ka-p01.md")}
     ok = (all(hyp in prompts[f] for f in ("corpus-p01.md", "eval-p01.md", "eval2-p01.md"))
           and all(ka in prompts[f] for f in ("corpus-ka-p01.md", "eval-ka-p01.md"))
-          and ka == " ".join(fixture["hypothesis"].split()) and "qa_eval_corpus_e1" in prompts["eval-p01.md"]
-          and "qa_eval_corpus_ka" in prompts["eval-ka-p01.md"] and "qa_eval_e1" in prompts["eval2-p01.md"])
+          and ka == " ".join(fixture["hypothesis"].split()) and "<CORPUS>" in prompts["eval-p01.md"]
+          and "<CORPUS>" in prompts["eval-ka-p01.md"] and "<CORPUS>" in prompts["eval2-p01.md"]
+          and "<EVAL>" in prompts["eval2-p01.md"] and not any("qa_eval" in t for t in prompts.values()))
     return ok, hyp[:80]
-
-
-def case_deploy_installs_both_skills_clean(tmp):
-    qa = pathlib.Path(tmp) / "qa"
-    (qa / ".claude/skills/old-skill").mkdir(parents=True)
-    (qa / ".claude/skills/symposium-evaluate-hypothesis").mkdir(parents=True)
-    (qa / ".claude/skills/symposium-evaluate-hypothesis/stale.md").write_text("old")
-    out = subprocess.run(["sh", str(HERE / "deploy.sh")],
-                         env={**os.environ, "QA": str(qa), "SKILL_REPO": str(SKILL_REPO), "CORPUS_SKILL_REPO": str(CORPUS_SKILL_REPO)},
-                         capture_output=True, text=True, timeout=180)
-    left = sorted(p.name for p in (qa / ".claude/skills").iterdir())
-    ok = (out.returncode == 0 and left == ["symposium-curate-data", "symposium-evaluate-hypothesis"]
-          and not (qa / ".claude/skills/symposium-evaluate-hypothesis/stale.md").exists()
-          and (qa / ".claude/skills/symposium-evaluate-hypothesis/reference/RECORD.md").is_file())
-    return ok, f"exit {out.returncode}; left {left}; {out.stderr.strip()[-200:]}"
 
 
 def case_intake_turn_passes(tmp):
@@ -226,7 +213,8 @@ def case_both_skill_folders_are_cleared(tmp):
         (ctx[0] / d).mkdir(parents=True)
     drive(ctx, 1, "the prompt")
     left = [d for d in ("old_1", "old_2") if list(ctx[0].glob(f".symposium-*/runs/{d}"))]
-    return not left, left
+    marked = all((ctx[0] / h / ".rehearsal").is_file() for h in (".symposium-evaluate-hypothesis", ".symposium-curate-data"))
+    return not left and marked, f"left {left}; markers {marked}"
 
 
 def case_sub_agents_are_allowed(tmp):
@@ -348,12 +336,154 @@ def case_a_relative_hypothesis_resolves(tmp):
     return code == 0 and "PASS" in check, f"exit {code}; {check[-300:] or out[-300:]}"
 
 
+STUB_REHEARSE_SYMPOSIUM = r"""#!/bin/sh
+# stands in for Symposium in a rehearsal: `use` lists the server-level user; the rest succeeds
+echo "$@" >> "$STUB_DIR/symposium.log"
+case $1 in use) echo '{"sessions": [{"handle": "qametabroot", "server_level": true}]}' ;; esac
+"""
+
+STUB_RELAY = r"""#!/bin/sh
+# stands in for the relay's agent: its nth call answers with STUB_REPLY_<n>
+cat > "$STUB_DIR/answer.prompt"
+n=$(cat "$STUB_DIR/relays" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "$STUB_DIR/relays"
+python3 -c 'import json,os,sys; print(json.dumps({"result": os.environ["STUB_REPLY_" + sys.argv[1]], "total_cost_usd": 0.02}))' $n
+"""
+
+STUB_WORKING = r"""#!/usr/bin/env python3
+# stands in for a session that starts the gate in the background and works on until it is stopped
+import os, subprocess, time
+stub = os.environ["STUB_DIR"]
+gate = subprocess.Popen([os.path.join(stub, "gate"), "--watch", "--user-context",
+                         os.environ["COMMUNITY"].split(",")[0] + "/qa_gate"])
+open(os.path.join(stub, "gate.pid"), "w").write(str(gate.pid))
+print('{"type":"system","subtype":"init","model":"claude-sonnet-5-5"}', flush=True)
+time.sleep(300)
+"""
+
+STUB_GATE = "#!/usr/bin/env python3\nimport time\ntime.sleep(300)\n"
+
+
+def rehearse(t, stream=None, session=None, replies=(), ctrl_c=False):
+    """rehearse.sh, from its first step, under a temporary home, with stand-ins for the session (a
+    recorded stream), the relay, the container runtime, curl and Symposium, and both skills' real
+    `make deploy-local`. With `ctrl_c`, Ctrl-C once the session has started its gate."""
+    home, stub = t / "home", t / "stub"
+    (home / ".claude/skills/symposium/reference").mkdir(parents=True, exist_ok=True)
+    (home / ".claude/skills/symposium/reference/RUNS.md").write_text("# Runs\n")
+    (stub / "bin").mkdir(parents=True, exist_ok=True)
+    for path, body in (("bin/claude", session or STUB_CLAUDE), ("bin/docker", "#!/bin/sh\nexit 0\n"),
+                       ("bin/curl", "#!/bin/sh\necho 200\n"), ("symposium", STUB_REHEARSE_SYMPOSIUM),
+                       ("gate", STUB_GATE), ("agent", STUB_RELAY)):
+        (stub / path).write_text(body)
+        (stub / path).chmod(0o755)
+    (stub / "stream1.jsonl").write_text(stream or fx.stream([fx.HELP_C]))
+    (stub / "run1").mkdir(exist_ok=True)
+    driver = t / "driver"
+    if not driver.exists():
+        shutil.copytree(HERE, driver, ignore=shutil.ignore_patterns("runs", "__pycache__"))
+    env = {**os.environ, "HOME": str(home), "PATH": f"{stub / 'bin'}:{os.environ['PATH']}", "QA": str(t / "qa"),
+           "SKILL_REPO": str(SKILL_REPO), "CORPUS_SKILL_REPO": str(CORPUS_SKILL_REPO), "SYMPOSIUM": str(stub / "symposium"),
+           "SYMPOSIUM_SKILL": SYMPOSIUM_SKILL, "STUB_DIR": str(stub), "STUB_TURN": "1",
+           "STUB_RUNS": ".symposium-curate-data", "ANSWER_CMD": str(stub / "agent"), "HELD_IDLE": "2",
+           "RECORDS": str(t / "records"), **{f"STUB_REPLY_{i}": json.dumps(r) for i, r in enumerate(replies, 1)}}
+    proc = subprocess.Popen(["bash", str(driver / "rehearse.sh")], env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    if ctrl_c:
+        until = time.time() + 120
+        while not (stub / "gate.pid").is_file() and time.time() < until:
+            time.sleep(0.5)
+        time.sleep(1)
+        os.killpg(proc.pid, signal.SIGINT)
+    out, _ = proc.communicate(timeout=600)
+    r = driver / "runs/rehearsal"
+    return proc.returncode, (r / "log").read_text() if (r / "log").is_file() else out, r
+
+
+def case_rehearse_runs_from_the_first_step(tmp):
+    """With no input, rehearse.sh cleans the previous rehearsal's folder and both skills' run folders
+    (leaving their markers), checks what it needs, installs both skills in the QA folder, and runs
+    the first corpus: its first prompt printed as sent, the stop relayed as the next turn with the
+    rows used and each UNLISTED question, the run ended when the relay says it is finished, then every
+    corpus row read. A row fails on the stand-in's record, which ends the rehearsal: FAILED, exit 1.
+    The driver's other runs/ folders stay."""
+    t = pathlib.Path(tmp)
+    driver = t / "driver"
+    shutil.copytree(HERE, driver, ignore=shutil.ignore_patterns("runs", "__pycache__"))
+    (driver / "runs/rehearsal").mkdir(parents=True)
+    (driver / "runs/rehearsal/old").write_text("the previous rehearsal")
+    (driver / "runs/eval-1").mkdir()
+    for h in (".symposium-evaluate-hypothesis", ".symposium-curate-data"):
+        (t / "home" / h / "runs/x").mkdir(parents=True)
+        (t / "home" / h / ".rehearsal").write_text("")
+    replies = ({"done": False, "keys": ["The scale"], "answer": "4 origins, 12 sources.", "unlisted": ["the colour"]},
+               {"done": True, "keys": [], "answer": "", "unlisted": []})
+    code, log, r = rehearse(t, replies=replies)
+    run = next(r.glob("corpus-1-r*"), r / "none")
+    second = (run / "turn02.prompt.md").read_text() if (run / "turn02.prompt.md").is_file() else ""
+    prompt = (t / "stub/answer.prompt").read_text() if (t / "stub/answer.prompt").is_file() else ""
+    homes = [t / "home" / h for h in (".symposium-evaluate-hypothesis", ".symposium-curate-data")]
+    ok = (code == 1 and not (r / "old").exists() and (driver / "runs/eval-1").is_dir()
+          and all((h / ".rehearsal").is_file() and not (h / "runs/x").exists() for h in homes)
+          and (t / "qa/.claude/skills/symposium-evaluate-hypothesis/SKILL.md").is_file()
+          and (t / "qa/.claude/skills/symposium-curate-data/SKILL.md").is_file()
+          and "PASS  preflight" in log and "PASS  deploy" in log and "| I want to build a literature corpus" in log
+          and second == "4 origins, 12 sources.\n" and "answers.md rows used: The scale" in log
+          and "UNLISTED: the colour" in log and "is finished" in log and (run / "check.txt").is_file()
+          and "FAILED at corpus_1: corpus-1-r" in log and "qa_eval_corpus_r" in prompt and "Approve and publish" in prompt)
+    return ok, f"exit {code}; second {second!r}; {log[-700:]}"
+
+
+def case_rehearse_stops_on_a_failed_turn(tmp):
+    """drive.sh's exit 4 (the watcher stopped a session on the wrong model) ends the rehearsal:
+    FAILED, exit 1."""
+    t = pathlib.Path(tmp)
+    code, log, r = rehearse(t, stream=fx.stream([fx.HELP_C], model="claude-opus-5-5"))
+    ok = code == 1 and "FAILED at corpus_1: turn 1 of corpus-1-r" in log and "the watcher stopped" in log
+    return ok, f"exit {code}; {log[-500:]}"
+
+
+def case_rehearse_stops_on_ctrl_c(tmp):
+    """Ctrl-C stops the session under test and the gate it started, prints the summary and exits 130."""
+    t = pathlib.Path(tmp)
+    code, log, r = rehearse(t, session=STUB_WORKING, ctrl_c=True)
+    gate_pid = (t / "stub/gate.pid").read_text().strip() if (t / "stub/gate.pid").is_file() else ""
+    time.sleep(1)
+    alive = bool(gate_pid) and subprocess.run(["kill", "-0", gate_pid], capture_output=True).returncode == 0
+    if alive:
+        subprocess.run(["kill", gate_pid])
+    ok = code == 130 and "STOPPED at corpus_1 (Ctrl-C)" in log and bool(gate_pid) and not alive
+    return ok, f"exit {code}; gate {gate_pid} alive {alive}; {log[-400:]}"
+
+
+def case_rehearse_keeps_a_users_runs_and_refuses_a_machine_wide_copy(tmp):
+    """Preflight fails where either skill's folder holds files without the rehearsal's marker, and
+    where either skill is installed machine-wide; nothing is deleted."""
+    t = pathlib.Path(tmp)
+    (t / "home/.symposium-curate-data/runs/mine").mkdir(parents=True)
+    (t / "home/.claude/skills/symposium-evaluate-hypothesis").mkdir(parents=True)
+    code, log, r = rehearse(t)
+    ok = (code == 1 and "FAIL  symposium-evaluate-hypothesis NOT installed machine-wide" in log
+          and "holds only a rehearsal's files" in log and "FAILED at preflight" in log
+          and (t / "home/.symposium-curate-data/runs/mine").is_dir())
+    return ok, f"exit {code}; {log[-500:]}"
+
+
+def case_rehearse_takes_no_arguments(tmp):
+    t = pathlib.Path(tmp)
+    driver = t / "driver"
+    shutil.copytree(HERE, driver, ignore=shutil.ignore_patterns("runs", "__pycache__"))
+    bad = subprocess.run(["bash", str(driver / "rehearse.sh"), "r1"], capture_output=True, text=True)
+    hlp = subprocess.run(["bash", str(driver / "rehearse.sh"), "--help"], capture_output=True, text=True)
+    ok = (bad.returncode == 2 and "takes no arguments" in bad.stderr and hlp.returncode == 0
+          and "Ctrl-C stops" in hlp.stdout and "set -u" not in hlp.stdout and not (driver / "runs").exists())
+    return ok, f"{bad.returncode} {bad.stderr!r}; {hlp.returncode}"
+
+
 CASES = [
     ("a held session is ended after its result, its gate stopped", case_a_held_session_is_ended),
     ("a working session is left alone", case_a_working_session_is_left_alone),
     ("a relative HYPOTHESIS resolves beside drive.sh", case_a_relative_hypothesis_resolves),
     ("the hypothesis files are the prompts' and the fixture's hypotheses", case_hypothesis_files_match_their_prompts),
-    ("deploy.sh empties the QA skills folder and installs both skills from fresh builds", case_deploy_installs_both_skills_clean),
     ("an intake turn passes: files kept, run folder copied, every member's record synced", case_intake_turn_passes),
     ("a failed row stops the driver with exit 4", case_failed_row_stops_the_driver),
     ("the roster's approval turn is recorded, and publishing after it passes", case_roster_approval_is_recorded),
@@ -368,6 +498,11 @@ CASES = [
     ("HYPOTHESIS and KNOWN_ANSWER reach check_run", case_hypothesis_and_known_answer_reach_check_run),
     ("STOPPED_AT_SIMILAR reaches check_run", case_stopped_at_similar_reaches_check_run),
     ("KIND=corpus copies the curation run and checks the corpus rows", case_corpus_run_is_read_as_one),
+    ("rehearse.sh runs from its first step, unattended: cleans, installs, relays, and reads every row", case_rehearse_runs_from_the_first_step),
+    ("rehearse.sh stops on drive.sh's failed turn", case_rehearse_stops_on_a_failed_turn),
+    ("rehearse.sh stops on Ctrl-C, its session and gate with it", case_rehearse_stops_on_ctrl_c),
+    ("rehearse.sh keeps a user's own runs and refuses a machine-wide copy", case_rehearse_keeps_a_users_runs_and_refuses_a_machine_wide_copy),
+    ("rehearse.sh takes no arguments", case_rehearse_takes_no_arguments),
 ]
 
 

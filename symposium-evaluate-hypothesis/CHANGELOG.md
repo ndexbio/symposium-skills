@@ -29,6 +29,15 @@ any skill.
 
 ### Changed
 
+- **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
+  arguments, runs both corpus runs and the three evaluations on new throwaway communities on the
+  local data server, printing each prompt it sends; each stop is relayed from `answers.md` by
+  `answer.py`, a question it does not list marked `UNLISTED`, and each run is read with
+  `check_run.py`. It cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions
+  and their gates, and ends with a summary, PASSED or FAILED, and the judged rows to read. The
+  per-turn prompt files give way to the relay; the evaluations' first prompts take their
+  communities as placeholders. Both skills are installed in the QA folder with their
+  `make deploy-local`.
 - **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
   skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
   passed to the user as a warning, and the run goes on.

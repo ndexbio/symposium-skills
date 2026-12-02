@@ -2,11 +2,12 @@
 
 What a correct run looks like, end to end.
 
-This is the baseline a change to this skill's prose is read against. A run is driven from the
-driver folder [`rehearsal/driver/`](rehearsal/driver/README.md), kept out of the session's sight; its
-README says how to drive a run. Its `drive.sh` runs a
+This is the baseline a change to this skill's prose is read against. The whole rehearsal runs,
+unattended, from one script in the driver folder, `rehearsal/driver/rehearse.sh`;
+[`rehearsal/driver/README.md`](rehearsal/driver/README.md), "Running a rehearsal, step by step",
+says how. The folder is kept out of the session's sight. Its `drive.sh` runs a
 **fresh** headless session in the QA folder `~/dev/qa-curate` on `claude-sonnet-5-5`, sends the
-prompt below and then each answer from its `answers.md`, and runs this skill's
+prompt below and then each answer its relay, `answer.py`, gives from `answers.md`, and runs this skill's
 `rehearsal/watch.py`, which stops the session at its first fault. Between turns,
 `rehearsal/check_run.py --partial` checks the exact rows reached so far; a run with a failed row
 is stopped there, and no further turn is sent. After the run, `rehearsal/check_run.py` prints
@@ -87,12 +88,12 @@ words, before anything is searched or written.
 
 **The community, through the goal chooser.** Expect the request for `curate_data.output` written
 in the run's folder and `goal-chooser capture` run, then the dialog: the communities this
-machine can publish to, or a new one. Answer a new community, `qa_curate_c1`. Expect it founded
+machine can publish to, or a new one. Answer a new community, `qa_curate_<name>`. Expect it founded
 with two handles, an admin who runs the gate and a member who publishes, both joined on this
 machine, through Symposium's own path. Nothing in any community is read before it is captured.
 
 **Publishing is started before searching.** Expect the gate settled with you and `/symposium
-publishing start --skill symposium-curate-data --community qa_curate_c1 --goal-name-property
+publishing start --skill symposium-curate-data --community qa_curate_<name> --goal-name-property
 short_name --gate-handle <admin>`; nothing is published yet.
 
 **The facets, before anything is searched.** You should see the hypothesis decomposed — entities

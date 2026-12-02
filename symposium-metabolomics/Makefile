@@ -3,7 +3,8 @@
 #   make lint                  frontmatter, foreign references, links, local files, orphans, what ships
 #   make test                  the shipped script's own self-test, the rehearsal's own tests, the stated
 #                              rules against gold's tables, and the analysis rules on the rehearsal's
-#                              real inputs against gold (needs numpy, pandas, scipy)
+#                              real inputs against gold; needs the skill's Python libraries:
+#                              python3 -m pip install -r requirements.txt
 #   make build                 lint, then dist/<skill>_skill-0.0.0-dev.zip
 #   make build VERSION=0.1.0   dist/<skill>_skill-0.1.0.zip, stamped 0.1.0 — what release.yml
 #                              passes from the tag

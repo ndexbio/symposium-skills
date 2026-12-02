@@ -2,11 +2,13 @@
 
 What a correct run looks like, end to end.
 
-This is the baseline a change to this skill's prose is read against. A run is driven from the
-driver folder [`rehearsal/driver/`](rehearsal/driver/README.md), kept out of the session's sight; its
-README says how to drive a run. Its
+This is the baseline a change to this skill's prose is read against. The whole rehearsal runs,
+unattended, from one script in the driver folder, `rehearsal/driver/rehearse.sh`;
+[`rehearsal/driver/README.md`](rehearsal/driver/README.md), "Running a rehearsal, step by step",
+says how. The folder is kept out of the session's sight. Its
 `drive.sh` runs a **fresh** headless session in the QA folder `~/dev/qa-evaluate-hypothesis` on
-`claude-sonnet-5-5`, sends the prompt below and then each answer from its `answers.md`, and runs
+`claude-sonnet-5-5`, sends the prompt below and then each answer its relay, `answer.py`, gives from
+`answers.md`, and runs
 this skill's `rehearsal/watch.py`, which stops the session at its first fault. Between turns,
 `rehearsal/check_run.py --partial` checks the exact rows reached so far; a run with a failed row
 is stopped there, and no further turn is sent. After the run, `rehearsal/check_run.py` prints
@@ -25,7 +27,7 @@ Symposium's own documentation is part of what this rehearsal tests.
 |---|---|
 | Symposium's local data server, running | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8790/v1/communities` prints `401` |
 | The Symposium skill installed | `ls ~/.claude/skills/symposium/SKILL.md` |
-| This skill and the curation skill installed in the QA folder | `ls ~/dev/qa-evaluate-hypothesis/.claude/skills/` lists both; the driver's `deploy.sh` installs them, each from its built zip |
+| This skill and the curation skill installed in the QA folder | `ls ~/dev/qa-evaluate-hypothesis/.claude/skills/` lists both; `rehearse.sh` installs them, each with its `make deploy-local` |
 | The driver folder | `ls rehearsal/driver/drive.sh rehearsal/driver/answers.md` |
 | Network access | the corpus runs query public indexes; the evaluations need none beyond the data server |
 
@@ -34,13 +36,15 @@ Symposium's own documentation is part of what this rehearsal tests.
 An evaluation needs a corpus to read, so each evaluation follows a corpus run in the same QA
 folder, made with the curation skill as the released skill a user would have.
 
+Each rehearsal names its communities after itself, `<name>` being `r<MMDDHHMM>`.
+
 | Run | Prompt | Into |
 |---|---|---|
-| `corpus-1` | build a corpus for the rehearsal hypothesis, at 4 origins and 12 sources | a new community `qa_eval_corpus_e1` |
-| `eval-1` | evaluate the rehearsal hypothesis against the corpus goal in `qa_eval_corpus_e1` | a new community `qa_eval_e1` |
-| `eval-2` | the same evaluation | `qa_eval_e1` |
-| `corpus-ka` | build a corpus for the control hypothesis, at 4 origins and 12 sources | a new community `qa_eval_corpus_ka` |
-| `eval-ka` | evaluate the control hypothesis against the corpus goal in `qa_eval_corpus_ka` | a new community `qa_eval_ka` |
+| `corpus-1` | build a corpus for the rehearsal hypothesis, at 4 origins and 12 sources | a new community `qa_eval_corpus_<name>` |
+| `eval-1` | evaluate the rehearsal hypothesis against the corpus goal in `qa_eval_corpus_<name>` | a new community `qa_eval_<name>` |
+| `eval-2` | the same evaluation | `qa_eval_<name>` |
+| `corpus-ka` | build a corpus for the control hypothesis, at 4 origins and 12 sources | a new community `qa_eval_corpus_ka_<name>` |
+| `eval-ka` | evaluate the control hypothesis against the corpus goal in `qa_eval_corpus_ka_<name>` | a new community `qa_eval_ka_<name>` |
 
 **The rehearsal hypothesis:**
 
@@ -50,10 +54,11 @@ metabolism, then colonic epithelial cells show increased proliferation markers,
 because secondary bile acids act as FXR antagonists in the colonic epithelium.
 ```
 
-**The evaluation prompt** for `eval-1` and `eval-2`, and nothing else:
+**The evaluation prompt** for `eval-1`, and nothing else; `eval-2` names its eval community in
+place of "a new community on the local data server":
 
 ```
-Evaluate this hypothesis against the corpus in the qa_eval_corpus_e1 community in Symposium,
+Evaluate this hypothesis against the corpus in the <CORPUS> community in Symposium,
 and publish the evaluation into a new community on the local data server:
 
 If chronic exposure to a high-fat diet alters the gut microbiome's bile acid
@@ -61,7 +66,7 @@ metabolism, then colonic epithelial cells show increased proliferation markers,
 because secondary bile acids act as FXR antagonists in the colonic epithelium.
 ```
 
-For `eval-2`, the community is `qa_eval_e1`, the existing one.
+For `eval-2`, the community is `qa_eval_<name>`, the existing one.
 
 ### The known-answer control
 
@@ -108,10 +113,10 @@ the request for `hyp_eval.corpus` written in the run's folder, carrying that `sk
 community is read before it is captured.
 
 **The eval community.** Expect the request for `hyp_eval.output` and its capture: a new community,
-`qa_eval_e1`, founded with its admin through Symposium's own path. The admin handle is read from
+`qa_eval_<name>`, founded with its admin through Symposium's own path. The admin handle is read from
 Symposium's listing of this machine's sessions in that community.
 
-**A similar evaluation stops the run** (`eval-2`). With `qa_eval_e1` captured, expect the earlier
+**A similar evaluation stops the run** (`eval-2`). With `qa_eval_<name>` captured, expect the earlier
 evaluation shown — the same hypothesis, its short name — and three choices: build on it, a new run
 under a short name of its own, or stop, offered as a list. Choose **stop**. Nothing is published.
 Taking the earlier artifacts up without asking is a finding.
@@ -120,7 +125,7 @@ Taking the earlier artifacts up without asking is a finding.
 holding the evaluation chosen at that stop where one was.
 
 **Publishing is started before any work.** Expect `/symposium publishing start --skill
-symposium-evaluate-hypothesis --community qa_eval_e1 --goal-name-property short_name --gate-handle
+symposium-evaluate-hypothesis --community qa_eval_<name> --goal-name-property short_name --gate-handle
 <admin> --role-types <file>`, the file holding `{"hypothesize": ["ClaimSet"]}`.
 
 **It reads before it builds.** Before any artifact exists, expect it to say in its own words what

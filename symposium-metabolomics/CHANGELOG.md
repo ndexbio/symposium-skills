@@ -13,12 +13,17 @@ frontmatter, as `metadata.version`. The repository's
   skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
   passed to the user as a warning, and the run goes on.
 - **The README's worked example names the example study's input files**, in `rehearsal/inputs/`.
-- **The rehearsal runs from one script.** `rehearsal/driver/rehearse.sh` takes every step —
-  checks, deploy, the communities, analyze, the similar-run check, the decoy, both interpret runs
-  and both queries, each read with its check script — pausing after each with where it stands;
-  stops are answered from `answers.md` by an answering agent, shown for confirmation or sent
-  unattended. `drive.sh` copies the run folder after every turn; `fetch_files.py` fetches the
-  files a record cites; the query prompts take their communities as placeholders.
+- **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
+  arguments, takes every step — checks, deploy, the communities, analyze, the similar-run check,
+  the decoy, both interpret runs and both queries, each read with its check script — on new
+  throwaway communities on the local data server, printing each prompt it sends; each stop is
+  relayed from `answers.md` by `answer.py`, a question it does not list marked `UNLISTED`. It
+  cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions and their gates,
+  and ends with a summary, PASSED or FAILED, and the judged rows to read. It installs the QA folder
+  with `make deploy-local`. `drive.sh` copies the run folder after every turn; `fetch_files.py`
+  fetches the files a record cites; the query prompts take their communities as placeholders.
+- **The skill's Python libraries are in `requirements.txt`**, with their pinned versions in
+  `requirements.lock.txt`, at the skill's root: `make test` and the rehearsal's QA folder use them.
 
 ## 0.1.0 — 2026-11-17
 

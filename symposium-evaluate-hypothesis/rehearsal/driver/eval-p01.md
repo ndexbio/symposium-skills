@@ -1,4 +1,4 @@
-Evaluate this hypothesis against the corpus in the qa_eval_corpus_e1 community in Symposium,
+Evaluate this hypothesis against the corpus in the <CORPUS> community in Symposium,
 and publish the evaluation into a new community on the local data server:
 
 If chronic exposure to a high-fat diet alters the gut microbiome's bile acid

@@ -29,6 +29,14 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
 
 ### Changed
 
+- **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
+  arguments, runs the known-answer control and the rehearsal run on new throwaway communities on
+  the local data server, printing each prompt it sends; each stop is relayed from `answers.md` by
+  `answer.py`, a question it does not list marked `UNLISTED`, and each run is read with
+  `check_run.py`. It cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions
+  and their gates, and ends with a summary, PASSED or FAILED, and the judged rows to read. The
+  per-turn prompt files give way to the relay, and the QA folder is installed with
+  `make deploy-local`.
 - **The hop is read from a citation index, and a publisher's notice is respected.** "Running the
   hop" in `reference/TRAVERSING.md` reads each origin's references and citers from a citation index,
   and every review-table row beyond the origins names the link that reached it; a mirror's copy

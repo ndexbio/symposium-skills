@@ -26,7 +26,7 @@ fixture, so a rehearsal runs this skill only.
 
 | In [`rehearsal/`](rehearsal/) | What it is |
 |---|---|
-| [`driver/`](rehearsal/driver/README.md) | how a run is driven: `drive.sh`, `deploy.sh`, `held.py`, `test_drive.py`, and the prompts and answers below |
+| [`driver/`](rehearsal/driver/README.md) | how a run is driven: `rehearse.sh`, `drive.sh`, `answer.py`, `held.py`, `test_drive.py`, and the prompts and answers below |
 | [`prompt.txt`](rehearsal/driver/prompt.txt) | the first prompt, which starts analyze |
 | [`prompt-interpret.txt`](rehearsal/driver/prompt-interpret.txt) | the request that starts interpret |
 | [`prompt-query.txt`](rehearsal/driver/prompt-query.txt) | a question about the published analysis and interpretation, which starts query |
@@ -68,13 +68,11 @@ asserted at all. `variation.json` has the numbers.
 | The four input files, in a folder the session can read | copy [`rehearsal/inputs/`](rehearsal/inputs/) into the QA directory as `input/` |
 | A data server, and for each community an admin and a publishing member on this machine | found the communities before the run; Symposium's documents say how |
 
-```sh
-symposium-metabolomics/rehearsal/driver/deploy.sh
-```
-
-The whole rehearsal runs from one script, `rehearsal/driver/rehearse.sh`, which checks each of
-these, then takes every step below in turn and pauses after each; [`rehearsal/driver/README.md`](rehearsal/driver/README.md),
-"Running a rehearsal, step by step", says how.
+The whole rehearsal runs from one script, `rehearsal/driver/rehearse.sh`, unattended: it checks
+each of these, then takes every step below in turn, relaying each stop's answer from `answers.md`,
+and ends with a summary; [`rehearsal/driver/README.md`](rehearsal/driver/README.md), "Running a
+rehearsal, step by step", says how. Judged rows are read after each run, from its check output; a
+run whose judged row fails has failed.
 
 Use a data server and communities made for the rehearsal. A record is append-only: **each run
 needs a community nothing has been published to.**

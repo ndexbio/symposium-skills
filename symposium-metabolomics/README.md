@@ -52,8 +52,11 @@ to stop. It never runs a mode again over an existing goal.
 Install the Python libraries with:
 
 ```sh
-python3 -m pip install numpy pandas "scipy>=1.10" matplotlib reportlab statsmodels scikit-learn openpyxl networkx
+python3 -m pip install -r requirements.txt
 ```
+
+`requirements.txt` lists them; `requirements.lock.txt` pins the versions the rehearsal's QA folder
+uses.
 
 Where there is no data server or community yet, the Symposium skill takes you through standing
 one up, founding a community and joining it.

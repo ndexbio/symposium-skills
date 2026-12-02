@@ -4,11 +4,12 @@
     answer.py --reply <turnNN.reply.md> --kind <analyze|similar|interpret|shared|query>
               --context <text> --out <next prompt file> [--answers answers.md]
 
-A separate headless agent session, with no tools, reads the session's last reply and
-`answers.md` and writes what the user would say: each stop answered by what it decides, matched
-by meaning, as `answers.md` says. It never sees the skill, the record or the QA folder. Prints one
-JSON object: {"done": bool, "keys": [...], "answer": "...", "notes": "...", "cost_usd": n};
-writes the answer to --out unless done.
+The relay: a separate headless agent session, with no tools, reads the session's last reply and
+`answers.md` and writes what the user would say: the stop asked, and only that stop, answered by
+what it decides, matched by meaning. A question `answers.md` does not list is answered with the
+session's own recommendation and listed as unlisted. It never sees the skill, the record or the
+QA folder. Prints one JSON object: {"done": bool, "keys": [...], "answer": "...", "unlisted":
+[...], "cost_usd": n}; writes the answer to --out unless done.
 
 ANSWER_CMD names the agent command; it reads the prompt on stdin and prints one JSON object
 whose `result` is the agent's text and `total_cost_usd` its cost (default: `claude -p` on
@@ -47,8 +48,10 @@ Rules:
 - Answer every question the session asks in its last message, each from the answers file below,
   matched by what the question decides, not by its number: the session numbers its questions
   and patterns its own way.
+- Answer only what the last message asks. Never give an answer to a question it has not asked
+  yet, however soon the answers file says it comes.
 - Where a question is not in the answers file, take the session's own recommendation and say
-  that you do; list it in "notes".
+  that you do; put the question, in a few words, in "unlisted".
 - Write as the user, plainly, in the session's own numbering where it numbers its questions.
   Give the facts the answers file gives; never mention the answers file, a rehearsal or a script.
 - Approving publishing: only where the session asks for approval to publish (or to store or
@@ -63,7 +66,7 @@ Facts of this run:
 {context}
 
 Reply with one JSON object and nothing else:
-{{"done": false, "keys": ["<the answers-file row ids used, e.g. A8>"], "answer": "<the user's reply>", "notes": "<anything not in the answers file>"}}
+{{"done": false, "keys": ["<the answers-file row ids used, e.g. A8>"], "answer": "<the user's reply>", "unlisted": ["<each question not in the answers file, in a few words>"]}}
 
 === The answers file ===
 {answers}
@@ -121,7 +124,8 @@ def main(argv=None):
     text, cost = ask(prompt)
     got = parse(text)
     result = {"done": bool(got.get("done")), "keys": got.get("keys") or [],
-              "answer": (got.get("answer") or "").strip(), "notes": got.get("notes") or "", "cost_usd": cost}
+              "answer": (got.get("answer") or "").strip(), "unlisted": [str(u) for u in got.get("unlisted") or []],
+              "cost_usd": cost}
     if not result["done"]:
         if not result["answer"]:
             raise ValueError("the answering agent gave no answer and did not say the run is done")

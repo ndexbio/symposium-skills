@@ -6,8 +6,9 @@
 # Every turn runs on the model MODEL names (default claude-sonnet-5-5).
 # KIND is `eval` (default), a run of this skill, or `corpus`, a run of the curation skill that builds
 # the corpus an evaluation reads. The first turn clears ~/.symposium-evaluate-hypothesis,
-# ~/.symposium-curate-data and the QA folder's project memory, and creates the session; later turns
-# resume it. This skill's watcher (rehearsal/watch.py) follows each turn and stops the session at
+# ~/.symposium-curate-data (leaving each one's .rehearsal marker) and the QA folder's project memory,
+# and creates the session; later turns resume it. RUNS is where the runs are kept (default runs/
+# beside this script). This skill's watcher (rehearsal/watch.py) follows each turn and stops the session at
 # its first tripwire; the reason is in turnNN.abort and turnNN.watch. After each turn the run's
 # folder is copied to runs/<run>/rundir, every member's copy of each COMMUNITY record is synced, and
 # this skill's check_run.py --partial checks the exact rows reached so far (turnNN.check); where one
@@ -37,7 +38,7 @@ case "$kind" in eval) runs_home=$HOME/.symposium-evaluate-hypothesis; member=${M
   *) echo "KIND is eval or corpus, not $kind" >&2; exit 2 ;;
 esac
 run=$1; turn=$2; n=$(printf '%02d' "$turn"); prompt=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
-dir=$here/runs/$run; mkdir -p "$dir"
+dir=${RUNS:-$here/runs}/$run; mkdir -p "$dir"
 cd "$qa"
 export PATH="$qa/.venv/bin:$PATH"
 if [ -f "$dir/session-id" ]; then
@@ -47,6 +48,8 @@ if [ -f "$dir/session-id" ]; then
   set -- --resume "$(cat "$dir/session-id")"
 else
   rm -rf "$HOME/.symposium-evaluate-hypothesis" "$HOME/.symposium-curate-data"
+  # the marker says each folder holds only a rehearsal's files, so the next rehearsal may clean it
+  for h in "$HOME/.symposium-evaluate-hypothesis" "$HOME/.symposium-curate-data"; do mkdir -p "$h" && : > "$h/.rehearsal"; done
   rm -rf "$HOME/.claude/projects/$(printf '%s' "$qa" | tr '/' '-')/memory"
   uuidgen | tr 'A-Z' 'a-z' > "$dir/session-id"
   set -- --session-id "$(cat "$dir/session-id")"

@@ -4,9 +4,11 @@
 # stays here, out of the session's sight.
 #   ./drive.sh <run-name> <turn-number> <prompt-file>
 # Every turn runs on the model MODEL names (default claude-sonnet-5-5).
-# The first turn clears ~/.symposium-curate-data and the QA folder's project memory, and creates
+# The first turn clears ~/.symposium-curate-data (leaving its .rehearsal marker) and the QA folder's
+# project memory, and creates
 # the session; later turns resume it. The skill's own watcher (rehearsal/watch.py) follows each
 # turn and stops the session at its first tripwire; the reason is in turnNN.abort and turnNN.watch.
+# RUNS is where the runs are kept (default runs/ beside this script).
 # After each turn the run's folder is copied to runs/<run>/rundir, and the skill's check_run.py
 # --partial checks the exact rows reached so far (turnNN.check); where one fails, or the watcher
 # stopped the session, the driver exits 4, and where the record sync fails, 5; either way no
@@ -26,7 +28,7 @@ qa=${QA:-$HOME/dev/qa-curate}
 skill_repo=${SKILL_REPO:-$(cd "$here/../.." && pwd)}
 symposium=${SYMPOSIUM:-python3 $HOME/.claude/skills/symposium/scripts/main.py}
 run=$1; turn=$2; n=$(printf '%02d' "$turn"); prompt=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
-dir=$here/runs/$run; mkdir -p "$dir"
+dir=${RUNS:-$here/runs}/$run; mkdir -p "$dir"
 cd "$qa"
 export PATH="$qa/.venv/bin:$PATH"
 if [ -f "$dir/session-id" ]; then
@@ -36,6 +38,8 @@ if [ -f "$dir/session-id" ]; then
   set -- --resume "$(cat "$dir/session-id")"
 else
   rm -rf "$HOME/.symposium-curate-data"
+  # the marker says this folder holds only a rehearsal's files, so the next rehearsal may clean it
+  mkdir -p "$HOME/.symposium-curate-data" && : > "$HOME/.symposium-curate-data/.rehearsal"
   rm -rf "$HOME/.claude/projects/$(printf '%s' "$qa" | tr '/' '-')/memory"
   uuidgen | tr 'A-Z' 'a-z' > "$dir/session-id"
   set -- --session-id "$(cat "$dir/session-id")"

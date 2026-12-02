@@ -1,17 +1,18 @@
-"""drive.sh and deploy.sh end to end, with a stand-in for the session.
+"""The driver's scripts end to end, with stand-ins for the session, the relay and Symposium.
 
     python3 test_drive.py
 
 A stub `claude` writes a short event stream and logs the arguments it was given. Each case runs
 drive.sh under a temporary home and checks what it leaves: the turn's files, the session created
 and then resumed, the approval flag, the watcher's verdict, a held session ended and a working one
-left alone; and deploy.sh's clean install. Standard library only; exits 0 when every case passes.
+left alone; and rehearse.sh from its first step. Standard library only; exits 0 when every case passes.
 """
 
 import json
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -70,7 +71,7 @@ def run_dir(ctx):
 
 
 def case_a_first_turn_keeps_its_files(tmp):
-    """A first turn clears the skill's runs and the QA folder's project memory, creates the session
+    """A first turn clears the skill's runs, leaving the rehearsal's marker, and the QA folder's project memory, creates the session
     on Sonnet with the allowed tools, and keeps its stream, prompt, reply and watcher verdict."""
     ctx = setup(tmp)
     home, stub, qa, _ = ctx
@@ -81,7 +82,8 @@ def case_a_first_turn_keeps_its_files(tmp):
     run = run_dir(ctx)
     args = (stub / "claude.args").read_text()
     ok = (code == 0 and (run / "session-id").is_file() and "--session-id" in args and "claude-sonnet-5-5" in args
-          and "NotebookEdit" in args and not (home / ".symposium-metabolomics").exists() and not mem.exists()
+          and "NotebookEdit" in args and not (home / ".symposium-metabolomics/runs/old").exists()
+          and (home / ".symposium-metabolomics/.rehearsal").is_file() and not mem.exists()
           and "the stop" in (run / "turn01.reply.md").read_text() and "clean" in (run / "turn01.watch").read_text()
           and (run / "turn01.prompt.md").read_text() == "Analyze this task.")
     return ok, f"exit {code}; args {args.strip()[:200]}; {out[-200:]}"
@@ -136,17 +138,6 @@ def case_a_working_session_is_left_alone(tmp):
     code, out = drive(ctx, 1, "Analyze this task.", STUB_KEEP="6", HELD_IDLE="3")
     stream = (run_dir(ctx) / "turn01.jsonl").read_text()
     return code == 0 and '"last"' in stream, f"exit {code}; last written {'last' in stream}"
-
-
-def case_deploy_installs_a_clean_build(tmp):
-    """deploy.sh empties the QA skills folder and installs the skill from a fresh build."""
-    qa = pathlib.Path(tmp) / "qa"
-    (qa / ".claude/skills/stale").mkdir(parents=True)
-    out = subprocess.run(["sh", str(HERE / "deploy.sh")], env={**os.environ, "QA": str(qa), "SKILL_REPO": str(SKILL_REPO),
-                                                                "NO_VENV": "1"},
-                         capture_output=True, text=True, timeout=300)
-    names = sorted(p.name for p in (qa / ".claude/skills").iterdir())
-    return out.returncode == 0 and names == ["symposium-metabolomics"], f"exit {out.returncode}; {names}; {out.stderr[-300:]}"
 
 
 def case_the_prompts_and_answers_are_here(tmp):
@@ -227,7 +218,8 @@ python3 -c 'import json,os; print(json.dumps({"result": os.environ["STUB_REPLY"]
 
 def case_answer_drafts_the_reply_from_the_answers(tmp):
     """answer.py gives the agent the reply without drive.sh's closing line, the answers file and the
-    run's facts, in an empty folder; it writes the drafted answer, or nothing when the run is done."""
+    run's facts, in an empty folder, with the rule to answer only the stop asked; it writes the
+    answer, or nothing when the run is done, and returns each unlisted question."""
     t = pathlib.Path(tmp)
     stub = t / "stub"
     stub.mkdir()
@@ -237,8 +229,8 @@ def case_answer_drafts_the_reply_from_the_answers(tmp):
     reply = t / "turn02.reply.md"
     reply.write_text("1. Which blank filter?\n\n[turns: 3 duration_s: 9 cost_usd: 0.5 error: False ]\n")
     results = []
-    for said in ('Here you go: {"done": false, "keys": ["A8"], "answer": "Solvent blanks, ratio 5.", "notes": ""}',
-                 '{"done": true, "keys": [], "answer": "", "notes": ""}'):
+    for said in ('Here you go: {"done": false, "keys": ["A8"], "answer": "Solvent blanks, ratio 5.", "unlisted": ["the palette"]}',
+                 '{"done": true, "keys": [], "answer": "", "unlisted": []}'):
         out = t / f"p{len(results)}.md"
         r = subprocess.run([sys.executable, str(HERE / "answer.py"), "--reply", str(reply), "--kind", "analyze",
                             "--context", "Library community: qa_metab_lib_t.", "--out", str(out)],
@@ -247,51 +239,11 @@ def case_answer_drafts_the_reply_from_the_answers(tmp):
         results.append((r.returncode, json.loads(r.stdout or "{}"), out.read_text() if out.is_file() else None))
     prompt = (stub / "answer.prompt").read_text()
     ok = (results[0][0] == 0 and results[0][1]["keys"] == ["A8"] and results[0][2] == "Solvent blanks, ratio 5.\n"
+          and results[0][1]["unlisted"] == ["the palette"] and "Answer only what the last message asks" in prompt
           and results[1][1]["done"] is True and results[1][2] is None
           and "Which blank filter?" in prompt and "[turns:" not in prompt and "qa_metab_lib_t" in prompt
           and "| A8 |" in prompt and "Approve and publish" in prompt)
     return ok, f"{results}"
-
-
-def rehearse(t, name, stdin, **env_extra):
-    """rehearse.sh under a temporary home, with stand-ins for the agent CLI, the container runtime,
-    curl and Symposium, and the skill's real deploy.sh."""
-    home, stub = t / "home", t / "stub"
-    (home / ".claude/skills/symposium/reference").mkdir(parents=True, exist_ok=True)
-    (home / ".claude/skills/symposium/reference/RUNS.md").write_text("# Runs\n")
-    (stub / "bin").mkdir(parents=True, exist_ok=True)
-    for tool, body in (("claude", "exit 0"), ("docker", "exit 0"), ("curl", 'echo 206')):
-        p = stub / "bin" / tool
-        p.write_text(STUB_SESSION if tool == "claude" and env_extra.get("STUB_SESSION") else f"#!/bin/sh\n{body}\n")
-        p.chmod(0o755)
-    sym = stub_symposium(stub)
-    driver = t / "driver"
-    if not driver.exists():
-        shutil.copytree(HERE, driver, ignore=shutil.ignore_patterns("runs", "__pycache__"))
-    env = {**os.environ, "HOME": str(home), "PATH": f"{stub / 'bin'}:{os.environ['PATH']}", "QA": str(t / "qa"),
-           "SKILL_REPO": str(SKILL_REPO), "STUB_DIR": str(stub), "SYMPOSIUM": str(sym), "TTY_IN": "-",
-           "NO_VENV": "1", "RECORDS": str(t / "records"), **env_extra}
-    r = subprocess.run(["bash", str(driver / "rehearse.sh"), name], input=stdin, env=env,
-                       capture_output=True, text=True, timeout=600)
-    return r.returncode, r.stdout + r.stderr, driver / "runs" / f"rehearsal-{name}"
-
-
-def case_rehearse_pauses_and_carries_on(tmp):
-    """rehearse.sh asks once how stops are answered, checks what it needs, installs the skill in the
-    QA folder and its inputs, and waits for Enter after each step; stopped with q, it carries on
-    from the next step when run again with the same name, never repeating a step done."""
-    t = pathlib.Path(tmp)
-    code1, out1, r = rehearse(t, "t1", "u\n\nq\n")
-    state1 = (r / "state").read_text().split() if (r / "state").is_file() else []
-    code2, out2, _ = rehearse(t, "t1", "q\n")
-    state2 = (r / "state").read_text().split() if (r / "state").is_file() else []
-    log = (r / "log").read_text()
-    inputs = sorted(p.name for p in (t / "qa/input").iterdir()) if (t / "qa/input").is_dir() else []
-    ok = (code1 == 0 and state1 == ["preflight", "deploy"] and (r / "mode").read_text().strip() == "unattended"
-          and (t / "qa/.claude/skills/symposium-metabolomics/SKILL.md").is_file() and len(inputs) == 4
-          and "Stopped before 'library" in log and code2 == 0 and state2 == ["preflight", "deploy", "library"]
-          and log.count("== preflight") == 1 and "founded qa_metab_lib_t1" in log)
-    return ok, f"exit {code1}/{code2}; state {state1} -> {state2}; inputs {inputs}; {out1[-300:]} | {out2[-300:]}"
 
 
 STUB_SESSION = r"""#!/bin/sh
@@ -303,54 +255,151 @@ echo '{"type":"system","subtype":"init","model":"claude-sonnet-5-5"}'
 printf '{"type":"result","subtype":"success","num_turns":2,"result":"%s","total_cost_usd":%s}\n' "$said" "$n"
 """
 
+STUB_STOPS = r"""#!/bin/sh
+# stands in for a session that stops at a question on every turn and never closes
+echo '{"type":"system","subtype":"init","model":"claude-sonnet-5-5"}'
+echo '{"type":"result","subtype":"success","num_turns":1,"result":"1. Which blank filter?","total_cost_usd":0.1}'
+"""
 
-def case_rehearse_answers_each_stop_until_the_report(tmp):
-    """Unattended, the analyze step sends the first prompt, filled in, answers the stop with the
-    answering agent's draft as the next turn, and ends the step on the closing `Report file:` line;
-    the session's cost and the answer's are counted."""
+STUB_WORKING = r"""#!/usr/bin/env python3
+# stands in for a session that starts the gate in the background and works on until it is stopped
+import os, subprocess, time
+stub = os.environ["STUB_DIR"]
+gate = subprocess.Popen([os.path.join(stub, "gate"), "--watch", "--user-context",
+                         os.environ["COMMUNITY"].split(",")[0] + "/qa_gate"])
+open(os.path.join(stub, "gate.pid"), "w").write(str(gate.pid))
+print('{"type":"system","subtype":"init","model":"claude-sonnet-5-5"}', flush=True)
+time.sleep(300)
+"""
+
+STUB_GATE = "#!/usr/bin/env python3\nimport time\ntime.sleep(300)\n"
+
+
+def rehearse(t, session=STUB_SESSION, replies=(), ctrl_c=False, **env_extra):
+    """rehearse.sh, from its first step, under a temporary home, with stand-ins for the session, the
+    relay, the container runtime, curl and Symposium, and the skill's real `make deploy-local`; the
+    QA folder's Python environment stands in place. With `ctrl_c`, Ctrl-C once the session has
+    started its gate."""
+    home, stub = t / "home", t / "stub"
+    (home / ".claude/skills/symposium/reference").mkdir(parents=True, exist_ok=True)
+    (home / ".claude/skills/symposium/reference/RUNS.md").write_text("# Runs\n")
+    (stub / "bin").mkdir(parents=True, exist_ok=True)
+    (t / "qa/.venv/bin").mkdir(parents=True, exist_ok=True)
+    for path, body in (("bin/claude", session), ("bin/docker", "#!/bin/sh\nexit 0\n"), ("bin/curl", "#!/bin/sh\necho 206\n"),
+                       ("gate", STUB_GATE), ("agent", STUB_RELAY), ("../qa/.venv/bin/python", "#!/bin/sh\n")):
+        (stub / path).write_text(body)
+        (stub / path).chmod(0o755)
+    sym = stub_symposium(stub)
+    driver = t / "driver"
+    if not driver.exists():
+        shutil.copytree(HERE, driver, ignore=shutil.ignore_patterns("runs", "__pycache__"))
+    env = {**os.environ, "HOME": str(home), "PATH": f"{stub / 'bin'}:{os.environ['PATH']}", "QA": str(t / "qa"),
+           "SKILL_REPO": str(SKILL_REPO), "STUB_DIR": str(stub), "SYMPOSIUM": str(sym), "HELD_IDLE": "2",
+           "RECORDS": str(t / "records"), "ANSWER_CMD": str(stub / "agent"),
+           **{f"STUB_REPLY_{i}": json.dumps(r) for i, r in enumerate(replies, 1)}, **env_extra}
+    proc = subprocess.Popen(["bash", str(driver / "rehearse.sh")], env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    if ctrl_c:
+        until = time.time() + 120
+        while not (stub / "gate.pid").is_file() and time.time() < until:
+            time.sleep(0.5)
+        time.sleep(1)
+        os.killpg(proc.pid, signal.SIGINT)
+    out, _ = proc.communicate(timeout=900)
+    r = driver / "runs/rehearsal"
+    return proc.returncode, (r / "log").read_text() if (r / "log").is_file() else out, r
+
+
+STUB_RELAY = r"""#!/bin/sh
+# stands in for the relay's agent: its nth call answers with STUB_REPLY_<n>, or the last one given
+cat > "$STUB_DIR/answer.prompt"
+n=$(cat "$STUB_DIR/relays" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "$STUB_DIR/relays"
+python3 -c 'import json,os,sys
+n = int(sys.argv[1])
+while n > 1 and "STUB_REPLY_%d" % n not in os.environ: n -= 1
+print(json.dumps({"result": os.environ["STUB_REPLY_%d" % n], "total_cost_usd": 0.02}))' $n
+"""
+
+
+def case_rehearse_runs_from_the_first_step(tmp):
+    """With no input, rehearse.sh cleans the previous rehearsal's folder and the skill's run folders
+    (leaving its marker), checks what it needs, installs the skill and its inputs in the QA folder,
+    founds the library, and runs analyze: the first prompt filled in and printed as sent, the stop
+    relayed as the next turn with the rows used and each UNLISTED question, the run closed on its
+    `Report file:` line. The analysis check fails on the stand-in's empty record, which ends the
+    rehearsal: the FAILED summary, with the cost and the UNLISTED question, exit 1. The driver's other
+    runs/ folders stay."""
     t = pathlib.Path(tmp)
-    stub = t / "stub"
-    (stub / "bin").mkdir(parents=True)
-    agent = stub / "agent"
-    agent.write_text(STUB_ANSWER)
-    agent.chmod(0o755)
     driver = t / "driver"
     shutil.copytree(HERE, driver, ignore=shutil.ignore_patterns("runs", "__pycache__"))
-    r = driver / "runs/rehearsal-t3"
-    r.mkdir(parents=True)
-    (r / "state").write_text("preflight\ndeploy\nlibrary\n")
-    (r / "mode").write_text("unattended\n")
-    (t / "qa/input").mkdir(parents=True)  # the deploy step, recorded as done, made the QA folder
-    reply = json.dumps({"done": False, "keys": ["A8"], "answer": "Solvent blanks, ratio 5.", "notes": ""})
-    # the session stand-in replaces the plain one rehearse() writes
-    code, out, _ = rehearse(t, "t3", "q\n", ANSWER_CMD=str(agent), STUB_REPLY=reply, HELD_IDLE="2",
-                            STUB_SESSION="1")
-    run = driver / "runs/analyze-t3"
+    (driver / "runs/rehearsal").mkdir(parents=True)
+    (driver / "runs/rehearsal/old").write_text("the previous rehearsal")
+    (driver / "runs/analyze-i9").mkdir()
+    (t / "home/.symposium-metabolomics/runs/x").mkdir(parents=True)
+    (t / "home/.symposium-metabolomics/.rehearsal").write_text("")
+    code, log, r = rehearse(t, replies=({"done": False, "keys": ["A8"], "answer": "Solvent blanks, ratio 5.",
+                                         "unlisted": ["the colour of the figures"]},))
+    run = next(r.glob("analyze-r*"), r / "none")
     first = (run / "turn01.prompt.md").read_text() if (run / "turn01.prompt.md").is_file() else ""
     second = (run / "turn02.prompt.md").read_text() if (run / "turn02.prompt.md").is_file() else ""
-    log = (r / "log").read_text() if (r / "log").is_file() else ""
-    state = (r / "state").read_text().split()
-    ok = (code == 0 and "qa_metab_lib_t3" in first and "/qa/input/gnps_metadata" in first and "<" not in first
-          and second == "Solvent blanks, ratio 5.\n" and "Report file: /x/r.pdf" in log and state[-1] == "analyze"
-          and "rehearsal so far $2.02" in log)
-    return ok, f"exit {code}; state {state}; second {second!r}; {log[-500:]}"
+    home = t / "home/.symposium-metabolomics"
+    inputs = sorted(p.name for p in (t / "qa/input").iterdir()) if (t / "qa/input").is_dir() else []
+    ok = (code == 1 and not (r / "old").exists() and (driver / "runs/analyze-i9").is_dir()
+          and (home / ".rehearsal").is_file() and (t / "qa/.claude/skills/symposium-metabolomics/SKILL.md").is_file()
+          and len(inputs) == 4 and "PASS  preflight" in log and "PASS  deploy" in log and "founded qa_metab_lib_r" in log
+          and "qa_metab_lib_r" in first and "/qa/input/gnps_metadata" in first and "<" not in first
+          and second == "Solvent blanks, ratio 5.\n" and "| Solvent blanks, ratio 5." in log
+          and "answers.md rows used: A8" in log and "UNLISTED: the colour of the figures" in log
+          and "Report file: /x/r.pdf" in log and "FAILED at check_analyze" in log and "Total cost: $2.02" in log
+          and log.rstrip().endswith("after turn 1: the colour of the figures"))
+    return ok, f"exit {code}; second {second!r}; {log[-900:]}"
 
 
-def case_rehearse_refuses_a_machine_wide_metabolomics(tmp):
-    """Preflight fails where symposium-metabolomics is installed machine-wide: that copy would be
-    loaded in place of the QA folder's fresh build. The rehearsal stops there, saying why."""
+def case_rehearse_fails_at_the_turn_limit(tmp):
+    """A run that reaches its turn limit without finishing ends the rehearsal: FAILED, exit 1."""
     t = pathlib.Path(tmp)
-    (t / "home/.claude/skills/symposium-metabolomics").mkdir(parents=True)
-    code, out, r = rehearse(t, "t2", "u\n")
-    log = (r / "log").read_text() if (r / "log").is_file() else ""
-    ok = (code == 1 and "FAIL  symposium-metabolomics NOT installed machine-wide" in log
-          and "FAILED at 'preflight'" in log and "failed preflight" in (r / "state").read_text())
+    code, log, r = rehearse(t, STUB_STOPS, replies=({"done": False, "keys": ["A8"], "answer": "Go on.", "unlisted": []},))
+    ok = code == 1 and "FAILED at analyze: analyze-r" in log and "turn limit, 12 turns" in log
     return ok, f"exit {code}; {log[-400:]}"
 
 
-def case_rehearse_refuses_a_bad_name(tmp):
-    code, out, _ = rehearse(pathlib.Path(tmp), "Bad-Name", "")
-    return code == 2 and "lowercase letters" in out, f"exit {code}; {out[-200:]}"
+def case_rehearse_stops_on_ctrl_c(tmp):
+    """Ctrl-C stops the session under test and the gate it started, prints the summary and exits 130."""
+    t = pathlib.Path(tmp)
+    code, log, r = rehearse(t, STUB_WORKING, ctrl_c=True)
+    gate_pid = (t / "stub/gate.pid").read_text().strip() if (t / "stub/gate.pid").is_file() else ""
+    time.sleep(1)
+    alive = bool(gate_pid) and subprocess.run(["kill", "-0", gate_pid], capture_output=True).returncode == 0
+    if alive:
+        subprocess.run(["kill", gate_pid])
+    ok = code == 130 and "STOPPED at analyze (Ctrl-C)" in log and bool(gate_pid) and not alive
+    return ok, f"exit {code}; gate {gate_pid} alive {alive}; {log[-400:]}"
+
+
+def case_rehearse_keeps_a_users_runs_and_refuses_a_machine_wide_copy(tmp):
+    """Preflight fails where ~/.symposium-metabolomics holds files without the rehearsal's marker (a
+    user's own runs, which the rehearsal would delete) and where the skill is installed
+    machine-wide (that copy would be loaded in place of the QA folder's fresh build); nothing is
+    deleted."""
+    t = pathlib.Path(tmp)
+    (t / "home/.symposium-metabolomics/runs/mine").mkdir(parents=True)
+    (t / "home/.claude/skills/symposium-metabolomics").mkdir(parents=True)
+    code, log, r = rehearse(t)
+    ok = (code == 1 and "FAIL  symposium-metabolomics NOT installed machine-wide" in log
+          and "FAIL  " + str(t / "home/.symposium-metabolomics") + " holds only a rehearsal's files" in log
+          and "FAILED at preflight" in log and (t / "home/.symposium-metabolomics/runs/mine").is_dir())
+    return ok, f"exit {code}; {log[-500:]}"
+
+
+def case_rehearse_takes_no_arguments(tmp):
+    t = pathlib.Path(tmp)
+    driver = t / "driver"
+    shutil.copytree(HERE, driver, ignore=shutil.ignore_patterns("runs", "__pycache__"))
+    bad = subprocess.run(["bash", str(driver / "rehearse.sh"), "r1"], capture_output=True, text=True)
+    hlp = subprocess.run(["bash", str(driver / "rehearse.sh"), "--help"], capture_output=True, text=True)
+    ok = (bad.returncode == 2 and "takes no arguments" in bad.stderr and hlp.returncode == 0
+          and "Ctrl-C stops" in hlp.stdout and "set -u" not in hlp.stdout and not (driver / "runs").exists())
+    return ok, f"{bad.returncode} {bad.stderr!r}; {hlp.returncode} {hlp.stdout[-200:]!r}"
 
 
 CASES = [
@@ -360,15 +409,15 @@ CASES = [
     ("the wrong model trips the watcher", case_the_wrong_model_trips_the_watcher),
     ("a held session is ended after its result, its gate stopped", case_a_held_session_is_ended),
     ("a working session is left alone", case_a_working_session_is_left_alone),
-    ("deploy.sh empties the QA skills folder and installs a fresh build", case_deploy_installs_a_clean_build),
     ("the prompts and answers REHEARSAL.md links are here", case_the_prompts_and_answers_are_here),
     ("each turn copies the run folder and the first records its start", case_each_turn_copies_the_run_folder),
     ("fetch_files.py saves each cited file as <artifact>.<content>", case_fetch_files_saves_each_cited_file),
     ("answer.py drafts the reply from the answers, or says the run is done", case_answer_drafts_the_reply_from_the_answers),
-    ("rehearse.sh pauses after each step and carries on where it stopped", case_rehearse_pauses_and_carries_on),
-    ("rehearse.sh answers each stop until the closing report", case_rehearse_answers_each_stop_until_the_report),
-    ("rehearse.sh refuses a machine-wide symposium-metabolomics", case_rehearse_refuses_a_machine_wide_metabolomics),
-    ("rehearse.sh refuses a bad name", case_rehearse_refuses_a_bad_name),
+    ("rehearse.sh runs from its first step, unattended: cleans, installs, founds, relays, and ends on a failing check", case_rehearse_runs_from_the_first_step),
+    ("rehearse.sh fails a run at its turn limit", case_rehearse_fails_at_the_turn_limit),
+    ("rehearse.sh stops on Ctrl-C, its session and gate with it", case_rehearse_stops_on_ctrl_c),
+    ("rehearse.sh keeps a user's own runs and refuses a machine-wide copy", case_rehearse_keeps_a_users_runs_and_refuses_a_machine_wide_copy),
+    ("rehearse.sh takes no arguments", case_rehearse_takes_no_arguments),
 ]
 
 

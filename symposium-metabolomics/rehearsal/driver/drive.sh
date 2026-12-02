@@ -3,7 +3,8 @@
 # everything the driver keeps (answers, prompts, logs) stays here, out of the session's sight.
 #   ./drive.sh <run-name> <turn-number> <prompt-file>
 # Every turn runs on the model MODEL names (default claude-sonnet-5-5), whatever the user's default is.
-# First turn clears ~/.symposium-metabolomics and creates the session; later turns resume it.
+# First turn clears ~/.symposium-metabolomics, leaving its .rehearsal marker, and creates the session;
+# later turns resume it. RUNS is where the runs are kept (default runs/ beside this script).
 # A watcher follows each turn and stops the session at the first tripwire; the reason is in
 # turnNN.abort and turnNN.watch. Each turn's full event stream is kept
 # in runs/<run-name>/turnNN.jsonl and its final reply in runs/<run-name>/turnNN.reply.md.
@@ -15,7 +16,7 @@ repo=$(cd "$skill_repo/.." && pwd)
 qa=${QA:-$HOME/dev/qa-metabolomics}
 run=$1; n=$(printf '%02d' "$2"); prompt=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
 case $run in interpret*) max_minutes=${MAX_MINUTES:-180} ;; *) max_minutes=${MAX_MINUTES:-90} ;; esac
-dir=$here/runs/$run; mkdir -p "$dir"
+dir=${RUNS:-$here/runs}/$run; mkdir -p "$dir"
 cd "$qa"
 export PATH="$qa/.venv/bin:$PATH"
 if [ -f "$dir/session-id" ]; then
@@ -24,6 +25,8 @@ else
   # a new run starts from no skill state: a session that finds an earlier run's folder reads it,
   # and the earlier answers with it
   rm -rf "$HOME/.symposium-metabolomics"
+  # the marker says this folder holds only a rehearsal's files, so the next rehearsal may clean it
+  mkdir -p "$HOME/.symposium-metabolomics" && : > "$HOME/.symposium-metabolomics/.rehearsal"
   # and Claude Code's project memory for the QA folder: a session may leave a note there that the
   # next session in that folder reads
   rm -rf "$HOME/.claude/projects/$(printf '%s' "$qa" | tr '/' '-')/memory"
