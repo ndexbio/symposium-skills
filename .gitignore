@@ -3,3 +3,5 @@ dist/
 .symposium/
 __pycache__/
 symposium-*/rehearsal/driver/runs/
+# a skill's own Python environment for its tests, made by `make test`
+symposium-*/.venv/

@@ -3,8 +3,9 @@
 #   make lint                  frontmatter, foreign references, links, local files, orphans, what ships
 #   make test                  the shipped script's own self-test, the rehearsal's own tests, the stated
 #                              rules against gold's tables, and the analysis rules on the rehearsal's
-#                              real inputs against gold; needs the skill's Python libraries:
-#                              python3 -m pip install -r requirements.txt
+#                              real inputs against gold, on the skill's own Python environment,
+#                              .venv/, made from requirements.lock.txt on first use and made again
+#                              whenever the lock file changes
 #   make build                 lint, then dist/<skill>_skill-0.0.0-dev.zip
 #   make build VERSION=0.1.0   dist/<skill>_skill-0.1.0.zip, stamped 0.1.0 — what release.yml
 #                              passes from the tag
@@ -22,14 +23,22 @@ VERSION ?= 0.0.0-dev
 ZIP     := dist/$(SKILL)_skill-$(VERSION).zip
 SKILLS  ?= $(HOME)/.claude/skills
 
-PYTHON  ?= python3
+VENV    := .venv
+PYTHON  := $(VENV)/bin/python
 
 .PHONY: lint test build deploy-local clean
+
+# the skill's Python libraries, pinned: made again from scratch whenever the lock file changes
+$(VENV)/installed: requirements.lock.txt
+	@rm -rf $(VENV)
+	@python3 -m venv $(VENV)
+	@$(PYTHON) -m pip install -q --disable-pip-version-check -r requirements.lock.txt
+	@touch $@
 
 lint:
 	@./lint.sh
 
-test:
+test: $(VENV)/installed
 	@$(PYTHON) scripts/qcrsc.py selftest
 	@$(PYTHON) rehearsal/test_rehearsal.py
 	@$(PYTHON) rehearsal/test_rules.py

@@ -9,6 +9,9 @@ frontmatter, as `metadata.version`. The repository's
 
 ### Changed
 
+- **`make test` makes its own Python environment.** It builds `.venv/` from
+  `requirements.lock.txt` on first use, builds it again whenever the lock file changes, and runs
+  every test on it; nothing is installed by hand first.
 - **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
   skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
   passed to the user as a warning, and the run goes on.
