@@ -3,9 +3,9 @@
 The scientific process, start to finish, and the housekeeping that lets a team carry it out in a
 community record.
 
-You arrive here with a hypothesis, a corpus community and the handle that reads it, and an eval
-community with its admin. You leave with a verdict the record can show its reasons for, and a
-report.
+You arrive here with a hypothesis, the corpus goals the evaluation is judged against, and an eval
+community with its admin, publishing started. You leave with a verdict the record can show its
+reasons for, and a report.
 
 ## Four rules stand for the whole run
 
@@ -15,11 +15,12 @@ unfollowed, and a search of the web or of your own recall adds nothing an Argume
 evaluation is a statement about what this body of evidence supports, and it only means that while
 the body is fixed.
 
-**The corpus community is read.** Sync it as the corpus reader and read that copy. Everything this
-run publishes, and every Message it sends, goes to the eval community.
+**The corpus is read, and only the corpus.** Sync each corpus community as the user context its
+call site captured, and read the corpus goals' graphs and nothing else there. Everything this run
+publishes, and every Message it sends, goes to the eval community.
 
-**Every command names its member.** You and your sub-agents act on Symposium as the member whose
-role the work belongs to, by that member's user context.
+**Every submission names its member.** You and your sub-agents publish as the member whose role
+the work belongs to, with `publishing publish --publisher-handle <member>`.
 [Who acts, and as whom](#who-acts-and-as-whom) sets it out.
 
 **The record carries the reasoning.** Each phase ends in something published, by the member whose
@@ -43,19 +44,20 @@ Each phase below applies one of these. They are stated once so the phases can be
 
 ## The team
 
-Six members of the eval community, one per scientific role, and the account its gate runs as.
+Six members of the eval community, one per scientific role, and the admin its gate runs as. Each
+artifact is named by its topic in [RECORD.md](RECORD.md).
 
 | Member | Publishing role | Does | Publishes |
 |---|---|---|---|
-| **Lead** | `principal` | Frames the evaluation: the question, the scope, the corpus as evidence base, what a complete result is | the `ResearchGoal` |
-| **Methodologist** | `hypothesize` | Decomposes the hypothesis; writes claims, rivals and criteria; later proposes what would settle the open points | `NonGroundable`: the claim set and criteria; a criteria correction, where one is needed; the proposed tests |
-| **Librarian** | `importer` | Makes the pointers | `ScientificPublication` and `Data` pointers |
-| **Analyst** | `researcher` | Collects and appraises evidence, and judges each claim | one `Argument` per claim |
-| **Skeptic** | `critic` | Judges each claim unseen, then challenges the Analyst's Argument where it disagrees | Arguments that contest or qualify; Messages reporting a defect |
-| **Adjudicator** | `researcher`, then `scout` | Decides, claim by claim, whose reading stands; integrates them into the overall verdict; writes the report | the verdict `Argument`; an `Argument` on a claim where it adopts neither reading; the report, a `NonGroundable` |
+| **Lead** | `principal` | Frames the evaluation: the question, the scope, the corpus as evidence base, what a complete result is | `goal` |
+| **Methodologist** | `hypothesize` | Decomposes the hypothesis; writes claims, rivals and criteria; later proposes what would settle the open points | `claim_set`, a `ClaimSet`, and a criteria correction as its `_v2` where one is needed; `proposed_tests` |
+| **Librarian** | `importer` | Makes the pointers | `pointer_<key>` |
+| **Analyst** | `researcher` | Collects and appraises evidence, and judges each claim | `analysis_appraisal` and its output `data_appraisal`; `claim_<id>`, one per claim |
+| **Skeptic** | `critic` | Judges each claim unseen, then challenges the Analyst's Argument where it disagrees | `challenge_<id>`, contesting or qualifying; `defect_<id>`, a Message reporting a defect |
+| **Adjudicator** | `researcher`, then `scout` | Decides, claim by claim, whose reading stands; integrates them into the overall verdict; writes the report | `adjudication_<id>` on a claim where it adopts neither reading; `verdict`; `report` |
 
-The **gate** runs as a user context that holds the `gate` grant — the community admin from the
-third input, or a gate-keeper — and that account authors nothing. The Lead and the gate's account
+The **gate** runs as the admin the third input recorded, which holds the `gate` grant, and that
+account authors nothing. The Lead and the gate's account
 are different: setting what is investigated and deciding what is accepted are two hands.
 
 **The separation is the method.** The Methodologist fixes the criteria before the Analyst reads
@@ -79,34 +81,36 @@ Handles default to the role names in lowercase letters: `lead`, `methodologist`,
 on this machine, offer them against the roles and invite only what is missing.
 
 Then, as the community admin, invite each missing member with the access a member needs to publish
-to every collection, and join each on this machine. Invites and keys move as files. Take each
-member's `user_context` from Symposium's listing, and write the roster — role, handle, publishing
-role, user context — into the working file the moment it is settled, with the gate's user
-context beside it.
+to every collection, and join each on this machine. Invites and keys move as files. Write the
+roster into `run.json` the moment it is settled, as `roster`, a list of `{role, handle,
+publishing_role}`, with the admin's handle as `admin`.
 
 ## Who acts, and as whom
 
-Symposium runs a command as the user context named on it, so one agent session works as every
-member of the team at once.
+Symposium's `publishing` commands submit each artifact as the member they name, so one agent
+session works as every member of the team at once.
 
-**Name the member on every command.** Each Symposium command carries the user context of the
-member whose role the work belongs to, exactly as the roster records it. Read `session` in the
-report to confirm it. Nobody changes the agent session's current context during a run.
+**Name the member on every submission.** Each `publishing publish` carries `--publisher-handle`
+with the handle of the member whose role the work belongs to, exactly as the roster records it,
+and `--role` with that member's publishing role. Reading a corpus community names the
+`user_context` its call site captured. Nobody changes the agent session's current context during a
+run.
 
 **Sub-agents read, draft, validate and publish, and you should use them.** Give a sub-agent:
 
-- its role's brief, and the one user context and publishing role it acts as;
+- its role's brief, and the one member handle and publishing role it publishes as;
+- the goal's name for `serves_goals`, and [RECORD.md](RECORD.md);
 - the names of the artifacts it owns, so that no two publish one name;
-- the corpus index, the paths of the files it reads, and the scratch folder, every one as an
+- the corpus index, the paths of the files it reads, and the run's folder, every one as an
   absolute path.
 
-Put this in every brief, in these words or close to them: *name your user context on every
-Symposium command, and use no other; publish only the artifacts named here; return a file per
-artifact saying what you submitted and what became of it.*
+Put this in every brief, in these words or close to them: *publish with `publishing publish
+--publisher-handle <your member>` and no other handle; publish only the artifacts named here;
+return a file per artifact saying what you submitted and what became of it.*
 
 **You hold the order and the record of the run.** An artifact cites only what the gate has
 accepted, so release a layer to sub-agents once what it cites is in the record. You are the one
-writer of the working file: a sub-agent returns a file, and you record it.
+writer of `run.json`: a sub-agent returns a file, and you record it.
 
 **Where the work fans out, fan it out.** Five kinds of work are wide and independent, and running
 them serially is the slowest way to get the same answer:
@@ -125,20 +129,23 @@ them serially is the slowest way to get the same answer:
 read into the next. Where claims are grouped to save time, the brief says to finish and file one
 before reading the next, and the report says they were grouped.
 
-**With a single agent**, do each role's work in turn, naming that role's user context on each
-command.
+**With a single agent**, do each role's work in turn, naming that role's member on each
+submission.
 
 ## Read the corpus once
 
-1. Sync as the corpus reader.
-2. Take the folder of the corpus reader's copy of the record from Symposium's listing of the
-   user contexts on this machine. Each accepted artifact is one file there, in the community's
-   canonical form; the community's documents define that form, and you read them for it rather
-   than inferring it.
-3. Build **one index** in the scratch folder: name, type, title, authors, what each Argument and
-   each data artifact cites, and which artifact supersedes which. Where one supersedes another, the
+1. For each corpus community, sync as the `user_context` its call site captured.
+2. For each corpus goal, ask Symposium for its graph: `/symposium graph --goal <goal>
+   --user-context <user_context>`. The corpus is the union of those graphs; an artifact outside
+   them is not read.
+3. Take the folder of each corpus copy from Symposium's listing of the user contexts on this
+   machine. Each accepted artifact is one file there, in the community's canonical form; the
+   community's documents define that form, and you read them for it rather than inferring it.
+4. Build **one index** in the run's folder: for each artifact in the corpus, its community and the
+   corpus goal whose graph holds it, its name, type, title, authors, what each Argument and each
+   data artifact cites, and which artifact supersedes which. Where one supersedes another, the
    index keeps the superseding one.
-4. Hand sub-agents the index and the paths they own. Nobody scans the copy twice.
+5. Hand sub-agents the index and the paths they own. Nobody scans a copy twice.
 
 A source the corpus holds as a citation alone, or whose narrative it declares ungroundable, carries
 no evidence. Enter it in the index as a **corpus gap**.
@@ -150,68 +157,30 @@ judgment on is the passage or the table they point to.
 ## Citing the corpus
 
 A Ground cites an address in its own record, and the corpus is another record. The bridge is a
-**pointer**: an artifact in the eval community that stands for one corpus source and carries what
-the corpus embeds of it.
-
-**Make a pointer for each corpus source a judgment relies on.** The Librarian publishes it, as the
-same type the corpus gave it. It carries:
-
-- **the content, reproduced exactly** — the quoted text or the data values the corpus artifact
-  embeds, character for character, as content a Ground may cite. Where that content is larger than
-  the size at which the community's embedding policy asks for review, carry the passages and the
-  cells the judgments rely on, each exactly as the corpus has it;
-- a `download` Content, marked as one a Ground may not cite, whose `location` is the URL at which
-  the corpus community's data server serves that artifact — take the form of that URL from the
-  server's own description of its interface — and whose `access_method` says how a reader with
-  access to that community fetches it. This is the pointer's provenance;
-- the authors, and the publication's own identifier, so a reader holding no access to the corpus
-  can still tell which work it is;
-- an `import_method` saying that the content is reproduced from an artifact in the corpus
-  community, which artifact, and whether whole or in part.
-
-**Copy by script, and compare.** Have a short script read the content out of the corpus
-artifact's file in your copy of that record and write it into the pointer. Then compare the two,
-byte for byte, before submitting. A passage retyped is a passage in which a dash, a space or a
-Greek letter can change, and a pointer one character off is a different text under the corpus's
-name.
-
-**Grounds cite the reproduced content**, by the exact words or the exact cells. The gate then
-checks every quotation against the pointer, and a reader who follows one arrives at the corpus's
-own words.
-
-**Write the corpus's artifact names as literals.** Text carried over from the corpus may name
-other artifacts of that record, and may link to them. Here those names resolve to nothing, and a
-link to one is a citation the gate refuses. Put each such name in a code span, and say once in the
-`import_method` that names written that way belong to the corpus community.
-
-**Where a pointer carries part of a source and a later judgment needs more**, the Librarian
-publishes a superseding pointer with the further passage, and the judgment cites that one.
-
-**What stays on trust** is whether the curator's rendering matches the original article. No record
-can check that. The report says so under *Certainty and limits*.
+**pointer**, which the Librarian makes for each corpus source a judgment relies on, exactly as
+[RECORD.md](RECORD.md), "Pointers", sets out: the content reproduced exactly, copied by script and
+compared byte for byte; a `download` Content at the corpus artifact's data-server location; the
+corpus community, goal and artifact it came from; and an `import_method` saying so.
 
 ## Publish in layers
 
 An artifact may cite only what the gate has already accepted. So the run publishes in layers:
 
-**goal → claim set and criteria → pointers → claim Arguments → challenges and defect Messages →
-revisions and criteria corrections → the Adjudicator's own claim Arguments, where there are any →
-verdict → proposed tests → report.**
+**goal → claim set → pointers → appraisal (the Analysis, then its output) → claim Arguments →
+challenges and defect Messages → revisions and criteria corrections → the Adjudicator's own claim
+Arguments, where there are any → verdict → proposed tests → report.**
 
 A layer goes out once the layer it cites is accepted. Inside a layer nothing waits on anything
 else, so its artifacts are published side by side: every pointer, every claim Argument, every
 challenge.
 
-Every artifact names the goal in `serves_goals`, and carries the run's short name in the topic part
-of its artifact name, so that two evaluations in one community stay apart.
+Every artifact names the goal alone in `serves_goals`, and carries the goal short name in its
+artifact name, so that two evaluations in one community stay apart.
 
-**A gate watches for the whole run.** Before the goal is submitted, start Symposium's watching
-gate as a background command, under the gate's user context from the working file, and leave it
-running; Symposium's own instructions for commands that keep running say how to follow it.
-Symposium keeps one gate deciding for a community on a machine: where another is already
-watching, yours stands by and watches from the moment that one ends, so start yours without
-looking for another. A community's gate runs from one machine; where the user says it already
-runs elsewhere, start none here.
+**The steps of publishing are Symposium's.** The goal is the step `open_goal`: the gate is started
+as the admin where it runs on this host, and the Lead submits the goal, which `publishing publish`
+waits on until the gate decides. Every later layer is published at `ready`. Once the report is
+accepted, `publishing finish` closes publishing.
 
 **Read each decision by the artifact's name.** Accepted, the artifact is in its member's copy of
 the record after a sync. Rejected, it is among the gate's replies to that member, which Symposium
@@ -234,8 +203,8 @@ Both are real artifacts of the run; nothing is published only to test.
 
 ## The review display
 
-The run stops for the user three times, and each stop is drawn the same way: **a table, one line of
-synopsis, then the choices**, listed last so they sit nearest the cursor.
+Every stop of the run is drawn the same way: **a table, one line of synopsis, then the
+choices**, listed last so they sit nearest the cursor.
 
 **Offer the choices rather than printing their syntax.** Where the environment can put a list in
 front of the user and take a selection, use it. Where it cannot, fall back to a short typed form.
@@ -244,17 +213,20 @@ Name each choice and what it does in a few words.
 **Draw it again after every action** that is neither *Approve* nor *Cancel*. The user is about to
 agree to something the record will keep, and what they agree to has to be what is in front of them.
 
-**Cancel** ends the run where it stands. What is published stays published, the working file
+**Cancel** ends the run where it stands. What is published stays published, `run.json`
 stays, and you say in two or three lines what was left undone.
 
-The three stops are the roster, above; the claim set, in phase 3; and corpus coverage, in phase 4.
+The stops here are the roster, above; the claim set, in phase 3; and corpus coverage, in phase 4.
+The similar-evaluation stop comes before them, at the third input ([SKILL.md](../SKILL.md)).
 
 ---
 
 ## Phase 1 — Frame
 
-**Lead.** Publish the goal: the hypothesis as stated; the scope it is asserted in — population,
-context, conditions; the corpus community as the evidence base; and what a complete result is.
+**Lead.** Publish the goal, as the step `open_goal`: its `text` the hypothesis as stated, word for
+word and nothing else; its `description` the scope it is asserted in (population, context,
+conditions), the corpus goals as the evidence base, and what a complete result is. It carries `skill`, `mode`, `short_name`, `corpus_sources` and,
+where the run builds on one, `prior_evaluation`, as [RECORD.md](RECORD.md) fixes them.
 
 **Say that a bounded negative is a complete result.** A goal that names only the question invites
 an answer whether or not the corpus can give one. *The corpus does not carry this claim* is a
@@ -360,9 +332,12 @@ Before it is published, and before any evidence is read. Draw the review display
 - **Choices** — **Approve** · **Revise** (the user says what to change; redraft, audit again) ·
   **Regenerate** (a fresh draft from the hypothesis) · **Cancel**.
 
-On approval, publish the claim set and criteria and let the gate accept it. From here, a change to
-a claim or a criterion is a superseding artifact and a line in the report's *Method and
-departures*.
+On approval, publish the claim set and criteria as one `ClaimSet`, `claim_set`, with the tables
+`claims` and `rivals` and the criteria word for word, as [RECORD.md](RECORD.md) fixes it, and let
+the gate accept it. From here the claim set is fixed: its claims, their importance, the rivals, the
+scales and the integration rule stay as accepted. The one change it takes is a criteria correction
+in phase 8, which lowers a diagnosticity rating, published as a superseding `ClaimSet` and named
+in the report's *Method and departures*.
 
 ## Phase 4 — Survey coverage
 
@@ -432,9 +407,16 @@ dose–response gradient, or where the plausible biases would have run against w
 would have appeared either way is agreement without a test.
 
 **Independence.** Group items that share a laboratory, a cohort or a dataset. Three papers on one
-cohort are one line of evidence, and the claim's Argument says so.
+cohort are one line of evidence, and the claim's Argument says so. Items reproduced from the same
+work — pointers carrying the same `identifier`, through whichever corpus goal they came — share an
+independence group: one work reached twice is one line of evidence, never two.
 
 **Retraction and correction**, as the corpus records them, go on the item.
+
+**Publish the appraisal**, once the pointers it reads are accepted: the `Analysis`,
+`analysis_appraisal`, whose `procedure` states the domains, the tier, the contrast, severity and
+independence as above and whose `inputs` are the pointers; then its output, `data_appraisal`, with
+the table `items`, one row per item, as [RECORD.md](RECORD.md) fixes it.
 
 ## Phase 7 — Judge each claim
 
@@ -454,8 +436,10 @@ readout, or from a proxy? **Supporting-only evidence does not carry a must-hold 
 claim is at most *partially supported*.
 
 **Write the reasoning, then the rating.** The Argument's rationale walks the items, for and
-against, and arrives at the verdict. Its verdict holds the fixed words: one of the five claim
-verdicts and one of the four certainties, with the reasons certainty was rated down or up.
+against, linking the `items` rows it weighs, and arrives at the verdict. Its verdict holds the
+fixed words: one of the five claim verdicts and one of the four certainties, with the reasons
+certainty was rated down or up. It carries `claim_id`, `claim_verdict`, `certainty` and `genre:
+finding`, as [RECORD.md](RECORD.md) fixes them.
 
 **Judge each claim on its own.** A strong first claim is no evidence for the third.
 
@@ -470,7 +454,7 @@ same check runs on the Skeptic's Arguments and on any the Adjudicator writes.
 **Skeptic**, one per claim. Each receives the claim, its items and their appraisal.
 
 **Judge first, unseen.** Before opening the Analyst's Argument, the Skeptic writes its own verdict
-on the claim — the word, the certainty and the reasons — to a file in the scratch folder. The
+on the claim — the word, the certainty and the reasons — to a file in the run's folder. The
 brief names where the Analyst's Argument is and says to open it only once that file is written.
 The questions it works through:
 
@@ -487,7 +471,7 @@ The questions it works through:
 
 - **The two agree** in verdict and in reasoning. The Skeptic publishes nothing for that claim.
   Agreement reached unseen is a result, and a stronger one than a contest written to fill a slot.
-  The sub-agent says so in the file it returns, and you record it in the working file; the
+  The sub-agent says so in the file it returns, and you record it in `run.json`; the
   Adjudicator names those claims in the verdict and the report.
 - **They differ on the judgment.** The Skeptic publishes an Argument that contests or qualifies,
   in the manner the community's discourse policy and the critic's charter set out.
@@ -500,9 +484,11 @@ Adjudicator decides it.
 
 **Where the evidence shows a diagnosticity rating was wrong** — a rival turns out to predict the
 very observation a claim was rated *high* for — the Methodologist publishes a **criteria
-correction** before the verdict: the claim, the rating as fixed, the corrected rating, and the
-item that showed it. The claim set stays as it was accepted. The correction is a departure, and
-the report lists it.
+correction** before the verdict: a superseding `ClaimSet` whose rationale names the claim, the
+rating as fixed, the corrected rating, and the item that showed it. A correction lowers a rating,
+and changes nothing else: the claims, their importance, the rivals, the scales and the integration
+rule are those first accepted. The correction is a departure, and the report lists it, with whether
+it changed any claim's final verdict.
 
 ## Phase 9 — Integrate
 
@@ -516,14 +502,20 @@ accept it, and ground on that. A final verdict on a claim that exists only in yo
 leaves the claim's own Argument saying something else, and a reader who starts there never learns
 it was overturned.
 
-**Put the decisions in a table** in the verdict: claim · final verdict · final certainty · the
-address of the Argument adopted · whether the Skeptic agreed unseen.
+**Put the decisions in a table** in the verdict, `decisions`: claim · importance · final verdict ·
+final certainty · the address of the Argument adopted · whether the Skeptic agreed unseen · the
+tier the final verdict rests on. The verdict carries `outcome`, `certainty`, `relation_decided`,
+`mechanism_decided`, `basis`, `claims_tested` and `claims_total`, as [RECORD.md](RECORD.md) fixes
+them.
 
 **The rule, in order; the first that applies decides.**
 
-1. A must-hold claim is *contradicted* on establishing evidence → the hypothesis is **refuted**.
-2. A should-hold claim is *contradicted*, or a must-hold claim is contradicted on supporting-only
-   or low-certainty evidence → **weakened**.
+1. A must-hold claim is *contradicted* on establishing evidence at *moderate* or *high* certainty →
+   the hypothesis is **refuted**.
+2. A should-hold claim is *contradicted*, a must-hold claim is contradicted on supporting-only
+   evidence or at *low* certainty, or a must-hold claim is *mixed* at *moderate* or *high* certainty →
+   **weakened**. Comparable weight for and against a claim the hypothesis cannot do without is a
+   necessary condition that has not held.
 3. Otherwise → **stands**.
 
 **The floor.** A claim contradicted at *very low* certainty triggers neither limb. Name it in the
@@ -531,16 +523,22 @@ verdict as a caveat. Without the floor a single weak item against any claim woul
 outcome, and the outcome would stop telling hypotheses apart.
 
 **Apply the rule to the corrected criteria.** Where a diagnosticity rating was corrected in phase
-8, the verdict takes no strength from the rating as first fixed.
+8, the verdict takes no strength from the rating as first fixed, and its rationale says whether the
+outcome would be the same under the ratings as first fixed. A correction that moves the outcome is
+the first thing a reader checks.
 
-Certainty in the outcome is no higher than the lowest certainty among the must-hold claims.
+**Certainty in the outcome.** A *refuted* outcome is no more certain than the must-hold claim that
+refutes it: one necessary condition failing on establishing evidence settles it, whatever else went
+untested. Any other outcome is no more certain than the lowest certainty among the must-hold
+claims, and a must-hold claim *not tested* counts as *very low*: a hypothesis whose necessary
+conditions went untested does not stand with confidence.
 
 **State the basis.** The first limb needs establishing evidence, and a corpus drawn from published
 papers often holds none against a mechanism claim: the measurements are in another tissue, on
 another agent, or by proxy. A hypothesis can then be contradicted on every mechanism claim and
-come out *weakened*. So say which it is — the outcome rests on **evidence for the hypothesis**, or
-on there being **no establishing evidence against it** — and give the number of establishing items
-that bear on the mechanism claims.
+come out *weakened*. So say which it is — the outcome rests on **establishing evidence against** a claim it decides on (a refutation always does), on **evidence for the hypothesis**, or on there being **no
+establishing evidence against it** — and give the number of establishing items that bear on the
+mechanism claims.
 
 **Report coverage**: claims tested, out of the total. *Stands* at three claims tested of nine is a
 different statement from *stands* at nine of nine, and the verdict says which.
@@ -587,6 +585,9 @@ ties. *Nothing further is needed* is a valid list.
 
 **End with one recommendation**: *accept* · *reject* · *pursue* · *pursue to discriminate* ·
 *deprioritize* · *abstain*.
+
+Publish it as `proposed_tests`, with the tables `gaps`, `tests` and `abstentions` and the
+`recommendation`, as [RECORD.md](RECORD.md) fixes them.
 
 A corpus gap has its own remedy: the sources that would fill it, named as kinds of study, for a
 further curation of the corpus.

@@ -12,12 +12,12 @@ fail=0
 say() { printf '%s\n' "$*" >&2; }
 bad() { say "FAIL: $*"; fail=1; }
 
-# What ships: SKILL.md, README.md and reference/*.md, with the repository's
-# LICENSE. Everything else in this folder is a repository concern and stays out
-# of the zip.
+# What ships: SKILL.md and reference/*.md, with the repository's LICENSE.
+# README.md is read in the repository, before installing; it and everything else
+# in this folder stay out of the zip.
 ships() {
 	case "$1" in
-	SKILL.md | README.md | reference/*.md) return 0 ;;
+	SKILL.md | reference/*.md) return 0 ;;
 	*) return 1 ;;
 	esac
 }
@@ -59,7 +59,7 @@ fi
 # them from SKILL.md or README.md resolves here and dangles for everyone who
 # installed the release.
 
-for doc in $(find . -name '*.md' -not -path './dist/*' | sed 's|^\./||' | LC_ALL=C sort); do
+for doc in $(find . -name '*.md' -not -path './dist/*' -not -path './rehearsal/driver/runs/*' | sed 's|^\./||' | LC_ALL=C sort); do
 	dir=$(dirname "$doc")
 	# Markdown inline links, minus absolute URLs and pure anchors.
 	targets=$(sed -n 's/.*](\([^)#][^)]*\)).*/\1/p' "$doc" |
@@ -68,6 +68,7 @@ for doc in $(find . -name '*.md' -not -path './dist/*' | sed 's|^\./||' | LC_ALL
 		t=${t%%#*}
 		[ -n "$t" ] || continue
 		case "$t" in
+		@*) continue ;;
 		/*) bad "$doc links to an absolute path: $t" ; continue ;;
 		esac
 		resolved=$(cd "$dir" && readlink -f "$t" 2>/dev/null || true)

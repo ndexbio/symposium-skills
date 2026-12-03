@@ -5,6 +5,93 @@ is where the version lives: the build stamps it into the zip's name and into the
 frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
+
+## 0.3.0 — 2026-12-02
+
+Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` commands.
+
+### Added
+
+- **A goal anchors each corpus.** Each run opens a `ResearchGoal` holding the hypothesis, marked
+  with `skill`, `mode: curate_data` and `short_name`; every other artifact serves it alone and
+  carries the goal short name in its name.
+- **The corpus index.** Each run's last artifact names every source of the corpus by address,
+  reused sources included, so the goal's graph is exactly the corpus.
+- **`reference/RECORD.md`** fixes what a curation publishes: each artifact's type, role and
+  topic, the properties each publication and Argument carries (identifier, kind, licence,
+  retraction status, access, clauses), each publication's `download` Content and the copy read, each passages and
+  table artifact citing its publication by address, and the corpus index's tables `sources` and
+  `coverage`.
+- **A known-answer control** for the rehearsal: `rehearsal/known-answer.json`, a hypothesis the
+  literature settles, with the sources a curation of it must find.
+- **`make test`** runs the skill's offline checks in `tests/test_skill.py`: what `SKILL.md` and
+  `reference/` state about the run, the goal chooser's request, the record, the hop and access.
+
+### Changed
+
+- **The skill's tests, in `tests/test_skill.py`, read only the skill's own files; the rehearsal's
+  checker uses Symposium through its `/symposium` commands** (`goal-chooser response`, `graph`),
+  the command named by `SYMPOSIUM`.
+- **The review table is `CURATING.md`'s.** `SKILL.md` names `CURATING.md` wherever it names the
+  review table, and step 6 reads it in full before the table is drawn; step 5 ends only when every
+  source carries the status and note `ACCESS.md` gives it. `ACCESS.md` links the review display by
+  its own heading.
+- **The user's own OpenAlex API key is used where it is saved.** "Before you start" checks for
+  `~/.config/openalex/api_key` without reading it out, and where it is absent says where a free key
+  comes from; `SEARCHING.md`, "An OpenAlex API key", passes it on every OpenAlex request, read from
+  the file inside the command and never written anywhere, and says what to do once OpenAlex's
+  shared keyless budget is spent. Where no index of open copies answers, nothing stands in for the
+  lookup, and the review table says `Open-copy lookup not run: <why>` (`ACCESS.md`, `CURATING.md`).
+- **`check_run.py` reads a publisher's notice as the article it was fetched for**: where the
+  line just before the notice's document names one article the call fetched, the notice is that
+  article's, as in a loop printing each ID before its copy; otherwise it is the call's last-named
+  article's.
+- **`check_run.py` counts a document read whole by a `sed` or `head` range** reaching its last
+  line, beside `cat` and the Read tool, and its access row passes on `Open-copy lookup not run:`.
+- **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
+  arguments, runs the known-answer control and the rehearsal run on new throwaway communities on
+  the local data server, each name valid for Symposium (at most 20 characters), printing each prompt it sends; each stop is relayed from `answers.md` by
+  `answer.py`, a question it does not list marked `UNLISTED`, and each run is read with
+  `check_run.py`. It cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions
+  and their gates, and ends with a summary, PASSED or FAILED, and the judged rows to read. The
+  per-turn prompt files give way to the relay, and the QA folder is installed with
+  `make deploy-local`.
+- **The hop is read from a citation index, and a publisher's notice is respected.** "Running the
+  hop" in `reference/TRAVERSING.md` reads each origin's references and citers from a citation index,
+  and every review-table row beyond the origins names the link that reached it; a mirror's copy
+  carrying the publisher's notice that it may not be downloaded leaves its source at abstract
+  (`reference/ACCESS.md`). `rehearsal/check_run.py` checks both: the backward and forward citation
+  calls, and each noticed source left at `citation_only` with its web page unread; the
+  known-answer control checks Taylor et al. 2002, whose publisher restricts machine download, at
+  `citation_only`.
+- **A finished run is marked `closed`.** Once the closing report is given, `run.json`'s `status`
+  is set to `closed`, then `/symposium run finish` marks the run finished.
+
+- **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
+  skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
+  passed to the user as a warning, and the run goes on.
+
+- **A run reads only its own community**, never another community's record: `SKILL.md` says so,
+  and `watch.py` stops a session that opens another community's member folder.
+
+- **Runs are kept as Symposium keeps runs**, with `/symposium run start`, in
+  `~/.symposium-curate-data/runs/<short name>_<created>/`.
+- **The community is chosen with Symposium's goal chooser**, at the call site
+  `curate_data.output`; a new community is founded with an admin who runs the gate and a member
+  who publishes.
+- **Publishing goes through Symposium's `publishing` commands**: the short name and the gate are
+  checked before searching, the goal goes first, and every submission names its member.
+- **Symposium is found by invoking `/symposium --help`.**
+- **Steps 3 to 6 are each done by their document**, read in full when the step starts, and the
+  review table has a fixed header row and a **Coverage** synopsis (`reference/CURATING.md`).
+- **Access starts from an index of open copies** (OpenAlex's open-access fields, or Unpaywall):
+  each copy it lists counts at its rung, and a mirror's server error sends the source to the other
+  mirror (`reference/ACCESS.md`).
+
+- **The README stays in the repository.** The zip holds what the agent reads: `SKILL.md`,
+  `reference/` and the licence. The README is documentation for people, read here before
+  installing.
+
 ## 0.2.0 — 2026-11-13
 
 Needs Symposium Skill 0.3.0, which lets a command name the member it runs as.

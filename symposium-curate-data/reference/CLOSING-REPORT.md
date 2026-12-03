@@ -10,7 +10,8 @@ only works if it is the same shape each run. Fill the skeleton; do not redesign 
 ```markdown
 ## What is in the record
 
-<community>, <n> artifacts, gate-accepted.
+<community>, <n> artifacts, gate-accepted, serving the goal <@goal name>.
+The corpus index <@corpus index name> names <n> sources: <n> published by this run, <n> already held.
 
 | Artifact type | Count |
 |---|---|
@@ -19,6 +20,7 @@ only works if it is the same shape each run. Fill the skeleton; do not redesign 
 | Data | <n> |
 
 **With content** — <n> of <n> publications · cause <n> · effect <n> · rationale <n>
+(the retrieved counts of the corpus index's `coverage`)
 
 Local copy verifies against the server: <yes, or what differs>.
 
@@ -53,8 +55,9 @@ table; what failed and was recovered — or one line saying none applies>
 
 ## What each section is for
 
-**1. What is in the record.** Numbers, not prose. The community it went to, counts by artifact
-type, how many publications carry content and how that falls across the three clauses, and whether
+**1. What is in the record.** Numbers, not prose. The community it went to, the goal the corpus
+serves and the corpus index by address — the two an evaluation finds this corpus by — counts by
+artifact type, how many publications carry content and how that falls across the three clauses, and whether
 the local copy verifies against the server. The content line is what someone about to evaluate
 against this corpus needs first: a clause with one readable source will be judged on that one.
 

@@ -1,0 +1,1 @@
+Given the metabolomics analysis ibd_surgery_metabolome in <LIBRARY> and the interpretation in <INTERPRETATION>, how strong is the evidence that bile acids change after surgery, and does it differ by surgery type?

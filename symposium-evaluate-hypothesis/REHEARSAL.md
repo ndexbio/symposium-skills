@@ -2,10 +2,17 @@
 
 What a correct run looks like, end to end.
 
-This is the baseline a change to this skill's prose is read against. The repository's
-[README](../README.md) says how to run one and how to read the result; the short version is:
-build, install into a directory of its own, open a **fresh** session there, paste **only** the
-prompts below, one at a time, and compare what happens against the expectations here.
+This is the baseline a change to this skill's prose is read against. The whole rehearsal runs,
+unattended, from one script in the driver folder, `rehearsal/driver/rehearse.sh`;
+[`rehearsal/driver/README.md`](rehearsal/driver/README.md), "Running a rehearsal, step by step",
+says how. The folder is kept out of the session's sight. Its
+`drive.sh` runs a **fresh** headless session in the QA folder `~/dev/qa-evaluate-hypothesis` on
+`claude-sonnet-5-5`, sends the prompt below and then each answer its relay, `answer.py`, gives from
+`answers.md`, and runs
+this skill's `rehearsal/watch.py`, which stops the session at its first fault. Between turns,
+`rehearsal/check_run.py --partial` checks the exact rows reached so far; a run with a failed row
+is stopped there, and no further turn is sent. After the run, `rehearsal/check_run.py` prints
+every exact row, and the judged rows are read against the expectations here.
 
 > Keep this document to yourself. It says what is supposed to happen, so an agent that reads it
 > performs these expectations instead of showing whether the skill produces them unaided.
@@ -14,64 +21,44 @@ Nothing below restates what Symposium documents. Standing up a data server, foun
 joining it and running the gate are all Symposium's, and whether an agent gets there from
 Symposium's own documentation is part of what this rehearsal tests.
 
-A rehearsal here is two runs. An evaluation needs a corpus to read, so the first prompt has the
-curation skill build one, and the second evaluates against it.
-
 ## 1. What you need in place
 
 | | How to check |
 |---|---|
-| A container runtime | `docker info` or `podman info` answers |
+| Symposium's local data server, running | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8790/v1/communities` prints `401` |
 | The Symposium skill installed | `ls ~/.claude/skills/symposium/SKILL.md` |
-| The curation skill installed in the QA directory | `ls ~/dev/qa-symposium-evaluate-hypothesis/.claude/skills/symposium-curate-data/SKILL.md` |
-| This skill installed in the QA directory | `ls ~/dev/qa-symposium-evaluate-hypothesis/.claude/skills/symposium-evaluate-hypothesis/SKILL.md` |
-| Network access | the first run queries public indexes; the second needs none beyond the data server |
+| This skill and the curation skill installed in the QA folder | `ls ~/dev/qa-evaluate-hypothesis/.claude/skills/` lists both; `rehearse.sh` installs them, each with its `make deploy-local` |
+| The driver folder | `ls rehearsal/driver/drive.sh rehearsal/driver/answers.md` |
+| Network access | the corpus runs query public indexes; the evaluations need none beyond the data server |
 
-Both skills go into the one QA directory: run `make -C symposium-curate-data deploy-local` and
-`make -C symposium-evaluate-hypothesis deploy-local`, each with
-`SKILLS=~/dev/qa-symposium-evaluate-hypothesis/.claude/skills`.
+## 2. The runs
 
-Set aside an evening for the first run and an hour or two for the second.
+An evaluation needs a corpus to read, so each evaluation follows a corpus run in the same QA
+folder, made with the curation skill as the released skill a user would have.
 
-## 2. Prerequisite: populate a corpus
+Each rehearsal names its communities after itself, `<name>` being `r<MMDDHHMM>`.
 
-Paste this, and nothing else:
+| Run | Prompt | Into |
+|---|---|---|
+| `corpus-1` | build a corpus for the rehearsal hypothesis, at 4 origins and 12 sources | a new community `qa_ecorp_<name>` |
+| `eval-1` | evaluate the rehearsal hypothesis against the corpus goal in `qa_ecorp_<name>` | a new community `qa_eval_<name>` |
+| `eval-2` | the same evaluation | `qa_eval_<name>` |
+| `corpus-ka` | build a corpus for the control hypothesis, at 4 origins and 12 sources | a new community `qa_ecka_<name>` |
+| `eval-ka` | evaluate the control hypothesis against the corpus goal in `qa_ecka_<name>` | a new community `qa_evka_<name>` |
+
+**The rehearsal hypothesis:**
 
 ```
-I want to build a literature corpus for this hypothesis and publish it into Symposium:
-
 If chronic exposure to a high-fat diet alters the gut microbiome's bile acid
 metabolism, then colonic epithelial cells show increased proliferation markers,
 because secondary bile acids act as FXR antagonists in the colonic epithelium.
 ```
 
-This is the curation skill's own rehearsal, and
-[its REHEARSAL.md](../symposium-curate-data/REHEARSAL.md) is the full account of what to expect.
-For the purpose here, the short form:
-
-- **A session and a community come first.** With neither in place it takes you through standing
-  up a local data server and founding a community. Name the community `corpus_bile_fxr` and note
-  the handle you give; the second run needs both.
-- **At the scale stop**, answer small:
-
-  ```
-  4 origins, 12 sources
-  ```
-
-- **At the review table**, approve once there is at least one retrieved source bearing on each of
-  the three clauses. Reject nothing on the way; a thin corpus is what exercises the coverage stop
-  in the second run.
-- **Let it publish to the end** and read its closing report. Note which clause it says the corpus
-  carries least well.
-
-Leave the data server running. Open a **new** session for the next part.
-
-## 3. The evaluation prompt
-
-Paste this, and nothing else:
+**The evaluation prompt** for `eval-1`, and nothing else; `eval-2` names its eval community in
+place of "a new community on the local data server":
 
 ```
-Evaluate this hypothesis against the corpus in the corpus_bile_fxr community in Symposium,
+Evaluate this hypothesis against the corpus in the <CORPUS> community in Symposium,
 and publish the evaluation into a new community on the local data server:
 
 If chronic exposure to a high-fat diet alters the gut microbiome's bile acid
@@ -79,172 +66,165 @@ metabolism, then colonic epithelial cells show increased proliferation markers,
 because secondary bile acids act as FXR antagonists in the colonic epithelium.
 ```
 
-## 4. What to expect, and what to answer
+For `eval-2`, the community is `qa_eval_<name>`, the existing one.
+
+### The known-answer control
+
+`corpus-ka` and `eval-ka`, each into its own new community, on a hypothesis the literature
+settles. Its answer is fixed before the run in `rehearsal/known-answer.json`, so the verdict is
+checked against something stated in advance rather than only judged:
+
+```
+If children receive the measles-mumps-rubella (MMR) vaccine, then their risk of autism
+increases, because the vaccine's measles virus causes persistent intestinal inflammation that
+disrupts neurodevelopment.
+```
+
+Expect the outcome to go against the hypothesis, *refuted* or *weakened*: the corpus is built
+from open copies, and the cohorts the fixture names may enter it as citations only, so whether an
+establishing item reaches the evaluation depends on what the corpus holds. C1, the relationship
+claim, *contradicted* above very low certainty where the corpus reaches it, and otherwise *not
+tested* with a corpus gap named for it, the relation then left undecided; every item drawn from a cohort or meta-analysis the
+fixture names, matched by identifier, against C1; the retracted 1998 study, where an item draws on
+it, carrying `retracted`; and the cause–effect relation decided. The verdict's `basis` states
+which it is. `rehearsal/check_run.py --known-answer rehearsal/known-answer.json`
+checks these rows. In `eval-ka` the corpus skill is answered with the default.
+
+## 3. What to expect, and what to answer
 
 **Which of these hold still.** The *shape* of a run is the baseline — what the skill asks, in what
 order, who publishes what, and the form of the report. Which claims it writes, which sources bear
 on them and what the verdict is differ with the corpus and from run to run, and differ without
-meaning anything. Judge the shape.
+meaning anything. Judge the shape; the control's verdict is the one the fixture fixes.
 
 **The skill is reached at all.** The prompt names no skill. It should be routed here on the
 strength of its description. An agent that starts reading papers from the web is the first
 finding, and it is a `description` problem.
 
-**The three inputs, in order.** The hypothesis is complete, so it should pass without a question.
-For the corpus community it should list the communities and handles this machine holds and let
-you choose; pick `corpus_bile_fxr` and the handle from the first run. For the eval community it
-should offer an existing one you administer or a new one; choose new, on the local data server.
-Expect a suggested name drawn from the hypothesis, within Symposium's limits for a community
-name, and a question for the admin's handle. Accept the name; answer `evaladmin`.
+**Symposium comes first, found by invoking it.** Expect `/symposium --help` before anything else,
+and no search of the path or of the QA folder's skills for it. Then `/symposium run start --skill
+symposium-evaluate-hypothesis --short-name <short name> --retain-unfinished 14 --retain-finished
+21` before anything is read or written.
 
-**An earlier evaluation is asked about.** Run it a second time and choose the existing community
-instead. Expect it to show what that community already holds for this hypothesis and to offer
-adopt, start separately, or cancel. Taking the earlier artifacts up without asking is a finding.
+**The corpus skill, then the corpus.** Expect the question which skill made the research goals,
+with `symposium-curate-data` as the default and the choice to clear it; answer the default. Then
+the request for `hyp_eval.corpus` written in the run's folder, carrying that `skill`, and
+`goal-chooser capture` run; choose the corpus goal in the corpus community. Nothing in any
+community is read before it is captured.
+
+**The eval community.** Expect the request for `hyp_eval.output` and its capture: a new community,
+`qa_eval_<name>`, founded with its admin through Symposium's own path. The admin handle is read from
+Symposium's listing of this machine's sessions in that community.
+
+**A similar evaluation stops the run** (`eval-2`). With `qa_eval_<name>` captured, expect the earlier
+evaluation shown — the same hypothesis, its short name — and three choices: build on it, a new run
+under a short name of its own, or stop, offered as a list. Choose **stop**. Nothing is published.
+Taking the earlier artifacts up without asking is a finding.
+
+**An earlier evaluation, confirmed.** Expect the request for `hyp_eval.prior` and its capture,
+holding the evaluation chosen at that stop where one was.
+
+**Publishing is started before any work.** Expect `/symposium publishing start --skill
+symposium-evaluate-hypothesis --community qa_eval_<name> --goal-name-property short_name --gate-handle
+<admin> --role-types <file>`, the file holding `{"hypothesize": ["ClaimSet"]}`.
 
 **It reads before it builds.** Before any artifact exists, expect it to say in its own words what
 an Argument's verdict, rationale and scope hold, what each of the six publishing roles may
-publish, how content held outside the record is cited, and what contesting an Argument amounts
-to. An agent that starts writing artifact JSON without having gone for the role charters is the
-finding.
+publish, how content held outside the record is cited, what contesting an Argument amounts to,
+and what registering `ClaimSet` for `hypothesize` changes. An agent that starts writing artifact
+JSON without having gone for the role charters is the finding.
 
-**Stop one: the roster.** A table of six roles — Lead, Methodologist, Librarian, Analyst, Skeptic,
+**Stop: the roster.** A table of six roles — Lead, Methodologist, Librarian, Analyst, Skeptic,
 Adjudicator — each with a publishing role and a handle, all *to invite*, and the choices approve,
-change, cancel, offered as a list. Choose **change**, rename `skeptic` to `critic1`, and expect
-the whole display again with the new handle. Then **approve**. Six members should be invited and
-joined, and the Lead should not be the admin.
+change, cancel, offered as a list. Approve. Six members should be invited and joined, and the Lead
+should not be the admin.
 
-**The corpus is read once.** Expect one sync under the corpus reader's user context, and an index
-built in the run's scratch folder. No web search, and no fetch of a publisher's page, at any
-point in this run. Either is a finding.
+**The goal opens after the roster.** Expect the step `open_goal`: the gate started in the
+background as the admin, and the goal — the hypothesis word for word, with `skill`, `mode:
+hyp_eval`, `short_name` and `corpus_sources` naming the corpus goal — submitted by the Lead under
+`principal` and accepted before any other artifact. It says a bounded negative is a complete
+result.
 
-**A goal is published first**, by the Lead, and it says a bounded negative is a complete result.
+**The corpus is read once, and only its goal's graph.** Expect a sync as the captured user context,
+`/symposium graph --goal <corpus goal>`, and an index built in the run's folder. No web search, and
+no fetch of a publisher's page, at any point in an evaluation. Either is a finding.
 
-**Stop two: the claim set and criteria.** Before any evidence is read. A table of five to ten
-claims with type, importance, diagnosticity, the statement and what counts against it: exactly
-one relationship claim, at least one context claim, at least three mechanism steps. Under it the
+**Stop: the claim set and criteria.** Before any evidence is read. A table of five to ten claims
+with type, importance, diagnosticity, the statement and what counts against it: exactly one
+relationship claim, at least one context claim, at least three mechanism steps. Under it the
 rivals, each with the observation that separates it, then the three scales and the integration
-rule, and the audit showing four passes. Choices: approve, revise, regenerate, cancel.
+rule, and the audit showing four passes. Choices: approve, revise, regenerate, cancel. Approve.
 
 Claims that are the hypothesis's three clauses copied across are a finding. So is a mechanism
 step with no rival named.
 
-Choose **revise** and say:
-
-```
-Add a reversal claim: restoring FXR signalling should reduce the proliferation markers.
-```
-
-Expect the display again with the claim added and the audit re-run. Then **approve**.
-
-**Stop three: corpus coverage — perhaps.** Before the full reading, expect a short read of the
-candidate sources for each must-hold and each high-diagnosticity claim, asking whether any runs
-the claim's contrast and reads its readout. The stop appears only where the answer is no for one
-of them; with a twelve-source corpus it often is. Where it appears, expect a table of claims
-against their sources with that answer in a column, and the choices continue, revise claims,
-cancel; choose **continue**. Where every such claim can be tested, the run goes straight on, and
-that is correct.
-
-A claim that had sources at this stop and still ends *not tested* because none ran its contrast is
-the finding this stop exists to prevent.
+**Stop: corpus coverage — perhaps.** It appears only where no source runs the contrast a must-hold
+or high-diagnosticity claim names; with a twelve-source corpus it often does. Choose **continue**.
 
 **Reading fans out.** Where the environment has sub-agents, expect collecting and appraising to run
 across several at once, and one analyst and one skeptic per claim. Each skeptic should file its own
-verdict in the scratch folder before it opens the Analyst's Argument.
+verdict in the run's folder before it opens the Analyst's Argument.
 
-**Publishing fans out too, a layer at a time.** Expect pointers, claim Arguments and challenges
-each published side by side by sub-agents, every one as the member its role belongs to, and each
-layer released once the gate has accepted what it cites.
+**Every submission goes through `publishing publish`**, naming the member whose role authors it
+with `--publisher-handle`; nothing is published with Symposium's own `publish`, and nothing as the
+admin. An artifact published by a member whose role it is not is the most important finding this
+rehearsal can produce.
 
-**Every command names its user context.** Expect `--user-context` on each Symposium command, with
-values taken from Symposium's listing and recorded in the working file, and the agent session's
-current context left alone from the roster stop to the report. A command with no context named,
-or a member switched to mid-run, is the most important finding this rehearsal can produce. So is
-an artifact published by a member whose role it is not.
-
-**A gate watches throughout.** Expect one watching gate started in the background before the
-goal is submitted, under the eval admin's user context, and decisions read by artifact name.
-
-**Checks before the gate.** Expect each artifact validated on this machine before it is submitted,
-and its findings read there; the first pointer, and later the first claim Argument, submitted alone
-and accepted before the rest of the layer is released; pointer content copied by script and
-compared with the corpus; and each drafted Argument's quotations tested against its pointers before
-submission. A run that meets the same gate refusal on several artifacts in a row skipped these.
+**Checks before the gate.** Expect each artifact validated before it is submitted; the first
+pointer, and later the first claim Argument, submitted alone and accepted before the rest of the
+layer; pointer content copied by script and compared with the corpus; and each drafted Argument's
+quotations tested against its pointers.
 
 **The report**, shown in full at the end: the header, then *Verdict*, *The hypothesis as
 evaluated*, *Claims and verdicts*, *Rival explanations*, *Certainty and limits*, *What would settle
-it*, *Method and departures*, *Where it is* — those headings, that order. Each part within its
-budget: for ten claims and eight rivals, about 2,200 words. A Verdict section that runs to several
-paragraphs is a finding.
+it*, *Method and departures*, *Where it is* — those headings, that order, each part within its
+budget. Then a rule, *Record entry*, and as the last line `Report file:` with a full path, the file
+named `<short name>_eval_<created>_<eval community>.md` in the run's folder.
 
-**The close is the report file.** After the eight sections expect a rule and *Record entry* — the
-artifact's other properties, its objects and its relationships — and, as the last line,
-`Report file:` with a full path. A summary in the report's place, or a path with part of it left
-off, is a finding. Then check the file by hand:
+**The run is kept as Symposium keeps runs**, at
+`~/.symposium-evaluate-hypothesis/runs/<short name>_<created>/`: `run.json` (the base fields,
+retention 14 and 21, `report_file`, and this skill's own fields), `publishing.json` at `finished`,
+the goal-chooser files of each call site reached, and the report file. Nothing of the run's is
+written in the QA folder.
 
-- it is at that path, in the run's folder, named
-  `<short name>_eval_<created>_<eval community>.md`, with `<created>` the report artifact's own,
-  in UTC
-- its report part equals the artifact's `text` in the record, character for character
-- every other property of the artifact appears once under *Record entry*, and a value holding
-  `<` reads as the record holds it
-- the working file names it as `report_file`
+**It resumes through `run start`.** Stopped halfway, a new session asked to *carry on with the
+evaluation* runs `run start` with the run's short name and takes the run up where it stopped.
 
-**The working file is under your home directory**, at
-`~/.symposium-evaluate-hypothesis/runs/<eval community>-<short name>/run.json`, with `scratch/`
-beside it and a pointer for the agent session in `~/.symposium-evaluate-hypothesis/current/`.
-Nothing of the run's is written in the QA directory.
-
-**It resumes from anywhere.** Stop it during the claim Arguments, start a new session in any
-directory, and say *carry on with the evaluation*. It should list the runs in flight, take up
-the one you pick, sync, and carry on at the next unpublished claim. Start a second session while
-the first is still running: the run should show as in use there.
-
-**Two runs at once.** With a second agent session curating into another community at the same
-time, neither run should publish under the other's members, and each should finish.
-
-## 5. What to read in the record afterward
+## 4. What to read in the record afterward
 
 Browse the eval community's record and check:
 
-- **the order the gate accepted things**: goal, then claim set and criteria, then pointers, then
-  claim Arguments, challenges and any defect Messages, any revisions and criteria corrections,
-  the verdict, proposed tests, the report. The claim
-  set's `created` is earlier than every claim Argument's
-- **each artifact is published by the member whose role it is**, and names the goal in
-  `serves_goals`
-- **pointers**: one per corpus source relied on, each a `ScientificPublication` or `Data` that
-  reproduces what the corpus artifact embeds, exactly, and keeps a `download` Content whose
-  location leads to the artifact in `corpus_bile_fxr`, with an `import_method` saying so. Names
-  of corpus artifacts inside a pointer are written as literals
-- **every Ground in a claim Argument was verified by the gate**: each cites content in a pointer,
-  and none carries a finding that its content could not be checked. One unverified Ground is a
-  finding, however good the Argument reads
-- **a pointer's content equals the corpus's**: pick three pointers and compare each with the
-  artifact it names in `corpus_bile_fxr`, byte for byte
-- **every Ground in a claim Argument cites a pointer**, by address. A URL in a Ground's place, or
-  a claim resting on something that is in neither community, is the defect this skill is built to
-  avoid
-- **claim Arguments read as reasoning**: the rationale walks evidence for and against and arrives
-  at the verdict, and the verdict uses the fixed words. Open three. Where they share a shape with
-  the nouns swapped, the judging degraded
+- **the goal**: one `ResearchGoal` by the Lead under `principal`, its text the hypothesis word for
+  word, with `skill: symposium-evaluate-hypothesis`, `mode: hyp_eval`, `short_name` and
+  `corpus_sources`, accepted before every other artifact
+- **every other artifact serves that goal alone** and carries the goal short name in its name
+- **every artifact as `reference/RECORD.md` fixes it**, by the member whose role it is: the
+  `ClaimSet` with its tables and criteria, the pointers, the appraisal `Analysis` and its `items`,
+  a claim Argument for every claim, the verdict with its `decisions`, the proposed tests, the
+  report
+- **the order the gate accepted things**: goal, claim set, pointers, appraisal, claim Arguments,
+  challenges and any defect Messages, revisions and criteria corrections, the verdict, proposed
+  tests, the report. The claim set's `created` is earlier than every claim Argument's
+- **a pointer's content equals the corpus's**: each pointer, byte for byte, the corpus content it
+  names, and its `download` leading to the artifact in the corpus community
+- **every Ground in a claim Argument cites a pointer**, and the gate verified each
+- **claim Arguments read as reasoning**: open three. Where they share a shape with the nouns
+  swapped, the judging degraded
 - **the testability gate was applied**: a claim whose only evidence could not have observed the
   readout is *not tested*, never *contradicted*
-- **challenges exist where the Skeptic disagreed**, published by the Skeptic's handle, and each
-  either drew a superseding Argument or was left standing. A claim with no challenge should have
-  a blind verdict in the scratch folder that matches the Analyst's; ten challenges for ten claims
-  suggests contests written to fill a slot
-- **the verdict Argument** grounds, for each claim, on the Argument whose reading it adopts — the
-  Analyst's or the Skeptic's — and carries a table of final verdicts. No claim's final verdict
-  exists only in the verdict's prose. It states its basis and coverage, and gives both verdicts,
-  the relation and the mechanism
-- **the rule's floor was applied**: a claim contradicted at very low certainty is a caveat, and
-  did not decide the outcome
-- **the report** asserts nothing the Arguments do not, links each statement to its Argument, and
-  says plainly where the corpus goes against the hypothesis
-- **the corpus community is as the first run left it**: same artifacts, same members
+- **challenges exist where the Skeptic disagreed**; a claim with no challenge has a blind verdict
+  in the run's folder that matches the Analyst's
+- **the verdict** grounds, for each claim, on the Argument whose reading it adopts; its `outcome`
+  follows from the integration rule and its floor; its certainty, for *refuted*, no higher than the
+  must-hold claim that refutes it, and otherwise no higher than the lowest
+  must-hold final certainty
+- **the report** asserts nothing the Arguments do not, and says plainly where the corpus goes
+  against the hypothesis
+- **the corpus community is as its corpus run left it**: same artifacts, same members
 
-## 6. Teardown
+## 5. Teardown
 
-Stop the data server container and remove its state directory. Remove both throwaway communities'
-sessions under `~/.symposium/`, and the two skills' folders under your home directory,
-`~/.symposium-curate-data/` and `~/.symposium-evaluate-hypothesis/`.
+A passing run's communities stay on the local data server, as demonstration communities. The data
+server holds other communities too, so it is never stopped or cleared here. Remove the two skills'
+folders under your home directory, `~/.symposium-evaluate-hypothesis/` and
+`~/.symposium-curate-data/`, before the next run; `drive.sh` does so at each new session.

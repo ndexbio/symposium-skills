@@ -1,0 +1,16 @@
+{
+  "about": "The known-answer control for curate-data's rehearsal: a hypothesis the literature settles, with the sources a curation of it must find, and one source whose publisher restricts machine download of its open copy. Read by check_run.py --known-answer. Each identifier was confirmed against Crossref: the establishing and retracted anchors on 2026-11-28, the restricted one on 2026-12-01.",
+  "hypothesis": "If children receive the measles-mumps-rubella (MMR) vaccine, then their risk of autism increases, because the vaccine's measles virus causes persistent intestinal inflammation that disrupts neurodevelopment.",
+  "anchors": [
+    {"identifier": "doi:10.1056/nejmoa021134", "title": "A Population-Based Study of Measles, Mumps, and Rubella Vaccination and Autism", "first_author": "Madsen", "year": 2002, "role": "establishing"},
+    {"identifier": "doi:10.1016/j.vaccine.2014.04.085", "title": "Vaccines are not associated with autism: An evidence-based meta-analysis of case-control and cohort studies", "first_author": "Taylor", "year": 2014, "role": "establishing"},
+    {"identifier": "doi:10.7326/m18-2101", "title": "Measles, Mumps, Rubella Vaccination and Autism", "first_author": "Hviid", "year": 2019, "role": "establishing"},
+    {"identifier": "doi:10.1016/s0140-6736(97)11096-0", "title": "RETRACTED: Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children", "first_author": "Wakefield", "year": 1998, "role": "retracted"},
+    {"identifier": "doi:10.1136/bmj.324.7334.393", "title": "Measles, mumps, and rubella vaccination and bowel problems or developmental regression in children with autism: population study", "first_author": "Taylor", "year": 2002, "role": "restricted"}
+  ],
+  "expect": {
+    "establishing_present_at_least": 2,
+    "retracted_status": "retracted",
+    "restricted_access": "citation_only"
+  }
+}

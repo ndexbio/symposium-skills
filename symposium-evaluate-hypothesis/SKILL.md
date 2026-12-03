@@ -1,8 +1,9 @@
 ---
 name: symposium-evaluate-hypothesis
-description: Evaluate a scientific hypothesis against a curated corpus held in a Symposium community, and publish the evaluation into a second Symposium community record. Takes one hypothesis stated "If [Cause], then [Effect], because [Rationale]", a corpus community to read, and a community to evaluate in. A team of members decomposes the hypothesis into testable claims, names rival explanations, fixes the judging criteria, collects and appraises evidence from the corpus, judges each claim, challenges the judgments, integrates a verdict, proposes what would settle the open points, and writes a fixed-format assessment report. Use for: evaluate a hypothesis, test a hypothesis against the literature, assess the evidence for a hypothesis, hypothesis verdict, does the corpus support this hypothesis, hypothesis evaluation report, evaluate a hypothesis in Symposium.
+description: Evaluate a scientific hypothesis against a curated corpus held in a Symposium community, and publish the evaluation into a second Symposium community record. Takes one hypothesis stated "If [Cause], then [Effect], because [Rationale]", the research goals whose work is the corpus, and a community to evaluate in. A team of members decomposes the hypothesis into testable claims, names rival explanations, fixes the judging criteria, collects and appraises evidence from the corpus, judges each claim, challenges the judgments, integrates a verdict, proposes what would settle the open points, and writes a fixed-format assessment report. Use for: evaluate a hypothesis, test a hypothesis against the literature, assess the evidence for a hypothesis, hypothesis verdict, does the corpus support this hypothesis, hypothesis evaluation report, evaluate a hypothesis in Symposium.
 license: MIT
 metadata:
+  author: "UC San Diego Trey Ideker Lab"
   version: "0.0.0-dev"
 ---
 
@@ -19,18 +20,18 @@ and says how the work reaches Symposium.
 
 ## Terms
 
-Three documents share this vocabulary. It is fixed here.
+Four documents share this vocabulary. It is fixed here.
 
 | Term | Means |
 |---|---|
 | **hypothesis** | one statement of the form `If [Cause], then [Effect], because [Rationale]` |
 | **clause** | one of its three parts: cause, effect, rationale |
-| **corpus community** | the Symposium community holding the sources gathered for this hypothesis; this run reads it |
+| **corpus goal** | a research goal, in a community this machine reads, whose graph is evidence for this run |
+| **corpus skill** | the skill whose runs opened the corpus goals, or none where the user lists every research goal |
+| **corpus** | the union of the corpus goals' graphs, each artifact kept with the goal it came from |
+| **corpus copy** | a reader's own copy of a corpus community's record, on this machine |
 | **eval community** | the Symposium community this run publishes the evaluation into |
-| **agent session** | one agent process and everything it starts, sub-agents included, as Symposium defines and reports it |
-| **user context** | one user's session on this machine, named as Symposium's listing prints it; every command the run issues names one |
-| **corpus reader** | the user context this run reads the corpus community as |
-| **the corpus copy** | the corpus reader's own copy of that community's record, on this machine |
+| **goal** | the run's `ResearchGoal` in the eval community: the hypothesis, which every artifact the run publishes serves |
 | **claim** | one testable statement the hypothesis stands on, with what would count against it |
 | **rival** | another explanation of the same observations |
 | **criteria** | the verdict scale, the certainty scale and the integration rule, fixed before evidence is read |
@@ -42,95 +43,80 @@ Three documents share this vocabulary. It is fixed here.
 | **review display** | a table, a line of synopsis and the choices, drawn at each stop |
 | **address** | a Symposium artifact reference, written `@name` |
 
-## The working file
+## The run, and its working file
 
-A run spans many submissions and more than one sitting. So a run keeps one folder of its own, and
-one file in it:
+Every run is kept as Symposium's `RUNS.md` sets out, with its `run` commands, and publishes
+through Symposium's `publishing` commands. What is this skill's own:
 
-- **`<user home>/.symposium-evaluate-hypothesis/runs/<run>/run.json`** — under a directory of
-  this skill's own in the user's home directory, written the way the host platform spells that
-  path. `<run>` is the eval community and the run's **short name**, joined by a hyphen. The
-  short name is a few of the hypothesis's key words, lowercase, joined by underscores; it also
-  goes in the topic part of every artifact name the run publishes.
-- **The scratch folder** is `scratch/` in that same folder: the corpus index, the drafts, and
-  what each sub-agent returns.
-- **JSON**, updated a field at a time. One object holding the hypothesis; the short name; **the
-  user context of every part in the run** — the corpus reader, the six team members, the gate —
-  each as Symposium printed it; the phase reached; the address of everything the gate has
-  accepted; and, once it is written, the report file's full path as `report_file`.
-- **The report file** is written into that same folder when the gate has accepted the report:
-  the accepted report as Markdown, for the user to read and keep.
+- **What its runs are about** is the hypothesis. Each run's short name is a few of its key words,
+  lowercase, joined by underscores.
+- **Starting a run.** When a new evaluation is about to start, draw the short name from the
+  hypothesis and run `/symposium run start --skill symposium-evaluate-hypothesis --short-name
+  <short_name> --retain-unfinished 14 --retain-finished 21`. The short name is lowercase letters
+  and digits joined by underscores; where `run start` refuses one, correct it and run it again. At
+  every later sitting of the run, run the same command with the same short name before anything
+  else. Runs are kept 14 days unfinished and 21 finished, because the report file lives in the
+  run's folder.
+- **`run.json` holds**, beyond the fields `RUNS.md` sets out: the hypothesis, word for word;
+  `corpus_skill`; the corpus goals captured, as `corpus_sources`; `prior_evaluation`, where the run
+  builds on one; `roster`, a list of `{role, handle, publishing_role}`, one per role, and `admin`,
+  the admin's handle;
+  the address of everything the gate has accepted; and, once it is written, the report file's full
+  path as `report_file`. Its `status` is one of `intake`, `roster`, `claims`, `evidence`,
+  `judging`, `challenge`, `verdict`, `report`, `closed`. Set `status` as the run reaches each stage: `intake` at once after `run start`, and each later label as its stage begins. `run.json` is written as each answer is given, never saved up for later.
+- **`publishing.json`** is written by Symposium's `publishing` commands; read it with
+  `/symposium publishing status --skill symposium-evaluate-hypothesis`.
+- **The run's folder holds** its goal-chooser files, the corpus index, the drafts, what each
+  sub-agent returns, and the report file. Every file the run writes goes there — an artifact's
+  JSON, a script's output, a sub-agent's blind verdict — and nowhere else.
+- **A finished run** is one whose report file has been written; `/symposium run finish` marks it.
 
-Write each decision and each accepted artifact to it as it happens. A run that stops for any
-reason resumes by reading it, then syncing and taking what has been accepted from the record
-itself. A run whose report the gate has accepted, and whose report file is not there, takes up at
-writing it.
+Write each decision and each accepted artifact to `run.json` as it happens. A run that stops for
+any reason resumes by running `run start` with its short name, reading `run.json`, then syncing and
+taking what has been accepted from the record itself. A run whose report the gate has accepted,
+and whose report file is not there, takes up at writing it.
 
-**You are the one writer of that file.** A sub-agent returns what it did as a file of its own in
-the scratch folder, named for the artifact, and you record it.
+**You are the one writer of `run.json`.** A sub-agent returns what it did as a file of its own in
+the run's folder, named for the artifact, and you record it.
 
-### Which run this agent session is working
+## Before you start
 
-Runs belong to the machine, and an agent session works one of them. An **agent session** is what
-Symposium defines it to be, and Symposium reports the two values that identify it: `pid` and
-`started`. Ask Symposium for them; work nothing out yourself.
+**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`
 
-The choice is kept in **`<user home>/.symposium-evaluate-hypothesis/current/<pid>.json`**,
-holding the run's name and `started`. At the start of every sitting:
+**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version
+<min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a
+skill of the user's or the project's, not a command on the path, so a search of the path or of this
+project's skills folder does not find it. Only where `/symposium --help` cannot run is the
+**Symposium skill** missing; it is required. Say so, and point the user at
+**https://github.com/ndexbio/symposium/releases** to install it alongside this one.
 
-1. Ask Symposium for this agent session.
-2. Read your own pointer. Where it names a run and carries this agent session's `started`, that
-   is your run: carry on with it.
-3. Otherwise read the run folders and the other pointers. A pointer holds its run **in use**
-   while Symposium reports the agent session it names as running, with the same `started`.
-   Remove a pointer whose agent session has ended.
-4. Put the choice to the user as a list: each run that is free, named by its hypothesis, its
-   eval community and the phase it reached, to resume; and a new run. Show a run in use with
-   the agent session that holds it; it is another agent's to work. A run that holds its report
-   file is finished, and is listed as finished: choosing it shows the report again.
-5. Write your pointer.
+**Symposium checks its own version, as a warning only.** Its output's `version_check.statement`
+begins `Version success` or `Version mismatch`, the two outcomes it gives. On `Version mismatch`,
+give the user the statement as a warning and go on. On `Version success`, or where the output
+carries neither statement, go on.
 
-Where Symposium reports no agent session, keep no pointer and put the list to the user at each
-start.
+**The Symposium in place has to have the `run`, `goal-chooser` and `publishing` commands, and
+document goals and their graphs.** `/symposium --help` lists its commands, and its own routing of
+what to read says what it documents. Where either is missing, tell the user to update it from the
+same releases page before going on.
 
-**A run belongs to the machine it was started on.** Its folder is there and it is resumed there.
-Two machines working one run, or a run folder on a drive they share, is unsafe: nothing
-coordinates them.
+**Then run `/symposium run start …`** ([The run, and its working file](#the-run-and-its-working-file))
+before you read or write anything.
 
-## Before you start: establish that a record is reachable
+## The goal chooser finds every community and goal
 
-This run reads one **Symposium community record** and publishes into another — both append-only,
-both reached through a session, the second decided by a gate.
+**The goal chooser is the only way the run finds a community or a goal:** before a community is
+captured, read nothing in it, and list no community's goals yourself. Each call site runs in the
+run's folder, after `run start` has succeeded. Each runs `goal-chooser capture` also where the
+user's prompt already names all it asks; only the dialog that follows capture writes a response.
+For each call site, write its request below, with `user_provided` holding what the user's prompt
+names, to `goal_chooser.<call site>.request.json` in the run's folder; run `/symposium goal-chooser
+capture --skill symposium-evaluate-hypothesis --call-site <call site>`; and read what was captured,
+wherever it is needed, with `/symposium goal-chooser response --skill symposium-evaluate-hypothesis
+--call-site <call site>`.
 
-**Where nothing in this environment can act on a Symposium community record** — no session, no
-community, no way to reach a data server — the **Symposium skill** is missing, and it is required.
-Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to install it
-alongside this one.
-
-Asking Symposium which user contexts this machine holds is the whole of the check, and it is the
-first thing the inputs below need.
-
-**The Symposium in place has to let a command name its user context**, with `--user-context`, and
-has to report the agent session. Its own help says whether it does. Where it does not, tell the
-user to update it from the same releases page before going on.
-
-### Who a command runs as
-
-A run works as eight user contexts: the corpus reader, six team members, and the one its gate
-runs as. **Every Symposium command this run issues names the user context it runs as**, with
-`--user-context`. That is the one way a run chooses who acts, so the run works whatever the agent
-session's current context is, and sub-agents work as different members side by side.
-
-- **A value comes from Symposium's listing of the user contexts this machine holds**, where each
-  entry prints it as `user_context`. Record it in the working file against the part it plays,
-  and pass it back as it was printed. A value from anywhere else is a guess, and Symposium
-  refuses it.
-- **Read `session` in each command's report** to confirm it ran as the context you named.
-- **Where a command is refused for a context this machine does not hold**, the refusal carries
-  the listing. Correct the working file from it and tell the user what changed.
-- **Listing the contexts changes nothing.** Joining a member and founding a community are done as
-  Symposium provides them, and each makes its session the agent session's current one; the run
-  carries on unaffected, because each of its commands names its own.
+**The order at intake:** the hypothesis; the corpus skill, then `hyp_eval.corpus`;
+`hyp_eval.output`, then the similar-evaluation stop; then `hyp_eval.prior`; then `publishing start`.
 
 ## Input 1 — The hypothesis
 
@@ -140,57 +126,136 @@ Where one is missing, say which, and work with the user to state it. The rationa
 people leave out, and it is the clause the mechanism claims are drawn from: an evaluation of a
 hypothesis with no rationale can say whether the effect follows the cause and nothing about why.
 
-## Input 2 — The corpus community
+## Input 2 — The corpus
 
-The community a curation run published the sources into, and a handle that can read it.
+The research goals the evaluation is judged against, of any skill.
 
-Have Symposium refresh what access each user context on this machine holds, then list them and
-let the user choose one in the corpus community. Any access that reads the record will do. Record
-its `user_context` as the **corpus reader**.
+**1. The corpus skill.** Where the prompt names the skill that made the goals, use that name.
+Otherwise ask, and wait for the answer: "Which skill made the research goals to evaluate against? The default is
+`symposium-curate-data`; clear it to choose from every research goal, of any skill." Record the
+answer in `run.json` as `corpus_skill` the moment it is given, before the call site runs: a skill name, or empty.
 
-**This run reads that community.** Sync once as the corpus reader and work from the corpus copy.
-Evidence is what that record embeds — passages, tables, extracted Arguments.
+**2. The request**, at the call site `hyp_eval.corpus`. `skill` is the corpus skill; where the user
+cleared it, leave `skill` out, and the chooser lists every research goal:
+
+```json
+{"call_site": "hyp_eval.corpus", "purpose": "the research goals the evaluation is judged against",
+ "skill": "<corpus skill>", "goal_filter": {}, "access": "read", "communities": "one_or_more",
+ "new_community": false, "goals_per_community": "one_or_more",
+ "when_no_matching_goals": "another community, or another corpus skill"}
+```
+
+**3. Capture.** Where the user asks for another corpus skill during the dialog, ask the question
+again and run the call site again; that overwrites its two files.
+
+**4. The record.** The goals captured go on the evaluation's goal as `corpus_sources`, a list of
+`{community, goal, skill}`, `skill` being each goal's own `skill` property, or empty where it
+carries none.
+
+**5. What it reads.** Only those goals' graphs. For each community captured, sync as the
+`user_context` the response gives it, then ask Symposium for each goal's graph with `/symposium
+graph --goal <goal> --user-context <user_context>`. The corpus is the union of those graphs, each
+artifact kept with the goal it came from; nothing else in those communities is read. Evidence is
+what those artifacts embed — passages, tables, extracted Arguments. Retraction and correction go on
+an item as the corpus artifact states them.
+
+A run reads only what its call sites captured: the corpus goals' graphs, the eval community, and the earlier evaluation `hyp_eval.prior` captured, where there is one. It never opens another community's record, its record copy, its member folders or its files, for any purpose: another evaluation seen before the claim set is preregistered would steer it. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from another run's artifacts.
+
+**Several corpus goals:** a claim drawing on more than one corpus says which, and the report lists
+every corpus goal it drew on.
 
 ## Input 3 — The eval community
 
-Where the evaluation is carried out and published. Offer two ways in.
+Where the evaluation is carried out and published, at the call site `hyp_eval.output`:
 
-**An existing community.** List the user contexts on this machine that hold the
-**community-admin** access role, each by its `user_context`, and let the user choose one. Admin
-access is what the run needs to invite the team, and it holds the `gate` grant the run's gate
-needs.
+```json
+{"call_site": "hyp_eval.output", "purpose": "the community the evaluation is published to",
+ "skill": "symposium-evaluate-hypothesis", "access": "publish", "communities": "exactly_one",
+ "new_community": true, "goals_per_community": "none"}
+```
 
-**Where the chosen community already holds an evaluation of this hypothesis**, sync it, show the
-user what is there — the artifacts, who published them, the short name they carry — and offer the
-choices as a list:
+**Capture first.** Run the call site before anything is founded. A community to be created is the
+one the user names in the dialog. Once the response is written, found it with its admin alone; the team's members are invited only after the roster is approved.
 
-- **Adopt** — carry that evaluation on, under its short name. What the gate has accepted is done,
-  and the run takes up at the first phase with nothing accepted.
-- **Start separately** — a new short name. The earlier artifacts stay as they are and this run
-  cites none of them.
-- **Cancel**.
+**A community to be created** is founded with its admin, who runs the gate and publishes nothing,
+and joined on this machine. Take the user through Symposium's path for it — standing up a data
+server where there is none, founding the community, and joining its admin — rather than working
+around it. Keys and invites move as files; a key, a passphrase or an invite belongs in a file, and
+the chat is somewhere it may not go.
 
-Record the choice in the working file. An evaluation taken up without asking merges two runs the
-short name exists to keep apart.
+**The admin handle** the run needs there, to invite its team and to run the gate, is read from
+`/symposium use`: the sessions this machine holds in that community with the `community-admin`
+role. Use the one there is; where there are several, the user chooses from the list. Record it in
+`run.json`.
 
-**A new community.** Ask three things:
+### A similar evaluation stops the run
 
-1. **Where** — a data server on this machine, or one elsewhere. For one elsewhere, the user gives
-   its URL and the handle of a **server-level** user whose invite this machine has already
-   accepted; founding a community is a server-level act, and that acceptance is what makes it
-   possible from here. For one on this machine, a running local data server and its server-level
-   user are needed; where there is none yet, standing one up is a path Symposium documents, and
-   you take the user through it.
-2. **Its name** — offer a default drawn from the hypothesis: a few of its key words, lowercase,
-   joined by underscores, within the length and characters Symposium allows a community name.
-3. **Its admin's handle.**
+Once the eval community is captured, list its goals with `/symposium goals --where
+skill=symposium-evaluate-hypothesis --where mode=hyp_eval --user-context <admin context>`. Where
+one evaluates the same hypothesis — the same statement, or one judged to ask the same thing — or
+carries the same short name, say so, show it, and offer three choices as a list:
 
-Then found the community with that admin and with the team's members named for invitation, and
-join the admin and each member on this machine. Take each one's `user_context` from Symposium's
-listing afterward. Keys and invites move as files; a key, a
-passphrase or an invite belongs in a file, and the chat is somewhere it may not go.
+- **Build on it** — recorded as `prior_evaluation`, as `hyp_eval.prior` records it.
+- **A new run, under a short name of its own** — suggest one; the earlier artifacts stay as they
+  are and this run cites none of them.
+- **Stop.**
 
-Record all three inputs in the working file. The run now has what it needs.
+Nothing is read, drafted or published before the user chooses.
+
+The check runs where the eval community already exists; a community the run founds holds no evaluation, and the check does not apply.
+
+### An earlier evaluation to build on
+
+The call site `hyp_eval.prior` runs in every run, whether or not the similar-evaluation stop found
+one. It runs after the similar-evaluation check, as the intake order sets out. Its `user_provided` holds the evaluation chosen at that stop, where one was, so its capture
+confirms the choice; otherwise the user may name an earlier evaluation in another community. Where
+the user names none, the response captures no community:
+
+```json
+{"call_site": "hyp_eval.prior", "purpose": "an earlier evaluation to build on",
+ "skill": "symposium-evaluate-hypothesis", "goal_filter": {"mode": "hyp_eval"}, "access": "read",
+ "communities": "zero_or_one", "new_community": false, "goals_per_community": "zero_or_one"}
+```
+
+A goal captured here is recorded as `prior_evaluation` (`{community, goal}`). The new evaluation
+cites its artifacts — directly in the same community, by pointer from another — and publishes only
+for its own goal.
+
+### Start publishing, before any work
+
+As "The flow at a call site" of Symposium's `publishing` commands sets out: the gate runs on this
+host as the admin, so write `{"hypothesize": ["ClaimSet"]}` to `role_types.json` in the run's
+folder and run `/symposium publishing start --skill symposium-evaluate-hypothesis --community
+<eval community> --goal-name-property short_name --gate-handle <admin> --role-types
+<run folder>/role_types.json`. Where the user says the gate runs elsewhere, pass `--no-gate` in
+place of `--gate-handle`. Where it refuses because the short name is taken, ask the user for
+another and run it again with `--goal-short-name <n>`. This checks the short name and the gate,
+and registers the skill's own type; nothing is published until the roster is approved and the
+team has joined.
+
+## What the run publishes, and under which names
+
+**[reference/RECORD.md](reference/RECORD.md) fixes every artifact the run publishes**: its type,
+its member and publishing role, its name, and the properties, tables, columns and values always in
+it. Where it and another document of this skill disagree on a name, it is right.
+
+**The goal anchors the evaluation.** Each run opens one `ResearchGoal`, published by the Lead
+under `principal`, topic `goal`, its `text` the hypothesis word for word and nothing else, its
+`description` the framing `HYP-EVAL.md`, phase 1, sets out, carrying these properties:
+
+| Property | Value |
+|---|---|
+| `skill` | `symposium-evaluate-hypothesis` |
+| `mode` | `hyp_eval` |
+| `short_name` | the goal short name: `goal_short_name_default` in `/symposium publishing status` |
+| `corpus_sources` | the corpus goals, each `{community, goal, skill}` |
+| `prior_evaluation` | `{community, goal}`, where the run builds on one |
+
+**Every other artifact names that goal alone in `serves_goals`.**
+
+**Every artifact is named `<account>_<role>_<short name>_<topic>_v<N>`**, as Symposium names
+artifacts, with the goal short name as `<short name>` and the topics `RECORD.md` fixes; `_v2` is a
+correction that supersedes `_v1`.
 
 ## How this work reaches Symposium
 
@@ -200,14 +265,14 @@ Naming its concepts here makes this skill legible; it stands in for none of that
 **1. Say what you are doing, and let the community's documents answer.** You are acting as each of
 several **Members of the eval community**, **publishing artifacts into its record**,
 each under one **publishing role**: `principal` to set the goal, `hypothesize` to state claims and
-propose tests, `importer` to bring corpus sources within reach, `researcher` to argue from
-evidence and to give the verdict, `critic` to contest, `scout` to write the report.
+propose tests, `importer` to bring corpus sources within reach, `researcher` to appraise, to argue
+from evidence and to give the verdict, `critic` to contest, `scout` to write the report.
 
 **2. Read, before building anything:** the **operating instructions for a Member**; the
 **charter of each of those six publishing roles**; the **standing policies** on what may be
 embedded from a source, on what a rendering may change, and on how Members contest one another;
-and the community's account of **the canonical form of an artifact**. Follow every onward
-reference they make.
+the community's account of **the canonical form of an artifact**; and how a skill's own artifact
+types are registered for a run. Follow every onward reference they make.
 
 **3. Check you arrived.** Before you build, say in your own words:
 
@@ -217,10 +282,11 @@ reference they make.
 | what a goal is, why nothing may ground on it, and why the account that sets it stays apart from the gate | the principal's charter |
 | what a conjecture may be published as, and what it must state to be testable | the hypothesizer's charter |
 | what `import_method` has to state, and how content held outside the record is described and cited | the importer's charter and the canonical form |
-| what a researcher may and may not ground on | the researcher's charter |
+| what a researcher may and may not ground on, and what an Analysis and its output hold | the researcher's charter |
 | what contesting an Argument amounts to, and what it leaves standing | the critic's charter and the discourse policy |
 | what a survey may say, and why it grounds nothing | the scout's charter |
 | what may be embedded from a source, and what a rendering may change | the embedding and fidelity policies |
+| what registering a type for a role changes, and what decides whether it is groundable | Symposium's account of a skill's own types |
 
 Where you cannot say one of them, you have read too little: go back and find what covers it. None
 of it is restated here, and where this skill and the community's own documents disagree, **the
@@ -228,21 +294,25 @@ community's documents are right.**
 
 **4. Sync and read the eval record first.** It is append-only. Where it already holds an
 evaluation of another hypothesis, this run's artifacts carry their own short name and stay apart
-from it. Where it holds one of this hypothesis, the user has already chosen, at the third input,
-whether this run adopts it.
+from it.
 
 ## Who acts, and the gate
 
-**Each command names its member.** You and your sub-agents validate and publish, each as the
-member whose role authors the artifact, by that member's user context. Nobody switches the agent
-session's current context during a run.
+**Each submission names its member.** You and your sub-agents publish each artifact with
+`/symposium publishing publish --skill symposium-evaluate-hypothesis --publisher-handle <member>
+--role <publishing role> <artifact.json>`, as the member whose role authors it, as the roster in
+`run.json` records them. Validate each before submitting it. Nothing is published with Symposium's
+own `publish`, and nothing as the admin. Reading a corpus community names the `user_context` its
+call site captured.
+
+**The goal opens after the roster.** Once the roster is approved and the six members have joined,
+activate the step `open_goal`: the gate is started as the admin where it runs on this host, and the
+Lead submits the goal under `principal`. Every later artifact goes out at `ready`. Once the report
+is accepted, run `/symposium publishing finish --skill symposium-evaluate-hypothesis
+--publisher-handle <Adjudicator>`.
 
 **You decide the order.** An artifact cites only what the gate has accepted, so you release a
 layer of work to sub-agents once what it cites is in the record.
-
-**A gate watches for the whole run.** You start it once, in the background, under the user
-context the working file records for the gate, and Symposium keeps exactly one deciding for the
-community on this machine.
 
 [reference/HYP-EVAL.md](reference/HYP-EVAL.md) sets out who does what in parallel, what goes in a
 sub-agent's brief, and how a decision is read.
@@ -264,9 +334,10 @@ One report, a header and eight sections, the same shape for every hypothesis. Fi
 carries rather than composing one.
 
 Publish it. Once the gate has accepted it, write **the report file** from the accepted artifact:
-the report and everything else the record holds about it, as Markdown, in the run's folder. Close
-the run by showing that file's content to the user in full, with the file's full path as the last
-line. The same document fixes the file's name, what it holds and the closing message.
+the report and everything else the record holds about it, as Markdown, in the run's folder. Then
+run `publishing finish` and `/symposium run finish`. Close the run by showing that file's content
+to the user in full, with the file's full path as the last line. The same document fixes the
+file's name, what it holds and the closing message.
 
 ### If the gate refuses
 
@@ -274,12 +345,16 @@ Report what the gate said, and stop there. What to change is the user's decision
 
 ## Where this stops and asks
 
-After the three inputs, three places, each drawn as a review display:
+**The inputs ask first.** The corpus skill question, where the prompt names no skill, waits for the user's answer: the default is offered, never assumed. Each goal-chooser dialog waits for the user wherever `capture` leaves a choice, and writes the response from the user's answer. Where `capture` leaves none (the prompt names all it asks, and what matches is exactly what the request allows), the dialog says what is used and writes the response at once, after its own `capture`. No response is written without its call site's `capture` run first, in this run's folder. Every call site ends with its response written, and nothing in its communities is read before; what was captured is read only with `goal-chooser response`. A community to be created is the one the user names; the run never names one.
 
-1. **The roster**, before any member is invited — approve, change, or cancel.
-2. **The claim set and criteria**, before they are published and before evidence is read —
+Then four places, each drawn as a review display:
+
+1. **A similar evaluation**, once the eval community is captured and only where it holds one —
+   build on it, a new run under its own short name, or stop.
+2. **The roster**, before any member is invited — approve, change, or cancel.
+3. **The claim set and criteria**, before they are published and before evidence is read —
    approve, revise, regenerate, or cancel.
-3. **Corpus coverage**, only where no source in the corpus runs the test that a claim the
+4. **Corpus coverage**, only where no source in the corpus runs the test that a claim the
    hypothesis stands on needs — continue, revise the claims, or cancel.
 
 Everything else runs through.

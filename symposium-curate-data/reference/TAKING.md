@@ -29,7 +29,8 @@ licence instead of ruling on it.
 ## The rules
 
 **1. The document stays where it is.** Each source is published as a `ScientificPublication` whose
-`download` Content carries its location and the hash computed on fetch. That artifact is the
+`download` Content carries its canonical location; a copy that was read is held beside it, with
+its own location and the hash computed on fetch, as [RECORD.md](RECORD.md) sets out. That artifact is the
 source's whole representation in the record, and every other artifact derived from it reaches it
 by address rather than repeating the location.
 
@@ -55,7 +56,8 @@ and carries its own accession, so that accession is the source's location rather
 copy of it.
 
 **7. Record the licence you found.** Curation already read it, so it travels into the publication
-artifact, and a later member can judge reuse without going back to the publisher.
+artifact as its `licence` ([RECORD.md](RECORD.md)), and a later member can judge reuse without
+going back to the publisher.
 
 **8. Where a licence closes off the selection you want,** publish the publication artifact with
 its `download` and extract the Argument instead. The reasoning is yours, and it reaches the source

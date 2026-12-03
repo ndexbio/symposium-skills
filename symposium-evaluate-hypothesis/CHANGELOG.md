@@ -5,6 +5,104 @@ is where the version lives: the build stamps it into the zip's name and into the
 frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
+
+## 0.3.0 — 2026-12-02
+
+Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` commands, a skill's
+own types registered with `publishing start --role-types`, and a goal chooser that lists goals of
+any skill.
+
+### Added
+
+- **A goal anchors each evaluation.** Each run opens a `ResearchGoal`, by the Lead, holding the
+  hypothesis, marked with `skill`, `mode: hyp_eval` and `short_name`, and naming the corpus goals
+  in `corpus_sources` and an earlier evaluation it builds on in `prior_evaluation`; every other
+  artifact serves it alone and carries the goal short name in its name.
+- **`reference/RECORD.md`** fixes what an evaluation publishes: each artifact's type, member,
+  publishing role and topic; the claim set as a `ClaimSet`, a type of this skill's own; the
+  appraisal published as an `Analysis` and its `items`; the verdict's properties and `decisions`;
+  the proposed tests' tables; and pointers, moved here from the process document.
+- **A known-answer control** for the rehearsal: `rehearsal/known-answer.json`, a hypothesis the
+  literature settles, with its anchors and its settled answer, refuted.
+- **`make test`** runs the skill's offline checks in `tests/test_skill.py`: what `SKILL.md` and
+  `reference/` state about the run, the goal chooser's three requests and the record.
+
+### Changed
+
+- **The skill's tests, in `tests/test_skill.py`, read only the skill's own files; the rehearsal's
+  checker uses Symposium through its `/symposium` commands** (`goal-chooser response`, `graph`),
+  the command named by `SYMPOSIUM`.
+- **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
+  arguments, runs both corpus runs and the three evaluations on new throwaway communities on the
+  local data server, printing each prompt it sends; each stop is relayed from `answers.md` by
+  `answer.py`, a question it does not list marked `UNLISTED`, and each run is read with
+  `check_run.py`. It cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions
+  and their gates, and ends with a summary, PASSED or FAILED, and the judged rows to read. The
+  per-turn prompt files give way to the relay; the evaluations' first prompts take their
+  communities as placeholders. Both skills are installed in the QA folder with their
+  `make deploy-local`.
+- **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
+  skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
+  passed to the user as a warning, and the run goes on.
+
+- **Refuted takes establishing evidence at moderate or high certainty;** a must-hold claim
+  contradicted at low certainty weakens. `relation_decided` and `mechanism_decided` are JSON
+  booleans, and a defect report is named for its claim. `adopted` names the Argument by its
+  own address.
+
+- **A run reads only its own communities:** the corpus goals' graphs, the eval community and an
+  evaluation built on; never another community's record. `watch.py` stops a session that opens
+  another community's member folder, and `check_run.py` has a row for it.
+
+- **The corpus is research goals of any skill.** The run asks which skill made them —
+  `symposium-curate-data` by default, or none to list every research goal — captures them with
+  Symposium's goal chooser at `hyp_eval.corpus`, and reads only their graphs.
+- **The eval community is captured with the goal chooser**, at `hyp_eval.output`, and a similar
+  evaluation already there stops the run: build on it, a new run under its own short name, or
+  stop. An earlier evaluation to build on is confirmed at `hyp_eval.prior`.
+- **Runs are kept as Symposium keeps runs**, with `/symposium run start`, in
+  `~/.symposium-evaluate-hypothesis/runs/<short name>_<created>/`, for 14 days unfinished and 21
+  finished.
+- **Publishing goes through Symposium's `publishing` commands**: the short name, the gate and the
+  `ClaimSet` type are settled before any work, the goal goes first after the roster, and every
+  submission names its member.
+- **Symposium is found by invoking `/symposium --help`.**
+- **The integration rule weighs conflict and untested conditions** (`reference/HYP-EVAL.md`,
+  phase 9): a must-hold claim *mixed* at moderate or high certainty weakens the hypothesis; a
+  *refuted* outcome is as certain as the claim that refutes it, and any other outcome no more
+  certain than its least certain must-hold claim, an untested one counting as very low.
+- **The claim set is fixed once accepted.** The one change it takes is a criteria correction that
+  lowers a diagnosticity rating, as a superseding `ClaimSet`; the verdict says whether the outcome
+  would be the same under the ratings as first fixed.
+- **The inputs ask first**: the corpus skill question waits for the user's answer, each dialog's
+  response is the user's, a community to be created is the one the user names, it is founded only
+  after its capture, with its admin alone, and the team joins after the roster is approved.
+- **The similar-evaluation check applies to an existing eval community**; one the run founds holds
+  no evaluation.
+- **`hyp_eval.prior` runs in every run**, after the similar-evaluation check, whether or not it
+  found one; no response is written without its call site's `capture` first.
+- **An untested claim rests on no tier** (`tier_basis: none`), and any outcome decided on
+  establishing evidence against a claim states that basis.
+- **The known-answer control follows what the corpus reaches**: C1 contradicted where the corpus
+  reaches it, otherwise not tested with a corpus gap named and the relation undecided.
+- **The goal's `text` is the hypothesis alone**; its `description` holds the scope, the corpus
+  goals as the evidence base and what a complete result is.
+- **The known-answer control reads what an open corpus holds**: the outcome goes against the
+  hypothesis, *refuted* or *weakened*, C1 contradicted above very low certainty, and every item drawn
+  from an anchor against C1.
+- **Every call site writes its response**, from the user's answer or, where `capture` leaves no
+  choice, at once; what was captured is read only with `goal-chooser response`.
+- **`run.json` is written as each answer is given**: `corpus_skill` the moment it is answered, and
+  `status` as each stage begins.
+- **A refutation states its basis**: `basis: establishing_evidence_against`, beside `evidence_for`
+  and `no_establishing_against`.
+- **One work is one line of evidence**: items from pointers carrying the same `identifier` share an
+  independence group, and a partial pointer carries whole passages and whole rows.
+
+- **The README stays in the repository.** The zip holds what the agent reads: `SKILL.md`,
+  `reference/` and the licence. The README is documentation for people, read here before
+  installing.
+
 ## 0.2.1 — 2026-11-15
 
 - **Closes by showing the whole report, from a file.** Once the gate has accepted the report, the

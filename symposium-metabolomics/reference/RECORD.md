@@ -1,0 +1,175 @@
+# What each mode publishes
+
+Every run of a mode publishes the same artifacts, under the same names, with the same tables
+inside them. A reader of the record, a later interpretation, the reuse table and a lab library
+holding many runs then find each thing by its name rather than by reading descriptions.
+
+This document fixes what must be there and what it is called. It does not limit what more a run
+says: extra properties, extra columns and the wording of every description and procedure are the
+run's own. Where it and another document of this skill disagree on a name, this one is right.
+How each artifact type is built is Symposium's to say; which type each metabolomics structure
+becomes, and how a composite structure is split across artifacts that cite one another, is this
+document's.
+
+## Names
+
+```
+<account>_<role>_<short name>_<topic>_v<N>
+```
+
+- `<account>` and `<role>`: the publishing member and the publishing role, as Symposium sets out.
+- `<short name>`: the goal short name, `goal_short_name_default` in the run's publishing state
+  (`/symposium publishing status`): the run's short name, or another the user gave where that one
+  is taken in the community. `publishing start` checks that no goal in the community carries it,
+  and `publishing publish` that every artifact name carries it.
+- `<topic>`: fixed below for every artifact. Where a topic carries a `<key>`, the key is lowercase
+  words joined by underscores.
+- `_v<N>`: `_v1`, then a correction as `_v2` that supersedes it. A run supersedes only artifacts
+  it published itself.
+
+Within an artifact, a table held in a property is reached through a Content named
+`<property>_csv`; a file through a Content named `<name>_download`; a figure through
+`<name>_figure_download`; the code an Analysis ran through `code_download`.
+
+## The goal identifies the run
+
+Each mode opens with one ResearchGoal, role `principal`, topic `goal`. Beside its text, the
+question word for word, it carries these properties:
+
+| Property | Analyze | Interpret |
+|---|---|---|
+| `skill` | `symposium-metabolomics` | `symposium-metabolomics` |
+| `mode` | `analyze` | `interpret` |
+| `short_name` | the goal short name | the goal short name |
+| `task` | the GNPS2 task ID and host | the tasks of the analyses it interprets |
+| `analysis_sources` | — | a list, one entry per analysis it interprets, each with `community`, `goal` (the `analyze` goal's name) and `technical_report` (that report's data-server location) |
+| `literature_sources` | — | a list of the literature communities chosen, each `community` or `community:goal`; empty for no cache |
+
+Every other artifact of the run names the goal in `serves_goals`, and that goal alone
+([SKILL.md](../SKILL.md), "One goal per run").
+
+These properties are how a run is found again: [SKILL.md](../SKILL.md), "Finding this skill's
+work in a community", says how goals are listed and which artifacts belong to one.
+
+## Analyze
+
+Role `importer` for the imports, `analyst` for every Analysis and its outputs, `scout` for the
+hand-off note and the report.
+
+### Imports
+
+One Data artifact per input the analysis used, topic `input_<key>`:
+
+| Key | Input |
+|---|---|
+| `feature_table` | the task's quantification table, all features |
+| `msms_spectra` | the consensus MS/MS spectra |
+| `network_pairs` | the network's filtered pairs list |
+| `library_hits` | the task's library annotations, where used |
+| `gap_fill` | the gap-fill report, where used |
+| `rt_bounds` | the per-sample retention-time bounds, where used |
+| `task_parameters` | the task's status page: workflow, version, parameters |
+| `<user file key>` | each file the user supplied, keyed by what it holds: `sample_metadata`, `curated_annotations`, `run_order`, `clinical_metadata` |
+
+### Stages
+
+One Analysis per stage, topic `analysis_<stage>`, its `procedure` stating the stage's block of
+[ANALYZE.md, "What Each Stage Records"](ANALYZE.md#14-what-each-stage-records). Its outputs follow, each `produced_by` it. A stage the
+reuse table reuses is not published again; the run's later Analyses cite its outputs.
+
+| Stage | Output topic | Tables (properties; files) |
+|---|---|---|
+| `qc_standards` | `data_qc_standards` | `internal_standards`, `qc_summary`; file `sample_table` |
+| `merges` | `data_merges` | `counts`, `candidates`, `merge_map` (published empty when none was applied); file `review_sheets` |
+| `batch` | `data_batch` | `check_summary`; files for the corrected tables, where corrected |
+| `processing` | `data_processing` | `normalization_comparison`; files `filter_table`, `processed_filtered`, `processed_unfiltered` |
+| `statistics` | `data_statistics` | `counts`; files `results`, `results_unfiltered` |
+| `sensitivity` | `data_sensitivity` | `summary` |
+| `multivariate` | `data_multivariate` | `summary` |
+| `detection_rate` | `data_detection_rate` | `bins`, `cumulative`; file `per_feature` |
+| `network_classes` | `data_network_classes` | `summary`, `family_sizes`, `families`, `delta_masses`, `composition`, `color_key`, `unclassified`; files `nodes`, `edges`, `class_assignments` |
+| `removed_review` | `data_removed_review` | `flagged`, `added_back` |
+| `followup_<key>` | `data_followup_<key>` | one per follow-up the user approved: `summary`; files as it needs |
+
+Then the hand-off note, topic `handoff`, and the report, topic `technical_report`, each a
+NonGroundable: they orient a reader, and nothing is argued from them.
+
+### The columns that are always there
+
+| Table | Columns, by these names |
+|---|---|
+| `results` and `results_unfiltered` | `row_id`, `mz`, `rt_min`, `retained`, `added_back`, `removed_by`, `primary_log2fc`, `primary_p`, `primary_q`; and, where an over-time model ran, `group_beta`, `group_p`, `group_q`, `time_beta`, `time_p`, `time_q`, `interaction_beta`, `interaction_p`, `interaction_q`. `retained` is yes for a feature that passed the filters, and `added_back` is yes for a removed feature the review added back; the primary family is the features with either. `primary_*` is the primary comparison; `q` is within the primary family, empty for a feature outside it |
+| `filter_table` | `row_id`, `retained`, `added_back`, `removed_by` |
+| `bins`, `cumulative` | `bin`, `features`, `features_with_msms`, `features_with_library_match` |
+| `summary` of `network_classes` | `item`, `value`, with the items `nodes`, `edges`, `families`, `singletons`, `msms_features`, `largest_family`, `delta_same_mass`, `delta_assigned`, `delta_unassigned` |
+| `family_sizes` | `bin`, `families` |
+| `delta_masses` | `label`, `mass`, `edges` (one row per label; the totals are items of `summary`) |
+| `composition` | `class_group`, `fine_class`, `annotated`, `networked`, `tested`, `significant` |
+| `candidates` | `row_id_a`, `row_id_b`, `class`, `decision` |
+| `check_summary` | `item`, `value`, with the item `status`: `not possible`, `not needed`, `corrected` or `input already corrected` |
+
+## Interpret
+
+Role `importer` for pointers, `researcher` for additional analyses and findings, `hypothesize`
+for conjectures, `scout` for the report.
+
+| Artifact | Topic | Holds |
+|---|---|---|
+| ResearchGoal | `goal` | as above |
+| Pointer to a table of an analysis | `pointer_<library topic>` | the rows a finding or analysis turns on, reproduced exactly, as a property with a groundable `rows_csv` ("Pointers") |
+| Literature source | `source_<key>` | the source, as the community's documents set out; its authors and identifier; a pointer where it comes from another community's cache ("Pointers") |
+| Data the run fetched | `data_<key>` | as the community's documents set out |
+| Pattern scan | `analysis_pattern_scan`, output `data_pattern_scan` | the Phase 1 scan as an Analysis; its output Data holds the table `patterns`, columns `pattern_id`, `theme`, `title`, `members`, `lower`, `higher`, `mean_log2fc`, `tier`, `tag`, `verdict`, `meaning`, one row per pattern evaluated, and the file `pattern_members`, columns `pattern_id`, `row_id` |
+| Additional analysis | `analysis_<key>`, output `data_<key>` | as for analyze |
+| Finding | `finding_<key>` | an Argument, as "A finding" sets out; its schematic as `schematic_figure_download` |
+| Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it |
+| Report | `report` | a NonGroundable: the full report; the overview schematic as `overview_figure_download` |
+| Main report | `main_report` | a NonGroundable, published once the full report is accepted: the main report's text, in the structure [REPORT.md](REPORT.md), "Two Reports", gives it, its statements linked to the record as the full report's are, and each key finding ending with the address of its section in the full report |
+
+## A finding
+
+A finding carries one hypothesis of the run's hypothesis record ([INTERPRET.md](INTERPRET.md),
+"Iterative Investigation and Hypothesis Queue") whole, in the Argument's own fields:
+
+| Hypothesis record | Argument |
+|---|---|
+| the hypothesis, with its scope | the primary Assertion's `claim` and `scope` |
+| its evidence state (PROPOSED, SUPPORTED_STATISTICALLY, UNTESTED, CONTRADICTED), evidence tier and tag | the properties `evidence_state`, `evidence_tier` and `tag` |
+| the patterns it draws on | the property `patterns`: their `pattern_id`s in `data_pattern_scan` |
+| each piece of evidence, supporting or contradicting | a Ground citing the table, pointer or source that holds it, its rationale saying what it shows and which way |
+| a literature source | a Ground citing the ScientificPublication, its rationale saying whether it supports or contradicts and whether full text or a summary was read |
+| each alternative explanation | an Assumption that it does not explain the pattern, its rationale saying how far the data rule it out |
+| remaining uncertainty | `rationale` |
+| next investigation | the property `next_investigation` |
+| additional analyses, with the user's approval and their result | the Grounds citing their outputs, and the property `additional_analyses`: their Analyses' addresses |
+
+`evidence_state` is exactly one of the four; a result the data cannot settle, such as a time
+effect confounded with plate, is UNTESTED.
+
+`genre` is `finding` for a claim about the biology, and `assessment` for a claim about what the
+data can support: a result that is inconclusive because two variables are confounded, a
+comparison too small to test, a check of whether named confounders explain a pattern.
+
+`<key>` for a finding, conjecture or pointer is a few words of what it is about: `finding_bile_acid_split`,
+`pointer_data_statistics`, `source_hall_2024_bilirubin_reductase`.
+
+## Pointers
+
+A pointer is a copy, in the run's own community and serving the run's goal, of content held in
+another community, with a link back: a table of an analysis in another community, a table an
+analysis in the same community holds as a file, or a source found in another community's
+literature cache. A Ground cites the pointer's copy, because a Ground cites only its own record.
+A pointer adds three things to the artifact it is:
+
+1. **The content a finding needs, copied word for word** — the rows, or the passages — by script,
+   and compared with the source before submitting.
+2. **A link back:** a `download` Content, not groundable, whose `location` is the source artifact
+   at its data-server location, `<server>/v1/communities/<community>/artifacts/<artifact name>`,
+   with how a reader with read access to that community fetches it; or, for a table in the same
+   community, that artifact named in `inputs`.
+3. **An `import_method`** naming the source artifact — its community and name — and what was
+   taken.
+
+Everything else about the artifact — its type (the source's type: `Data` for a table,
+`ScientificPublication` for literature), its fields and its Contents — is as the community's
+documents set out for that type.

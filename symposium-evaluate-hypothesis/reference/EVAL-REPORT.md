@@ -17,7 +17,7 @@ Argument, and the report gives that address in place of the prose.
 # Evaluation: <the hypothesis, in a few words>
 
 **Hypothesis** — If <cause>, then <effect>, because <rationale>.
-**Eval community** — <name> · **Corpus community** — <name>
+**Eval community** — <name> · **Corpus** — <each corpus goal, as community · goal>
 **Date** — <date> · **Evaluated by** — <model>
 **Claim set and criteria** — <address> · **Verdict** — <address>
 
@@ -91,10 +91,12 @@ separate contexts or in one>
 **Agreed unseen** — <the claims where the Skeptic reached the Analyst's verdict before seeing it>
 **Departures** — <one line each: a corrected diagnosticity, a superseded claim set, claims judged
 in groups — or one line saying there were none>
+**The claim set's type** — `ClaimSet`, this skill's own, accepted with Symposium's REVIEW finding for
+a type its profile does not define
 
 ## Where it is
 
-<the eval community and how to browse it; this report's address; the working file's full path>
+<the eval community and how to browse it; this report's address; the run's folder, by its full path>
 ```
 
 ## The budget for each part
@@ -175,12 +177,14 @@ the fixed words.
 **7. Method and departures.** The scales and the rule, briefly, so the report can be read without
 the skill beside it. **Agreed unseen** is evidence about the method: two judgments made apart that
 arrive at the same place. Then anything that changed after the criteria were fixed. Where nothing
-did, say so in a line and keep the heading: a missing section reads as an omission.
+did, say so in a line and keep the heading: a missing section reads as an omission. Last, the
+REVIEW finding the gate gave the claim set for its type, `ClaimSet`, which this skill defines and
+Symposium's profile does not ([RECORD.md](RECORD.md), "The `ClaimSet` type").
 
 **8. Where it is.** The one place for locations: the community, how to browse it, the report's
-address, and the working file by its full path, in the run's own folder under the user's home
-directory. The report file sits beside the working file and takes its name once the gate has
-accepted the report, so its path is given in the closing message.
+address, and the run's folder by its full path, under the user's home directory. The report file
+sits in that folder, beside `run.json`, and takes its name once the gate has accepted the report,
+so its path is given in the closing message.
 
 ## Filling it
 
@@ -208,21 +212,22 @@ they are set out above.
 ### The order
 
 1. The Adjudicator publishes the report, and the gate accepts it.
-2. Sync as the Adjudicator's user context, and read the report artifact from the Adjudicator's
-   copy of the eval record. The accepted artifact carries `created`; the draft in the scratch
-   folder does not.
+2. Sync as the Adjudicator, and read the report artifact from the Adjudicator's copy of the
+   eval record. The accepted artifact carries `created`; the draft in the run's folder does not.
 3. Write the report file. This is yours to do, as the one writer of the run's folder.
-4. Record the file's full path in the working file as `report_file`, and only then set the phase
-   it holds to complete. A run is complete once it holds `report_file`, and not before.
-5. Send the closing message.
+4. Record the file's full path in `run.json` as `report_file`, and only then set its `status` to
+   `closed`. A run is complete once it holds `report_file`, and not before.
+5. Run `/symposium publishing finish --skill symposium-evaluate-hypothesis --publisher-handle
+   <Adjudicator>`, then `/symposium run finish --skill symposium-evaluate-hypothesis`.
+6. Send the closing message.
 
 **Where the gate refuses the report**, there is no report file: report what the gate said, and
 stop.
 
-**Where a run is resumed**, look at the record and the working file:
+**Where a run is resumed**, look at the record and `run.json`:
 
-- the record holds an accepted report, and the working file has no `report_file` or names a file
-  that is gone: take up at step 2.
+- the record holds an accepted report, and `run.json` has no `report_file` or names a file that is
+  gone: take up at step 2.
 - `report_file` names a file that is there: show it again, from the file.
 
 **Where a report supersedes an earlier one**, write the file for the latest the gate accepted. Its
@@ -230,15 +235,15 @@ stop.
 
 ### Its name and place
 
-**`<short name>_eval_<created>_<eval community>.md`**, in the run's folder, beside the working
-file.
+**`<short name>_eval_<created>_<eval community>.md`**, in the run's folder,
+`<user home>/.symposium-evaluate-hypothesis/runs/<short name>_<created>/`, beside `run.json`.
 
-- `<short name>` is the run's short name, as the working file holds it.
+- `<short name>` is the goal short name, as `publishing.json` holds it.
 - `<created>` is the artifact's `created`, in UTC, to the second, written `YYYYMMDDTHHMMSSZ`.
 - `<eval community>` is the eval community's name.
 
-So `excipient_oligomer_bile_eval_20261115T074640Z_shawn_test.md`. Every part of the name comes from
-the record and the working file, so writing it again gives the same file.
+So `hfd_bile_fxr_eval_20261130T074640Z_qa_eval_e1.md`. Every part of the name comes from the
+record and the run's own files, so writing it again gives the same file.
 
 ### What it holds
 

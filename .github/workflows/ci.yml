@@ -13,9 +13,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make -C symposium-curate-data build
+      - run: make -C symposium-curate-data test
 
   symposium-evaluate-hypothesis:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: make -C symposium-evaluate-hypothesis build
+      - run: make -C symposium-evaluate-hypothesis test
+
+  symposium-metabolomics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: make -C symposium-metabolomics build
+      - run: make -C symposium-metabolomics test

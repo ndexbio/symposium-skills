@@ -1,0 +1,27 @@
+{
+  "artifact": {
+    "name": "qa_member_analyst_ibd_diagnosis_metabolome_data_statistics_v1",
+    "type": "Data",
+    "specification_version": "1.0",
+    "published_by": "@qa_member",
+    "title": "Statistics of the diagnosis contrast: features tested and significant per term",
+    "authors": [
+      "qa_member"
+    ],
+    "serves_goals": [
+      "@qa_member_principal_ibd_diagnosis_metabolome_goal_v1"
+    ],
+    "description": "Rehearsal fixture serving the diagnosis goal. Counts per term for a Crohn's disease vs ulcerative colitis contrast; illustrative, not a result.",
+    "counts": "term,tested,q_lt_0.05,lower,higher\ndiagnosis_baseline,11277,402,251,151\ndiagnosis_main_effect,11277,688,410,278\n"
+  },
+  "objects": [
+    {
+      "name": "counts_csv",
+      "type": "Content",
+      "groundable": true,
+      "description": "Counts per term.",
+      "addressing_method": "row=<term>&col=<column name>. Line 1 is the header."
+    }
+  ],
+  "relationships": []
+}

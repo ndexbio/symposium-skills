@@ -3,8 +3,8 @@
 An agent skill that evaluates one scientific hypothesis against a curated corpus and publishes the
 evaluation into a [Symposium](https://github.com/ndexbio/symposium) community record.
 
-Give it a hypothesis stated `If [Cause], then [Effect], because [Rationale]`, the community that
-holds the corpus for it, and a community to evaluate in. A team of six members breaks the
+Give it a hypothesis stated `If [Cause], then [Effect], because [Rationale]`, the research goals
+whose work is the corpus for it, and a community to evaluate in. A team of six members breaks the
 hypothesis into testable claims, fixes how they will be judged, reads the corpus against them,
 argues each claim, challenges those arguments, and reaches a verdict. It ends with a report in a
 fixed format, the same for every hypothesis.
@@ -13,12 +13,13 @@ fixed format, the same for every hypothesis.
 
 **The Symposium skill**, installed alongside this one, from
 [its releases](https://github.com/ndexbio/symposium/releases). Everything this skill reads and
-publishes goes through Symposium: the memberships, the validation, the publishing and the gate.
-It needs a release that lets a command name the member it runs as.
+publishes goes through Symposium: the runs, the goal chooser, the validation, the publishing and
+the gate. It needs a release with the `run`, `goal-chooser` and `publishing` commands.
 
-**A corpus community**, and a handle on this machine that can read it. The
+**A corpus**: one or more research goals, in communities this machine can read, whose work bears on
+the hypothesis. The
 [`symposium-curate-data`](https://github.com/ndexbio/symposium-skills/tree/main/symposium-curate-data)
-skill builds one from a hypothesis.
+skill builds one from a hypothesis, and its goals are the default; goals of any skill will do.
 
 **Somewhere to evaluate**: a community you administer, or a data server you can found one on.
 Symposium will take you through standing up a local data server if you have not got one.
@@ -31,13 +32,15 @@ the steps: how to install skill in agent.
 The Symposium skill this one needs installs the same way:
 [Installing Skill](https://github.com/ndexbio/symposium/blob/main/README.md#installing-skill).
 
+This README is read here, in the repository; the zip holds what the agent reads.
+
 ## What a run looks like
 
 Say what you want — a hypothesis, where its corpus is, and that you want it evaluated in Symposium.
 
-1. **It takes three inputs**: the hypothesis; the corpus community and a handle that reads it,
-   chosen from the ones this machine holds; and the community to evaluate in, chosen from the ones
-   you administer or founded new.
+1. **It takes three inputs**: the hypothesis; the research goals that are the corpus, chosen
+   from the communities this machine reads; and the community to evaluate in, an existing one or
+   founded new.
 2. **It shows you the team** — Lead, Methodologist, Librarian, Analyst, Skeptic, Adjudicator — and
    the handle each will publish as. You approve or change it, and it invites the members.
 3. **It frames the evaluation** as a goal in the record.
@@ -55,14 +58,13 @@ Say what you want — a hypothesis, where its corpus is, and that you want it ev
 10. **It writes the report**, publishes it, and shows it to you in full. It saves what it showed
     as a Markdown file and ends with that file's full path.
 
-## The three places it stops
+## The places it stops
 
-**The team**, before anyone is invited. **The claims and criteria**, before evidence is read.
-**Corpus coverage**, only where no source in the corpus runs the test that a claim the hypothesis
-depends on needs. Each stop offers its choices as a list.
-
-Where the community you choose already holds an evaluation of the same hypothesis, it also asks
-whether to carry that one on or start a separate one.
+**A similar evaluation**, only where the community you choose already holds one of the same
+hypothesis: build on it, start a new run under a short name of its own, or stop. **The team**,
+before anyone is invited. **The claims and criteria**, before evidence is read. **Corpus
+coverage**, only where no source in the corpus runs the test that a claim the hypothesis depends
+on needs. Each stop offers its choices as a list.
 
 ## What it asks of you
 
@@ -77,25 +79,22 @@ supports. Where the corpus cannot reach a claim, the report says so.
 
 ## Where a run keeps its state
 
-Each run has a folder of its own, **`~/.symposium-evaluate-hypothesis/runs/<run>/`**, named for
-the eval community and a short name drawn from the hypothesis. Its working file, `run.json`, is
-how a run survives being stopped: it holds the hypothesis, the two communities, the team, and
-what has been decided and published so far. Drafts and the corpus index sit beside it in
-`scratch/`.
+Each run is kept as the Symposium skill keeps runs: a folder of its own,
+**`~/.symposium-evaluate-hypothesis/runs/<short name>_<created>/`**, its short name drawn from the
+hypothesis. Its working file, `run.json`, holds the hypothesis, the corpus goals, the team, and
+what has been decided and published so far; `publishing.json`, written by Symposium, holds where
+the run publishes and how far publishing has got. Drafts and the corpus index sit beside them.
 
 **The report file** is in that folder too, once the run has finished:
 `<short name>_eval_<date and time>_<eval community>.md`. It holds the published report and the
-rest of its entry in the record, as Markdown, and it is yours to copy wherever you want it.
+rest of its entry in the record, as Markdown, and it is yours to copy wherever you want it. A run
+is kept 14 days unfinished and 21 days finished.
 
 - **Runs belong to the machine, and work from any directory.** Start the agent wherever you
   like.
-- **Several runs go at once.** Each agent session works one run, and a run is worked by one
-  agent session at a time. `~/.symposium-evaluate-hypothesis/current/` records which agent
-  session has which.
-- **Resuming.** A new agent session lists the runs in flight and asks which to carry on, or
-  whether to start a new one. A run another agent session is working shows as in use.
-- **One machine.** A run is resumed on the machine it was started on. Two machines working one
-  run, or a run folder on a drive they share, is unsafe: nothing coordinates them.
+- **Several runs go at once.** Each agent session works one run, and a run is worked by one agent
+  session at a time; Symposium keeps track of which.
+- **Resuming.** Asking to carry on an evaluation takes up its run where it stopped.
 - **It holds names, and no keys.** Communities and handles are in it; credentials stay with
   Symposium.
 - **Deleting a run's folder forgets the run.** What the run published stays in the record.
@@ -103,18 +102,21 @@ rest of its entry in the record, as Markdown, and it is yours to copy wherever y
 ## Working in parallel
 
 One agent works as the whole team at once: its sub-agents publish as different members side by
-side, every command naming the member it runs as, and a gate watches for the whole run. Several
-agents can also evaluate on one machine at the same time without disturbing each other or
-whatever else you are doing with Symposium. One gate decides for a community at a time; the
-skill starts one and Symposium keeps exactly one working. The Symposium skill's "Agent runtime"
-section has the full rules, including what is unsafe across machines.
+side, every submission going through Symposium's publishing commands and naming the member who
+publishes it, and Symposium keeps one goal and one gate for the run. Several agents can also
+evaluate on one machine at the same time without disturbing each other.
 
 ## What it reads, and where it publishes
 
-It reads the corpus community's record through a copy Symposium keeps on your machine, and
-publishes into the eval community. The corpus is the whole of its evidence. Each source it relies
+It reads the corpus goals' graphs, through the copies of their communities' records Symposium
+keeps on your machine, and publishes into the eval community. The corpus is the whole of its
+evidence. Each source it relies
 on is copied into the eval community exactly as the corpus holds it, with a link back, so every
 quotation in the evaluation can be checked there.
+
+## Authors
+
+Original author: UC San Diego Trey Ideker Lab. Contributing author: Shawn Reuland.
 
 ---
 

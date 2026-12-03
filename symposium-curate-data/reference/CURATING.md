@@ -95,7 +95,10 @@ Title, authors, venue, year, type — primary research, review, preprint or data
 known location, the accessions it cites, what it bears on, its stance, how it was found, its
 independence group, its retraction status, and the status and note that access left on it.
 
-All of it goes in the working file as it is determined, not at the end.
+All of it goes in the working file as it is determined, not at the end. What the record keeps of
+it — the identifier, the type, the licence, the retraction status, the access, the clauses and the
+independence group — goes on the publication and in the corpus index as
+[RECORD.md](RECORD.md) names it.
 
 ---
 
@@ -135,16 +138,28 @@ One row per source, numbered, sorted so the rows needing attention are at the to
 then abstract, then retrieved.** A user scans the top and waves through the bottom, and this
 ordering is what makes that safe.
 
-Columns: the number, the source as a scientist reads it at a glance (first author, year, short
-title), what it bears on, its stance, its type, its status, and the note.
+Its header row is exactly this, so every run's table reads the same:
+
+```
+| # | Source | Bears on | Stance | Type | Status | Note |
+```
+
+`#` is the row's number; **Source** is the source as a scientist reads it at a glance (first
+author, year, short title); **Bears on** the clauses it speaks to; **Stance**, **Type** and
+**Status** as this document defines them; **Note** what the row needs said.
+
+**Every row that is not an origin names, in its Note, the link that reached it**: "backward from
+#2", "forward from #1", "co-cited with #1 and #3", "hub, cited by 3 origins". The link is the one
+[traversing](TRAVERSING.md#running-the-hop) read from the citation index.
 
 ### 2. The coverage synopsis
 
-A few lines under the table:
+A few lines under the table, headed **Coverage**:
 
 - counts across both axes — cause / effect / rationale, and supports / contradicts / background
 - the independence groups, and which rows share one
-- the access tally — retrieved, abstract, failed
+- the access tally — retrieved, abstract, failed; and, where the open-copy lookup could not run,
+  `Open-copy lookup not run: <why>`, as [access](ACCESS.md#the-ladder) sets out
 - **the content line** — how many of the sources will enter the record with content, out of the
   total, and the same by clause. Where that is under half, or a clause has fewer than two, say so
   here in one line, with what would change it: retry, or a copy the user adds through their own
@@ -200,7 +215,7 @@ nothing.
 
 ## Three parts, and nothing after them
 
-Where the working file lives, where fetched copies are cached, which user context or server the run
+Where the working file lives, where fetched copies are cached, which member or server the run
 works with, what you did to get here — that is plumbing. The review stop is the one moment in the
 run where the user's whole attention belongs on the corpus, and a status report under the choices
 buries them.

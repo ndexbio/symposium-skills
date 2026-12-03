@@ -1,13 +1,15 @@
 # symposium-curate-data — lint ← build
 #
 #   make lint                  frontmatter, foreign references, links, orphans
+#   make test                  the offline checks in tests/: what the shipped skill states
 #   make build                 lint, then dist/<skill>_skill-0.0.0-dev.zip
 #   make build VERSION=0.1.0   dist/<skill>_skill-0.1.0.zip, stamped 0.1.0 — what release.yml
 #                              passes from the tag
 #   make deploy-local          build, then install the skill from the zip into $(SKILLS)
 #   make deploy-local SKILLS=<dir>   the same, into another skills directory
 #
-# The zip holds one folder, <skill>/: SKILL.md, README.md, LICENSE and reference/. The version
+# The zip holds one folder, <skill>/: SKILL.md, LICENSE and reference/. README.md is read in the
+# repository, before installing, and stays out of it. The version
 # lives in the release tag; it names the zip, and the copy in SKILL.md's frontmatter
 # (metadata.version) is written here, from VERSION.
 
@@ -15,16 +17,20 @@ SKILL   := symposium-curate-data
 VERSION ?= 0.0.0-dev
 ZIP     := dist/$(SKILL)_skill-$(VERSION).zip
 SKILLS  ?= $(HOME)/.claude/skills
+PYTHON  ?= python3
 
-.PHONY: lint build deploy-local clean
+.PHONY: lint test build deploy-local clean
 
 lint:
 	@./lint.sh
 
+test:
+	@$(PYTHON) tests/test_skill.py
+
 build: lint
 	@rm -rf dist && mkdir -p dist/$(SKILL)
 	@cp -R reference dist/$(SKILL)/
-	@cp README.md ../LICENSE dist/$(SKILL)/
+	@cp ../LICENSE dist/$(SKILL)/
 	@awk -v v='$(VERSION)' '/^---$$/ { fence++ } fence == 1 && /^  version:/ { print "  version: \"" v "\""; next } { print }' \
 		SKILL.md > dist/$(SKILL)/SKILL.md
 	@cd dist && zip -qr $(SKILL)_skill-$(VERSION).zip $(SKILL) && rm -rf $(SKILL)
