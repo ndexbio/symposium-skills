@@ -39,6 +39,10 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
   the file inside the command and never written anywhere, and says what to do once OpenAlex's
   shared keyless budget is spent. Where no index of open copies answers, nothing stands in for the
   lookup, and the review table says `Open-copy lookup not run: <why>` (`ACCESS.md`, `CURATING.md`).
+- **`check_run.py` reads a publisher's notice as the article it was fetched for**: where the
+  line just before the notice's document names one article the call fetched, the notice is that
+  article's, as in a loop printing each ID before its copy; otherwise it is the call's last-named
+  article's.
 - **`check_run.py` counts a document read whole by a `sed` or `head` range** reaching its last
   line, beside `cat` and the Read tool, and its access row passes on `Open-copy lookup not run:`.
 - **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no

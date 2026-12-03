@@ -191,26 +191,38 @@ def hop_calls(calls):
 
 
 def notices(calls, results):
-    """{mirror ID: index of the call whose response carried the publisher's notice}. A call naming
-    several mirror IDs has its notice read as the response to the one it names last; a result
-    carrying n notices, as the responses to the last n it names. A mirror ID is a PMC ID the run's
-    events name, or one an efetch call to PMC asks for by `id`, written in the call with or without
-    its `PMC` prefix."""
+    """{mirror ID: index of the call whose response carried the publisher's notice}. A notice is
+    read as the response to a mirror ID the call names where the line just before the notice's
+    document (its `<?xml`) names exactly one such ID, as a loop over several articles prints each
+    one's ID before its copy; every other notice is read as the response to the IDs the call names
+    last, as many as there are such notices. A mirror ID is a PMC ID the run's events name, or one
+    an efetch call to PMC asks for by `id`, written in the call with or without its `PMC` prefix."""
     known = set()
     for c, res in zip(calls, results):
         known.update(PMC_ID.findall(c[2] + "\n" + res))
         known.update(EFETCH_ID.findall(c[2]))
     out = {}
     for i, (c, res) in enumerate(zip(calls, results)):
-        n = len(NOTICE.findall(res))
-        if not n:
+        found = list(NOTICE.finditer(res))
+        if not found:
             continue
         last = {}
         for pmc in known:
             spots = [m.start() for m in re.finditer(r"(?<!\d)" + pmc + r"(?!\d)", c[2])]
             if spots:
                 last[pmc] = spots[-1]
-        for pmc in sorted(last, key=last.get)[-n:]:
+        placed, unplaced = set(), 0
+        for notice in found:
+            start = res.rfind("<?xml", 0, notice.start())
+            lines = res[: start if start >= 0 else notice.start()].rstrip().splitlines()
+            line = lines[-1] if lines else ""
+            named = [pmc for pmc in last if re.search(r"(?<!\d)" + pmc + r"(?!\d)", line)]
+            if len(named) == 1:
+                placed.add(named[0])
+            else:
+                unplaced += 1
+        rest = [pmc for pmc in sorted(last, key=last.get) if pmc not in placed]
+        for pmc in sorted(placed) + (rest[-unplaced:] if unplaced else []):
             out.setdefault(pmc, i)
     return out
 

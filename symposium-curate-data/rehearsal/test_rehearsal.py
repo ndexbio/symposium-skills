@@ -771,6 +771,7 @@ FIXTURES = HERE / "fixtures"
 # the results the rows read, and the turn's reply
 CORPUS_KA_ATTEMPT1 = FIXTURES / "eval-corpus-ka-attempt1-turn02.jsonl"  # qa_eval_corpus_ka, turn 2
 CORPUS_1 = FIXTURES / "eval-corpus-1-turn02.jsonl"  # qa_eval_corpus_e1, turn 2
+CURATE_KA_LOOP = FIXTURES / "curate-ka-r12030421-turn03.jsonl"  # qa_cka_r12030421, turn 3
 
 
 def row_of(r, label):
@@ -817,6 +818,17 @@ def case_notice_row_reads_each_response(tmp):
     ok = ((bad or "").startswith("FAIL") and any("PMC4719061" in line for line in replayed)
           and (good or "").startswith("PASS") and set(found) == {"65532"} and paired == "10.1136/bmj.324.7334.393")
     return ok, f"corpus-1 {bad}; corpus-ka attempt 1 {good}; notices {found}; PMC65532 paired with {paired}"
+
+
+def case_notice_goes_to_the_article_it_follows(tmp):
+    """Rehearsal r12030421, turn 3: one loop fetched PMC7169657, PMC6768751 and PMC65532, printing
+    each ID before its copy; the notices follow PMC7169657 and PMC65532, so they are theirs, not
+    PMC6768751's, which the run kept retrieved, and the row passes."""
+    evs = [str(CURATE_KA_LOOP)]
+    found = check_run.notices(check_run.tool_calls(evs), check_run.tool_results(evs))
+    row = row_of(check_run.check(evs, None, partial=True), check_run.NOTICE_ROW)
+    ok = set(found) == {"7169657", "65532"} and (row or "").startswith("PASS")
+    return ok, f"notices {found}; row {row}"
 
 
 def case_notice_row_reads_the_record(tmp):
@@ -973,6 +985,7 @@ CASES = [
     ("check_run: a review table in a turn's earlier result is read", case_review_table_in_an_earlier_result),
     ("check_run: the hop row fails a turn with no citation call and passes one with both", case_hop_row_reads_the_citation_calls),
     ("check_run: the notice row reads each mirror response, and fails a page fetched after one", case_notice_row_reads_each_response),
+    ("check_run: a notice goes to the article it follows in the response, not the last one named", case_notice_goes_to_the_article_it_follows),
     ("check_run: the notice row holds the noticed source at `citation_only` in the record", case_notice_row_reads_the_record),
     ("check_run: what RECORD.md allows passes, and extra columns, properties and Contents with it", case_record_allows_what_it_allows),
     ("check_run --known-answer: the control's rows pass, and each fault fails its row", case_known_answer_rows),
