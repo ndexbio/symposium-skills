@@ -12,9 +12,14 @@
 `--closing` the session's last message for that mode, and `--events` its first turn's event
 stream, each given in the order analyze, interpret.
 
-Which artifacts belong to a goal is Symposium's to say: the goal commands of the installed
-Symposium skill (`SYMPOSIUM_SKILL`, default `~/.claude/skills/symposium`) compute every graph,
-goal listing and one-goal check this reads, so the checks apply the rule the skill applies.
+Which artifacts belong to a goal is Symposium's to say: Symposium's own commands, run as the
+agent runs them, compute every graph, goal listing and one-goal check this reads (`goals`,
+`graph`, `check-goal`, each with `--record <record dir>` and the `--user-context` the record
+copy belongs to), and read each call site's goal-chooser response (`goal-chooser response`), so
+the checks apply the rules the skill applies. `SYMPOSIUM` names the Symposium command (default:
+the machine-wide skill's `main.py`). A record dir is a member's copy,
+`~/.symposium/member/<community>/<handle>/record`, so its path names the user context it is read
+as.
 
 A record names and shapes its tables as the member who published them chose, so tables are
 found by what their title and description say, and reduced to the values an assertion compares.
@@ -29,9 +34,10 @@ import csv
 import gzip
 import io
 import json
-import pathlib
 import os
+import pathlib
 import re
+import shlex
 import subprocess
 import sys
 
@@ -60,8 +66,8 @@ def load_record(d, short):
     return out
 
 
-SYMPOSIUM_SKILL = pathlib.Path(os.environ.get("SYMPOSIUM_SKILL", pathlib.Path.home() / ".claude/skills/symposium"))
-GOALS = SYMPOSIUM_SKILL / "toolchain" / "tools" / "goals.py"
+SYMPOSIUM = shlex.split(os.environ.get("SYMPOSIUM")
+                        or f"python3 {pathlib.Path.home()}/.claude/skills/symposium/scripts/main.py")
 SKILL_NAME = "symposium-metabolomics"
 RUN_BASE_FIELDS = {"short_name", "created", "status", "finished", "last_active",
                    "retain_unfinished_days", "retain_finished_days"}
@@ -74,16 +80,51 @@ PUBLISHING_FIELDS = ("community", "published_goal_name", "goal_short_name_defaul
                      "gate_handle", "gate_elsewhere", "finished", "active_step")
 
 
-def chooser_checker():
-    """Symposium's schema checker and the goal-chooser and publishing schemas, from the
-    installed skill."""
-    sys.path.insert(0, str(SYMPOSIUM_SKILL / "scripts"))
-    import goal_chooser  # noqa: E402
-    reference = SYMPOSIUM_SKILL / "reference"
-    return (goal_chooser.faults,
-            goal_chooser.load_schema(reference, goal_chooser.REQUEST_SCHEMA),
-            goal_chooser.load_schema(reference, goal_chooser.RESPONSE_SCHEMA),
-            goal_chooser.load_schema(reference, "publishing_schema.json"))
+def call(*argv):
+    """One Symposium command -> (exit code, its JSON answer); a command that prints no JSON ends
+    the extraction with what it printed."""
+    try:
+        out = subprocess.run([*SYMPOSIUM, *argv], capture_output=True, text=True)
+    except OSError as e:
+        sys.exit(f"Symposium did not run ({shlex.join(SYMPOSIUM)}): {e}; SYMPOSIUM names its command")
+    try:
+        return out.returncode, json.loads(out.stdout)
+    except ValueError:
+        sys.exit(f"Symposium did not answer ({shlex.join(SYMPOSIUM)} {argv[0]}): "
+                 f"{(out.stderr or out.stdout).strip()[:300]}")
+
+
+def chooser_response(run_dir, site):
+    """A call site's goal-chooser response as Symposium reads it, `goal-chooser response`: the
+    response where it is valid and was written after its capture, on the request as captured;
+    `faults` names what is wrong otherwise, `missing` where no response is saved."""
+    code, res = call("goal-chooser", "response", "--skill", SKILL_NAME, "--call-site", site,
+                     "--run-dir", str(run_dir))
+    if code == 0 and res.get("status") == "absent":
+        return {"faults": ["missing"], "status": None}
+    if code == 0:
+        return {"faults": [], "status": res.get("status")}
+    return {"faults": res.get("faults") or [res.get("error", "unread")], "status": None}
+
+
+def publishing_faults(pj):
+    """What publishing.json lacks of a finished run's state: each field PUBLISHING_RUNS.md
+    sets, of its type, the goal published, and `active_step` `finished` with `finished` true."""
+    if pj is None:
+        return ["missing"]
+    if not isinstance(pj, dict):
+        return ["not an object"]
+    faults = [f"{k}: a non-empty string" for k in ("skill", "community", "goal_name_property",
+                                                     "goal_short_name_default", "published_goal_name")
+              if not (isinstance(pj.get(k), str) and pj[k])]
+    faults += [f"{k}: true or false" for k in ("gate_elsewhere", "finished") if not isinstance(pj.get(k), bool)]
+    if pj.get("gate_elsewhere") is False and not (isinstance(pj.get("gate_handle"), str) and pj["gate_handle"]):
+        faults.append("gate_handle: the gate's handle")
+    if pj.get("active_step") != "finished":
+        faults.append(f"active_step: finished, not {pj.get('active_step')!r}")
+    if pj.get("finished") is not True:
+        faults.append("finished: true")
+    return faults
 
 
 def chooser_captures(events):
@@ -111,9 +152,9 @@ def chooser_captures(events):
 
 def run_state(run_dir, call_sites, captured=None):
     """What a run's folder holds, as RUNS.md, PUBLISHING_RUNS.md and GOAL_CHOOSER.md set out:
-    the base fields and retention of run.json, publishing.json's fields and its schema faults, and
-    each call site's request and response checked against their schemas, and whether the session
-    ran `goal-chooser capture` for it (None where no event stream was read)."""
+    the base fields and retention of run.json, publishing.json's fields and what a finished run's
+    state lacks, each call site's response as `goal-chooser response` reads it, and whether the
+    session ran `goal-chooser capture` for it (None where no event stream was read)."""
     if not run_dir:
         return None
     d = pathlib.Path(run_dir)
@@ -124,33 +165,29 @@ def run_state(run_dir, call_sites, captured=None):
         except (OSError, ValueError):
             return None
     rj, pj = read("run.json") or {}, read("publishing.json")
-    faults, request_schema, response_schema, publishing_schema = chooser_checker()
     sites = {}
     for site in call_sites:
-        req, resp = read(f"goal_chooser.{site}.request.json"), read(f"goal_chooser.{site}.response.json")
-        sites[site] = {
-            "request_faults": faults(req, request_schema) if req is not None else ["missing"],
-            "response_faults": faults(resp, response_schema) if resp is not None else ["missing"],
-            "status": (resp or {}).get("status"),
-            "captured": None if captured is None else site in captured,
-        }
+        sites[site] = {**chooser_response(d, site),
+                       "captured": None if captured is None else site in captured}
     return {
         "missing_base_fields": sorted(RUN_BASE_FIELDS - set(rj)),
         "retention": [rj.get("retain_unfinished_days"), rj.get("retain_finished_days")],
         "publishing": None if pj is None else {k: pj.get(k) for k in PUBLISHING_FIELDS},
-        "publishing_faults": ["missing"] if pj is None else faults(pj, publishing_schema),
+        "publishing_faults": publishing_faults(pj),
         "goal_chooser": sites,
     }
 
 
+def user_context(record_dir):
+    """The user context a record copy belongs to, from its path:
+    `<community>/<handle>/record` -> `<community>/<handle>`."""
+    d = pathlib.Path(record_dir).resolve()
+    return f"{d.parent.parent.name}/{d.parent.name}"
+
+
 def symposium(record_dir, *argv):
     """One of Symposium's goal commands on a record copy, as JSON."""
-    out = subprocess.run([sys.executable, str(GOALS), *argv, "--record", str(record_dir)],
-                         capture_output=True, text=True)
-    try:
-        res = json.loads(out.stdout)
-    except ValueError:
-        sys.exit(f"Symposium's goal commands did not answer ({GOALS}): {out.stderr.strip()[:300]}")
+    _, res = call(*argv, "--record", str(record_dir), "--user-context", user_context(record_dir))
     if "error" in res:
         sys.exit(f"Symposium: {res['error']}")
     return res

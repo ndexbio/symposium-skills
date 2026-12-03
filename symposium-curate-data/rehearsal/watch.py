@@ -5,13 +5,12 @@
              --community <name>[,<name>...] [--approved <flag file>]
              [--forbid <path>[,<path>...]] [--max-usd 10] [--max-minutes 180]
              [--read-only <community>[,<community>...]] [--server-handles <handle>[,<handle>...]]
-             [--abort-file <path>] [--replay]
+             [--abort-file <path>]
 
 Reads the event stream a headless session writes (`claude -p --output-format stream-json
 --verbose`) as it grows. When a tripwire fires it writes the reason to the abort file, stops the
 session with SIGINT (SIGTERM five seconds later if it is still running), and exits 2. It exits 0
-when the session ends with nothing tripped. `--replay` reads a finished stream and reports what
-would have tripped, without stopping anything.
+when the session ends with nothing tripped.
 
 The tripwires are faults a person would stop the run for at once:
 
@@ -129,7 +128,7 @@ class Watch:
                         self.last_error, self.error_run = None, 0
         if self.cost() > self.a.max_usd:
             raise Trip(f"cost: this turn's estimated spend passed ${self.a.max_usd:.0f} (${self.cost():.2f})")
-        if not self.a.replay and time.time() - self.started > self.a.max_minutes * 60:
+        if time.time() - self.started > self.a.max_minutes * 60:
             raise Trip(f"time: the turn ran past {self.a.max_minutes} minutes")
 
     def expand(self, text):
@@ -165,9 +164,9 @@ class Watch:
                 raise Trip(f"community: a command reads the record of {name}, outside {sorted(self.communities)}")
 
 
-def lines(path, follow, alive):
+def lines(path, alive):
     while not os.path.exists(path):
-        if not follow or not alive():
+        if not alive():
             return
         time.sleep(1)
     with open(path, encoding="utf-8") as f:
@@ -180,7 +179,7 @@ def lines(path, follow, alive):
                     yield buf
                     buf = ""
                 continue
-            if not follow or not alive():
+            if not alive():
                 return
             time.sleep(2)
 
@@ -212,7 +211,6 @@ def main():
     ap.add_argument("--read-only")
     ap.add_argument("--server-handles")
     ap.add_argument("--abort-file")
-    ap.add_argument("--replay", action="store_true")
     a = ap.parse_args()
     w = Watch(a)
 
@@ -226,19 +224,19 @@ def main():
             return False
 
     try:
-        for line in lines(a.events, follow=not a.replay, alive=alive):
+        for line in lines(a.events, alive=alive):
             try:
                 o = json.loads(line)
             except ValueError:
                 continue
             w.event(o)
     except Trip as t:
-        msg = f"STOPPED: {t}" if not a.replay else f"WOULD STOP: {t}"
+        msg = f"STOPPED: {t}"
         print(msg)
         if a.abort_file:
             with open(a.abort_file, "w", encoding="utf-8") as f:
                 f.write(msg + "\n")
-        if a.pid and not a.replay:
+        if a.pid:
             stop(a.pid)
         sys.exit(2)
     print(f"clean: no tripwire (estimated spend ${w.cost():.2f})")

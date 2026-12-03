@@ -10,7 +10,7 @@ cd "$(dirname "$0")"
 # ------------------------------------------------------------- a built zip
 #
 # The zip holds what an installed skill has and nothing the repository keeps for
-# itself: the rehearsal and its fixture, the changelog, the build files.
+# itself: the tests, the rehearsal and its fixture, the changelog, the build files.
 
 if [ "${1:-}" = "--zip" ]; then
 	zip=$2

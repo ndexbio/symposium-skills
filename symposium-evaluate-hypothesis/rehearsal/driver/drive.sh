@@ -18,7 +18,8 @@
 # evaluation, the eval community, then the corpus community it reads. READ_ONLY names the
 # communities it may only read (for an evaluation, the corpus community). MEMBER is the member
 # whose record copy is read (default `lead` for an evaluation, `qa_member` for a corpus run).
-# SYMPOSIUM is the command that runs Symposium (default: the installed skill's main.py).
+# SYMPOSIUM is the command that runs Symposium (default: the installed skill's main.py), for the
+# record syncs and for check_run.py, which reads it from the environment.
 # HYPOTHESIS (default hypothesis.txt, beside this script; hypothesis-ka.txt for the control) holds
 # the hypothesis as the prompt gives it; the goal's text must be it word for word. KNOWN_ANSWER, set
 # for the control, is this skill's rehearsal/known-answer.json, passed to check_run.py.
@@ -32,6 +33,7 @@ case "${HYPOTHESIS:-}" in ""|/*) ;; *) HYPOTHESIS="$here/$HYPOTHESIS" ;; esac
 qa=${QA:-$HOME/dev/qa-evaluate-hypothesis}
 skill_repo=${SKILL_REPO:-$(cd "$here/../.." && pwd)}
 symposium=${SYMPOSIUM:-python3 $HOME/.claude/skills/symposium/scripts/main.py}
+SYMPOSIUM=$symposium; export SYMPOSIUM
 kind=${KIND:-eval}
 case "$kind" in eval) runs_home=$HOME/.symposium-evaluate-hypothesis; member=${MEMBER:-lead} ;;
   corpus) runs_home=$HOME/.symposium-curate-data; member=${MEMBER:-qa_member} ;;

@@ -4,7 +4,7 @@ The fixtures that drive this skill's rehearsal: they run a headless session unde
 at a time, and check each turn. What a correct run looks like is
 [`REHEARSAL.md`](../../REHEARSAL.md); this folder is how a run is driven.
 
-Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE` and `reference/`.
+Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE`, `reference/` and `scripts/`.
 
 | File | What it is |
 |---|---|
@@ -13,7 +13,6 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE` and `refere
 | `answer.py` | the relay: answers each stop of a run from `answers.md`, with a headless agent that has no tools |
 | `fetch_files.py` | fetches the files a community's record cites, for `extract_record.py` |
 | `held.py` | ends a session a background gate holds open after its turn (below) |
-| `test_drive.py` | the scripts here tested with stand-ins for the session, the relay and Symposium |
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
 | `prompt.txt` | the first prompt of analyze, with `<INPUTS>` and `<LIBRARY>` filled in for the run |
 | `prompt-interpret.txt` | the request that starts interpret, with `<INTERPRETATION>` filled in |
@@ -119,7 +118,7 @@ exact and tolerance row passed and no watcher tripped. The judged rows are read 
 elsewhere first to keep a failed rehearsal's evidence. The communities stay on the local data
 server, a record being append-only; nothing outside the rehearsal reads them. The Symposium
 sessions for them are added to `~/.symposium/` by `sym` commands. Starting the script approves the
-whole rehearsal at the estimate it prints first. A smaller re-run, a replay, one turn or one run,
+whole rehearsal at the estimate it prints first. A smaller re-run, one turn or one run,
 uses `drive.sh` and the check scripts directly, as "One turn at a time" sets out.
 
 ## Kept out of the session's sight
@@ -164,13 +163,3 @@ A session that runs the gate as a background command can write its turn's result
 while the gate runs. `held.py`, started by `drive.sh` beside every turn, ends such a session once
 it has written a result and then written nothing for three minutes (`HELD_IDLE`, in seconds), and
 stops each `gate --watch` process that session started. A session still writing is left alone.
-
-## Test the driver
-
-```sh
-python3 rehearsal/driver/test_drive.py
-```
-
-It runs `rehearse.sh`, `drive.sh`, `answer.py` and `fetch_files.py` under a
-temporary home with stand-ins for the session, the relay and Symposium, and needs no
-data server and no network. It takes a few minutes and is not part of `make test`.

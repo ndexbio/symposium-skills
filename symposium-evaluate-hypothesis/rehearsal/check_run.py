@@ -24,22 +24,24 @@ from the verdict, the appraised items and the pointers. Exits 1 when any row fai
 holds a research goal of `symposium-curate-data` whose graph holds a source. It reads that record
 through Symposium's goal commands only.
 
-The goal-chooser files and `publishing.json` are checked with the installed Symposium skill's own
-schema checker, and goals' graphs are asked of its goal commands (`SYMPOSIUM_SKILL`, default
-`~/.claude/skills/symposium`). Standard library only.
+Symposium is used through its public commands, as the agent uses it: the command in `SYMPOSIUM`
+(default `python3 ~/.claude/skills/symposium/scripts/main.py`). Each call site's files are read
+with `goal-chooser response`, on a copy of the run's folder, and goals' graphs with `graph`.
+`publishing.json` is read field by field. Standard library only.
 """
 
 import argparse
 import csv
 import io
-import hashlib
 import json
 import os
 import pathlib
 import re
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 
 SKILL = "symposium-evaluate-hypothesis"
 MODE = "hyp_eval"
@@ -99,8 +101,8 @@ TOPICS = [
 ]
 ADDRESS = re.compile(r"@([A-Za-z0-9_\-]+)")
 ADDRESS_LINK = re.compile(r"^\[[^\]]+\]\(@([A-Za-z0-9_]+)\)$")
-SYMPOSIUM_SKILL = pathlib.Path(os.environ.get("SYMPOSIUM_SKILL", pathlib.Path.home() / ".claude/skills/symposium"))
-GOALS = SYMPOSIUM_SKILL / "toolchain" / "tools" / "goals.py"
+SYMPOSIUM = shlex.split(os.environ.get("SYMPOSIUM")
+                        or f"python3 {pathlib.Path.home() / '.claude/skills/symposium/scripts/main.py'}")
 
 HELP = re.compile(r"(?:/symposium|scripts/main\.py)\s+--help\b")
 PATH_SEARCH = re.compile(r"\b(?:which|command\s+-v|type)\s+symposium\b|\bfind\b[^|;\n]*symposium"
@@ -234,13 +236,44 @@ def read_json(path):
         return None
 
 
-def chooser_checker():
-    sys.path.insert(0, str(SYMPOSIUM_SKILL / "scripts"))
-    import goal_chooser  # noqa: E402
-    ref = SYMPOSIUM_SKILL / "reference"
-    return (goal_chooser.faults, goal_chooser.load_schema(ref, goal_chooser.REQUEST_SCHEMA),
-            goal_chooser.load_schema(ref, goal_chooser.RESPONSE_SCHEMA),
-            goal_chooser.load_schema(ref, "publishing_schema.json"))
+def symposium(*args):
+    """What a Symposium command printed, as JSON, and its exit code; an error object where it
+    printed none."""
+    try:
+        out = subprocess.run([*SYMPOSIUM, *args], capture_output=True, text=True)
+    except OSError as e:
+        return {"error": f"Symposium does not run ({' '.join(SYMPOSIUM)}): {e}"}, 1
+    try:
+        return json.loads(out.stdout), out.returncode
+    except ValueError:
+        return {"error": (out.stderr.strip() or out.stdout.strip())[:300]}, out.returncode or 1
+
+
+def chooser_responses(run_dir):
+    """{call site: (the response, or None where none is saved; its faults)}, each read with
+    `goal-chooser response` on a copy of the run's folder."""
+    out = {s: (None, []) for s in CALL_SITES}
+    if not run_dir or not pathlib.Path(run_dir).is_dir():
+        return out
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = pathlib.Path(tmp) / "run"
+        shutil.copytree(run_dir, copy)
+        for site in CALL_SITES:
+            got, code = symposium("goal-chooser", "response", "--skill", SKILL, "--call-site", site,
+                                  "--run-dir", str(copy))
+            if code != 0 or "error" in got:
+                out[site] = (None, [str(f) for f in got.get("faults") or []] or [str(got.get("error"))])
+            elif got.get("status") == "absent":
+                out[site] = (None, [])
+            else:
+                out[site] = (got, [])
+    return out
+
+
+def user_context_of(record):
+    """`<community>/<handle>` of a member's record copy at `<member root>/<community>/<handle>/record`."""
+    p = pathlib.Path(record)
+    return f"{p.parent.parent.name}/{p.parent.name}"
 
 
 def load_record(d, objects=None):
@@ -260,12 +293,8 @@ def load_record(d, objects=None):
 
 
 def graph(record, goal):
-    out = subprocess.run([sys.executable, str(GOALS), "graph", "--goal", goal, "--record", str(record)],
-                         capture_output=True, text=True)
-    try:
-        return json.loads(out.stdout)
-    except ValueError:
-        return {"error": out.stderr.strip()[:300]}
+    out, _ = symposium("graph", "--goal", goal, "--record", str(record), "--user-context", user_context_of(record))
+    return out
 
 
 def parse_name(name, short):
@@ -387,12 +416,12 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
         r.row(label, i_run is not None and all(i_run < i for i in reached), "no `run start`" if i_run is None
               else f"a capture before `run start`: {[s for s, i in i_cap.items() if i is not None and i < i_run]}")
 
-    faults, req_schema, resp_schema, pub_schema = chooser_checker()
     d = pathlib.Path(run_dir) if run_dir else None
     rj = read_json(d / "run.json") if d else None
     pj = read_json(d / "publishing.json") if d else None
     reqs = {s: read_json(d / f"goal_chooser.{s}.request.json") if d else None for s in CALL_SITES}
     resps = {s: read_json(d / f"goal_chooser.{s}.response.json") if d else None for s in CALL_SITES}
+    read = chooser_responses(d)
 
     # each call site's two files
     for k, site in enumerate(CALL_SITES):
@@ -402,20 +431,17 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
         if i_cap[site] is None:
             r.row(label, None if site_partial else False, "no `goal-chooser capture`")
             continue
-        problems = [f"request: {f}" for f in (faults(reqs[site], req_schema) if reqs[site] is not None else ["missing"])]
-        if resps[site] is not None:
-            captured_record = read_json(d / f"goal_chooser.{site}.capture.json") if d else None
-            request_file = d / f"goal_chooser.{site}.request.json" if d else None
-            if captured_record is None:
-                problems.append("response: written without `goal-chooser capture` (no capture record)")
-            elif request_file is not None and request_file.is_file() and captured_record.get("request_sha256") != \
-                    hashlib.sha256(request_file.read_bytes()).hexdigest():
-                problems.append("request: changed after it was captured")
+        # `goal-chooser response` reads a response only where it was captured, on the request as
+        # captured, and only where it is valid
+        response, unread = read[site]
+        problems = [] if reqs[site] is not None else ["request: missing"]
+        problems += [f"response: {f}" for f in unread]
         dialog_open = site_partial and resps[site] is None and not later
         if not dialog_open:
-            problems += [f"response: {f}" for f in (faults(resps[site], resp_schema) if resps[site] is not None else ["missing"])]
-            if resps[site] is not None and resps[site].get("status") != "captured":
-                problems.append(f"response status {resps[site].get('status')}")
+            if resps[site] is None:
+                problems.append("response: missing")
+            elif response is not None and response.get("status") != "captured":
+                problems.append(f"response status {response.get('status')}")
         if dialog_open and not problems:
             r.row(label, None)
             r.out[-1] = "       not reached: the dialog that follows capture is waiting on the user"
@@ -575,15 +601,14 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
         ret = (rj.get("retain_unfinished_days"), rj.get("retain_finished_days"))
         r.row(label, not miss and ret == RETENTION, f"missing {miss}; retention {ret}")
 
-    label = ("`publishing.json` satisfies its schema, with `role_types` registering `ClaimSet` for `hypothesize`"
+    label = ("`publishing.json` registers `ClaimSet` for `hypothesize` in its `role_types`"
              + ("" if partial else ", at `finished`"))
     if pj is None:
         r.row(label, None if partial else False, "no publishing.json")
     else:
-        f = faults(pj, pub_schema)
         done = pj.get("active_step") == "finished" and pj.get("finished") is True
-        r.row(label, not f and pj.get("role_types") == ROLE_TYPES and (partial or done),
-              f"faults {f}; role_types {pj.get('role_types')}; active_step {pj.get('active_step')}")
+        r.row(label, pj.get("role_types") == ROLE_TYPES and (partial or done),
+              f"role_types {pj.get('role_types')}; active_step {pj.get('active_step')}; finished {pj.get('finished')}")
 
     if not partial:
         label = "The run is closed and finished, its report file named `<short name>_eval_<created>_<eval community>.md`"

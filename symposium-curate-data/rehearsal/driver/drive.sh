@@ -15,7 +15,8 @@
 # further turn is to be sent.
 # COMMUNITY names the communities the run may act in, comma-separated (the new community).
 # MEMBER (default qa_member) is the member whose record copy is synced and read. SYMPOSIUM is the
-# command that runs Symposium (default: the installed skill's main.py). HYPOTHESIS (default
+# command that runs Symposium (default: the installed skill's main.py), for the record syncs and for
+# check_run.py, which reads it from the environment. HYPOTHESIS (default
 # hypothesis.txt, beside this script; hypothesis-ka.txt for the known-answer control) holds the
 # hypothesis as the prompt gives it; the goal's text must be it word for word. KNOWN_ANSWER, set
 # for the control, is the skill's rehearsal/known-answer.json, passed to check_run.py. SERVER_HANDLES
@@ -27,6 +28,7 @@ case "${HYPOTHESIS:-}" in ""|/*) ;; *) HYPOTHESIS="$here/$HYPOTHESIS" ;; esac
 qa=${QA:-$HOME/dev/qa-curate}
 skill_repo=${SKILL_REPO:-$(cd "$here/../.." && pwd)}
 symposium=${SYMPOSIUM:-python3 $HOME/.claude/skills/symposium/scripts/main.py}
+SYMPOSIUM=$symposium; export SYMPOSIUM
 run=$1; turn=$2; n=$(printf '%02d' "$turn"); prompt=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
 dir=${RUNS:-$here/runs}/$run; mkdir -p "$dir"
 cd "$qa"

@@ -55,8 +55,9 @@ A skill folder holds two kinds of file, and the line between them is what ships:
 <skill>/
 ├── REHEARSAL.md    what a correct run of it looks like                ·  repository only
 ├── rehearsal/      what a rehearsal is checked against, where kept    ·  repository only, optional
+├── tests/          test_skill.py: checks of the shipped files         ·  repository only
 ├── CHANGELOG.md    what each release provides                         ·  repository only
-├── Makefile        lint ← build ← deploy-local                        ·  repository only
+├── Makefile        lint ← build ← deploy-local; test                  ·  repository only
 ├── lint.sh         the checks `make lint` runs                        ·  repository only
 ├── SKILL.md        ┐  what the agent reads
 ├── README.md       │  what the skill does, installing it, using it
@@ -69,11 +70,15 @@ A skill folder holds two kinds of file, and the line between them is what ships:
 an installed skill has. Everything else is a repository concern — how the skill is tested, built
 and released — and `make build` keeps it out of the zip.
 
+**Every skill's `make test` runs `tests/test_skill.py`:** checks, with the standard library, that
+the shipped files say what they must. It reads only the skill's own files and needs nothing
+installed. A rehearsal has no tests of its own: running it is what shows it works.
+
 **`scripts/` is optional, and most skills have none.** A skill here is prose, and the code an
 agent needs is written in the moment. A skill ships a script only for a computation that should
 not be rewritten each run: one validated against a reference implementation, say. Such a skill's
 Makefile copies `scripts/` into the zip, its `lint.sh` counts it among what ships and checks the
-built zip holds what ships and only that, and a `make test` target runs the script's own
+built zip holds what ships and only that, and its `make test` also runs the script's own
 self-test. [`symposium-metabolomics`](symposium-metabolomics/README.md) is the one that does:
 its `reference/` also holds the example figures its documents show.
 
@@ -88,9 +93,8 @@ and no others: `name`, `description`, `license`, and the version under `metadata
 ## Adding a skill
 
 1. A folder with the shape above.
-2. A job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) running `make -C <skill> build`.
-   Where the skill ships `scripts/`, the job also installs what they need and runs
-   `make -C <skill> test`.
+2. A job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) running `make -C <skill> build`
+   and `make -C <skill> test`.
 3. A job in [`.github/workflows/release.yml`](.github/workflows/release.yml) under the tag prefix
    `<skill>-v`, copied from the one that is there.
 4. Its own `README.md`, `REHEARSAL.md` and `CHANGELOG.md`.
@@ -99,7 +103,7 @@ and no others: `name`, `description`, `license`, and the version under `metadata
 
 ```sh
 make -C <skill> lint            # frontmatter, foreign references, links, orphans
-make -C <skill> test            # where the skill ships scripts/: their own self-test
+make -C <skill> test            # tests/test_skill.py; where the skill ships scripts/, their self-test
 make -C <skill> build           # lint, then dist/<skill>_skill-0.0.0-dev.zip
 make -C <skill> build VERSION=<semver>    # dist/<skill>_skill-<semver>.zip
 make -C <skill> deploy-local    # build, then install from the zip into ~/.claude/skills

@@ -25,6 +25,9 @@ frontmatter, as `metadata.version`. The repository's
   and ends with a summary, PASSED or FAILED, and the judged rows to read. It installs the QA folder
   with `make deploy-local`. `drive.sh` copies the run folder after every turn; `fetch_files.py`
   fetches the files a record cites; the query prompts take their communities as placeholders.
+- **The skill's tests, in `tests/test_skill.py`, read only the skill's own files**, `SKILL.md` and
+  `reference/`; `make test` runs them and `scripts/qcrsc.py selftest`. The rehearsal's checkers
+  use Symposium through its `/symposium` commands, as the agent does.
 - **The skill's Python libraries are in `requirements.txt`**, with their pinned versions in
   `requirements.lock.txt`, at the skill's root: `make test` and the rehearsal's QA folder use them.
 

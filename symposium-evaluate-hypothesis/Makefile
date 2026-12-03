@@ -1,7 +1,7 @@
 # symposium-evaluate-hypothesis — lint ← build
 #
 #   make lint                  frontmatter, foreign references, links, orphans
-#   make test                  the offline checks in rehearsal/: prose, check_run.py, watch.py
+#   make test                  the offline checks in tests/: what the shipped skill states
 #   make build                 lint, then dist/<skill>_skill-0.0.0-dev.zip
 #   make build VERSION=0.1.0   dist/<skill>_skill-0.1.0.zip, stamped 0.1.0 — what release.yml
 #                              passes from the tag
@@ -25,7 +25,7 @@ lint:
 	@./lint.sh
 
 test:
-	@$(PYTHON) rehearsal/test_rehearsal.py
+	@$(PYTHON) tests/test_skill.py
 
 build: lint
 	@rm -rf dist && mkdir -p dist/$(SKILL)

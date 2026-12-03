@@ -12,7 +12,6 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE` and `refere
 | `drive.sh` | runs one turn: `./drive.sh <run> <turn> <prompt file>` |
 | `answer.py` | the relay: answers each stop of a run from `answers.md`, with a headless agent that has no tools |
 | `held.py` | ends a session a background gate holds open after its turn (below) |
-| `test_drive.py` | the scripts here tested with stand-ins for the session, the relay and Symposium |
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
 | `p01.md`, `ka-p01.md` | the first prompt of the rehearsal run and of the known-answer control |
 | `hypothesis.txt`, `hypothesis-ka.txt` | each run's hypothesis, as its first prompt gives it |
@@ -115,7 +114,7 @@ judged row fails has failed.
 elsewhere first to keep a failed rehearsal's evidence. The communities stay on the local data
 server, a record being append-only; nothing outside the rehearsal reads them. The Symposium
 sessions for them are added to `~/.symposium/` by `sym` commands. Starting the script approves the
-whole rehearsal at the estimate it prints first. A smaller re-run, a replay, one turn or one run,
+whole rehearsal at the estimate it prints first. A smaller re-run, one turn or one run,
 uses `drive.sh` and `check_run.py` directly, as "One turn at a time" sets out.
 
 ## Kept out of the session's sight
@@ -146,6 +145,7 @@ COMMUNITY=qa_curate_x ./drive.sh curate-x 2 my-answer.md
 | `MAX_USD`, `MAX_MINUTES` | the watcher's ceilings for the turn |
 | `QA` | the QA folder; default `~/dev/qa-curate` |
 | `RUNS` | where the runs are kept; default `runs/` beside the script |
+| `SYMPOSIUM` | the command that runs Symposium, for the record syncs and for `check_run.py`; default `python3 ~/.claude/skills/symposium/scripts/main.py` |
 
 ### What a turn leaves
 
@@ -164,6 +164,10 @@ python3 rehearsal/check_run.py --events runs/<run>/turn01.jsonl [--events …] \
   --approved-turn $(cat runs/<run>/approved-turn)
 ```
 
+`check_run.py` uses Symposium as the session does, through its commands: `goal-chooser response` on a
+copy of the run's folder for the call site, and `graph` for the goal, run with the command in
+`SYMPOSIUM`.
+
 The judged rows are read against `REHEARSAL.md`. Each run goes into a community nothing has been
 published to.
 
@@ -173,13 +177,3 @@ A session that runs the gate as a background command can write its turn's result
 while the gate runs. `held.py`, started by `drive.sh` beside every turn, ends such a session once
 it has written a result and then written nothing for three minutes (`HELD_IDLE`, in seconds), and
 stops each `gate --watch` process that session started. A session still writing is left alone.
-
-## Test the driver
-
-```sh
-python3 rehearsal/driver/test_drive.py
-```
-
-It runs `rehearse.sh`, `drive.sh` and `answer.py` under a temporary home with
-stand-ins for the session, the relay and Symposium, and needs no data server and no network. It
-takes a few minutes and is not part of `make test`.

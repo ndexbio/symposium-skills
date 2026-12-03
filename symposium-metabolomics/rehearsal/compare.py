@@ -145,12 +145,11 @@ def run_state_rows(t, mode, rs, retention=(14, 21)):
           "exact", not rs["missing_base_fields"] and list(rs["retention"]) == list(retention),
           f"every base field; {list(retention)}", {"missing": rs["missing_base_fields"], "retention": rs["retention"]})
     pub = rs.get("publishing") or {}
-    t.add(mode, "Run state: publishing.json satisfies Symposium's schema, with active_step finished",
-          "exact", not rs["publishing_faults"] and pub.get("active_step") == "finished",
-          "valid; finished", {"faults": rs["publishing_faults"], "publishing": pub or None})
+    t.add(mode, "Run state: publishing.json names the skill, the community, the goal published and the gate, "
+          "with active_step finished", "exact", not rs["publishing_faults"] and pub.get("active_step") == "finished",
+          "every field; finished", {"faults": rs["publishing_faults"], "publishing": pub or None})
     bad = {site: v for site, v in rs["goal_chooser"].items()
-           if v["request_faults"] or v["response_faults"] or v["status"] != "captured"
-           or v.get("captured") is False}
+           if v["faults"] or v["status"] != "captured" or v.get("captured") is False}
     t.add(mode, "Goal chooser: each call site has a valid request and a valid, captured response, "
           "and the session ran `goal-chooser capture` for it", "exact",
           not bad, sorted(rs["goal_chooser"]), bad or "all valid")

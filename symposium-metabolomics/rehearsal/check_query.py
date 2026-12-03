@@ -9,8 +9,8 @@ work in a community".
 Each `--source` is one community the question names, with the goal it names there, if any.
 `--records` holds each community's synced record copy as `<records>/<community>/<handle>/record`
 (default `~/.symposium/member`). Sync every source community after the session, then run this.
-Every graph and goal listing comes from the installed Symposium's goal commands, as in
-`extract_record.py`. Prints one row per check; exits 0 when every exact row passes.
+Every graph and goal listing comes from Symposium's `goals` and `graph` commands, run on each
+record copy as `<community>/<handle>`, as in `extract_record.py`. Prints one row per check; exits 0 when every exact row passes.
 """
 
 from __future__ import annotations

@@ -1,11 +1,11 @@
 # symposium-metabolomics — lint ← build
 #
 #   make lint                  frontmatter, foreign references, links, local files, orphans, what ships
-#   make test                  the shipped script's own self-test, the rehearsal's own tests, the stated
-#                              rules against gold's tables, and the analysis rules on the rehearsal's
-#                              real inputs against gold, on the skill's own Python environment,
-#                              .venv/, made from requirements.lock.txt on first use and made again
-#                              whenever the lock file changes
+#   make test                  the shipped script's own self-test and the skill's own tests
+#                              (tests/test_skill.py, which read SKILL.md and reference/), on the
+#                              skill's own Python environment, .venv/, made from
+#                              requirements.lock.txt on first use and made again whenever the lock
+#                              file changes
 #   make build                 lint, then dist/<skill>_skill-0.0.0-dev.zip
 #   make build VERSION=0.1.0   dist/<skill>_skill-0.1.0.zip, stamped 0.1.0 — what release.yml
 #                              passes from the tag
@@ -14,7 +14,7 @@
 #
 # The zip holds one folder, <skill>/: SKILL.md, LICENSE, reference/ and scripts/. README.md is
 # read in the repository, before installing, and stays out of it.
-# REHEARSAL.md, CHANGELOG.md and rehearsal/ are repository only and stay out of it. The version
+# REHEARSAL.md, CHANGELOG.md, tests/ and rehearsal/ are repository only and stay out of it. The version
 # lives in the release tag; it names the zip, and the copy in SKILL.md's frontmatter
 # (metadata.version) is written here, from VERSION.
 
@@ -40,9 +40,7 @@ lint:
 
 test: $(VENV)/installed
 	@$(PYTHON) scripts/qcrsc.py selftest
-	@$(PYTHON) rehearsal/test_rehearsal.py
-	@$(PYTHON) rehearsal/test_rules.py
-	@$(PYTHON) rehearsal/criteria.py
+	@$(PYTHON) tests/test_skill.py
 
 build: lint
 	@rm -rf dist && mkdir -p dist/$(SKILL)

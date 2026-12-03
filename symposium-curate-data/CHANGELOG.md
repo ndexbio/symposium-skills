@@ -24,11 +24,14 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
   `coverage`.
 - **A known-answer control** for the rehearsal: `rehearsal/known-answer.json`, a hypothesis the
   literature settles, with the sources a curation of it must find.
-- **`make test`** runs the skill's offline checks in `rehearsal/`: prose, run state, the run
-  check script and the watcher.
+- **`make test`** runs the skill's offline checks in `tests/test_skill.py`: what `SKILL.md` and
+  `reference/` state about the run, the goal chooser's request, the record, the hop and access.
 
 ### Changed
 
+- **The skill's tests, in `tests/test_skill.py`, read only the skill's own files; the rehearsal's
+  checker uses Symposium through its `/symposium` commands** (`goal-chooser response`, `graph`),
+  the command named by `SYMPOSIUM`.
 - **The review table is `CURATING.md`'s.** `SKILL.md` names `CURATING.md` wherever it names the
   review table, and step 6 reads it in full before the table is drawn; step 5 ends only when every
   source carries the status and note `ACCESS.md` gives it. `ACCESS.md` links the review display by

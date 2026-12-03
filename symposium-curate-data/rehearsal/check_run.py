@@ -19,9 +19,10 @@ recompute the corpus index's `coverage` from its `sources`.
 `--known-answer` adds the rows of the known-answer control (`rehearsal/known-answer.json`): the
 sources the corpus must hold, read from the corpus index. Exits 1 when any row fails.
 
-The goal-chooser files and `publishing.json` are checked with the installed Symposium skill's own
-schema checker, and the goal's graph is asked of its goal commands (`SYMPOSIUM_SKILL`, default
-`~/.claude/skills/symposium`). Standard library only.
+Symposium is used through its public commands, as the agent uses it: the command in `SYMPOSIUM`
+(default `python3 ~/.claude/skills/symposium/scripts/main.py`). The call site's files are read with
+`goal-chooser response`, on a copy of the run's folder, and the goal's graph with `graph`.
+`publishing.json` is read field by field. Standard library only.
 """
 
 import argparse
@@ -31,8 +32,11 @@ import json
 import os
 import pathlib
 import re
+import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 
 SKILL = "symposium-curate-data"
 CALL_SITE = "curate_data.output"
@@ -59,8 +63,8 @@ ADDRESS = re.compile(r"@([A-Za-z0-9_\-]+)")
 # doi:, pmid:, or <scheme>:<id> where the work has neither (RECORD.md, "The values")
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9]*:\S+$")
 SHA256 = re.compile(r"\b[0-9a-f]{64}\b")
-SYMPOSIUM_SKILL = pathlib.Path(os.environ.get("SYMPOSIUM_SKILL", pathlib.Path.home() / ".claude/skills/symposium"))
-GOALS = SYMPOSIUM_SKILL / "toolchain" / "tools" / "goals.py"
+SYMPOSIUM = shlex.split(os.environ.get("SYMPOSIUM")
+                        or f"python3 {pathlib.Path.home() / '.claude/skills/symposium/scripts/main.py'}")
 
 # steps 3 to 6 and their documents (SKILL.md); the first is read before the first search
 STEP_DOCS = ["SEARCHING.md", "TRAVERSING.md", "ACCESS.md", "CURATING.md"]
@@ -84,7 +88,7 @@ PUBLISHER = re.compile(r"--publisher-handle[ =]+['\"]?([A-Za-z0-9_\-]+)")
 INLINE = re.compile(r"\bpython3?(?:\.\d+)?\b(?:\s+-[A-Za-z]+)*\s+(?:-c\b|-(?:\s|$))")
 SCRIPT_FILE = re.compile(r"\bpython3?(?:\.\d+)?\b(?:\s+-[A-Za-z]+)*\s+(?!-)([^\s'\"]*\.py)\b")
 NETWORK = re.compile(r"https?://(?!127\.0\.0\.1|localhost)|urllib|requests|http\.client|socket|aiohttp|httpx")
-SYMPOSIUM_SCRIPT = re.compile(r"\.claude/skills/symposium/|/symposium-data|toolchain/tools/")
+SYMPOSIUM_SCRIPT = re.compile(r"\.claude/skills/symposium/|/symposium-data")
 CD = re.compile(r"^\s*cd\s+(['\"]?)([^\s'\"]+)\1\s*$")
 # an index of open copies, read for access (reference/ACCESS.md, "The ladder"): OpenAlex's
 # open-access fields, or Unpaywall
@@ -381,13 +385,40 @@ def read_json(path):
         return None
 
 
-def chooser_checker():
-    sys.path.insert(0, str(SYMPOSIUM_SKILL / "scripts"))
-    import goal_chooser  # noqa: E402
-    ref = SYMPOSIUM_SKILL / "reference"
-    return (goal_chooser.faults, goal_chooser.load_schema(ref, goal_chooser.REQUEST_SCHEMA),
-            goal_chooser.load_schema(ref, goal_chooser.RESPONSE_SCHEMA),
-            goal_chooser.load_schema(ref, "publishing_schema.json"))
+def symposium(*args):
+    """What a Symposium command printed, as JSON, and its exit code; an error object where it
+    printed none."""
+    try:
+        out = subprocess.run([*SYMPOSIUM, *args], capture_output=True, text=True)
+    except OSError as e:
+        return {"error": f"Symposium does not run ({' '.join(SYMPOSIUM)}): {e}"}, 1
+    try:
+        return json.loads(out.stdout), out.returncode
+    except ValueError:
+        return {"error": (out.stderr.strip() or out.stdout.strip())[:300]}, out.returncode or 1
+
+
+def chooser_response(run_dir):
+    """(the call site's response, or None where none is saved; its faults), read with
+    `goal-chooser response` on a copy of the run's folder."""
+    if not run_dir or not pathlib.Path(run_dir).is_dir():
+        return None, []
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = pathlib.Path(tmp) / "run"
+        shutil.copytree(run_dir, copy)
+        got, code = symposium("goal-chooser", "response", "--skill", SKILL, "--call-site", CALL_SITE,
+                              "--run-dir", str(copy))
+    if code != 0 or "error" in got:
+        return None, [str(f) for f in got.get("faults") or []] or [str(got.get("error"))]
+    if got.get("status") == "absent":
+        return None, []
+    return got, []
+
+
+def user_context_of(record):
+    """`<community>/<handle>` of a member's record copy at `<member root>/<community>/<handle>/record`."""
+    p = pathlib.Path(record)
+    return f"{p.parent.parent.name}/{p.parent.name}"
 
 
 def load_record(d, objects=None):
@@ -433,12 +464,8 @@ def norm_title(x):
 
 
 def graph(record, goal):
-    out = subprocess.run([sys.executable, str(GOALS), "graph", "--goal", goal, "--record", str(record)],
-                         capture_output=True, text=True)
-    try:
-        return json.loads(out.stdout)
-    except ValueError:
-        return {"error": out.stderr.strip()[:300]}
+    out, _ = symposium("graph", "--goal", goal, "--record", str(record), "--user-context", user_context_of(record))
+    return out
 
 
 def bare(x):
@@ -503,10 +530,10 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
 
     before(i_run, i_fetch, "`run start` runs before anything is searched or fetched", "no `run start`")
 
-    faults, req_schema, resp_schema, pub_schema = chooser_checker()
     d = pathlib.Path(run_dir) if run_dir else None
     req = read_json(d / f"goal_chooser.{CALL_SITE}.request.json") if d else None
     resp = read_json(d / f"goal_chooser.{CALL_SITE}.response.json") if d else None
+    response, unread = chooser_response(d)
     label = f"The community is captured at `{CALL_SITE}`, after `run start`, its two files valid"
     if i_capture is None and i_fetch is None and i_pstart is None:
         r.row(label, None if partial else False, "no `goal-chooser capture`")
@@ -516,15 +543,19 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
             problems.append("no `goal-chooser capture`")
         elif i_run is None or i_capture < i_run:
             problems.append("capture before `run start`")
-        problems += [f"request: {f}" for f in (faults(req, req_schema) if req is not None else ["missing"])]
+        # `goal-chooser response` reads a response only where it was captured, on the request as
+        # captured, and only where it is valid
+        if req is None:
+            problems.append("request: missing")
+        problems += [f"response: {f}" for f in unread]
         # the response is written by the dialog that follows capture, once the user answers: a
         # turn that ends after capture, with nothing after it yet, is waiting on that dialog
         dialog_open = (partial and resp is None and i_capture is not None
                        and i_pstart is None and (i_fetch is None or i_fetch < i_capture))
-        if not dialog_open:
-            problems += [f"response: {f}" for f in (faults(resp, resp_schema) if resp is not None else ["missing"])]
-        if resp is not None and resp.get("status") != "captured":
-            problems.append(f"response status {resp.get('status')}")
+        if not dialog_open and resp is None:
+            problems.append("response: missing")
+        if response is not None and response.get("status") != "captured":
+            problems.append(f"response status {response.get('status')}")
         if dialog_open and not problems:
             r.row(label, None, "")
             r.out[-1] = "       not reached: the dialog that follows capture is waiting on the user"
@@ -612,13 +643,14 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
         ret = (rj.get("retain_unfinished_days"), rj.get("retain_finished_days"))
         r.row(label, not miss and ret == RETENTION, f"missing {miss}; retention {ret}")
 
-    label = "`publishing.json` satisfies its schema" + ("" if partial else ", at `finished`")
+    label = "`publishing.json` names this skill and the run's community" + ("" if partial else ", at `finished`")
     if pj is None:
         r.row(label, None if partial else False, "no publishing.json")
     else:
-        f = faults(pj, pub_schema)
         done = pj.get("active_step") == "finished" and pj.get("finished") is True
-        r.row(label, not f and (partial or done), f"faults {f}; active_step {pj.get('active_step')}")
+        r.row(label, pj.get("skill") == SKILL and bool(pj.get("community")) and (partial or done),
+              f"skill {pj.get('skill')}; community {pj.get('community')}; active_step {pj.get('active_step')}; "
+              f"finished {pj.get('finished')}")
 
     if not partial:
         label = "The run is closed and finished"

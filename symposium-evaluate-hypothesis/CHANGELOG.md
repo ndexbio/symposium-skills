@@ -24,11 +24,14 @@ any skill.
   the proposed tests' tables; and pointers, moved here from the process document.
 - **A known-answer control** for the rehearsal: `rehearsal/known-answer.json`, a hypothesis the
   literature settles, with its anchors and its settled answer, refuted.
-- **`make test`** runs the skill's offline checks in `rehearsal/`: prose, run state, the run
-  check script and the watcher.
+- **`make test`** runs the skill's offline checks in `tests/test_skill.py`: what `SKILL.md` and
+  `reference/` state about the run, the goal chooser's three requests and the record.
 
 ### Changed
 
+- **The skill's tests, in `tests/test_skill.py`, read only the skill's own files; the rehearsal's
+  checker uses Symposium through its `/symposium` commands** (`goal-chooser response`, `graph`),
+  the command named by `SYMPOSIUM`.
 - **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
   arguments, runs both corpus runs and the three evaluations on new throwaway communities on the
   local data server, printing each prompt it sends; each stop is relayed from `answers.md` by
