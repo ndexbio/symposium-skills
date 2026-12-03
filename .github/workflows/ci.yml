@@ -31,3 +31,16 @@ jobs:
           python-version: "3.12"
       - run: make -C symposium-metabolomics build
       - run: make -C symposium-metabolomics test
+
+  # the memory guard, scripts/run_limited.py, on the platforms the job above does not run on
+  metabolomics-memory-guard:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -I symposium-metabolomics/tests/test_run_limited.py

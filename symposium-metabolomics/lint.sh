@@ -16,7 +16,7 @@ if [ "${1:-}" = "--zip" ]; then
 	zip=$2
 	names=$(python3 -m zipfile -l "$zip" | awk 'NR>1 {print $1}')
 	zfail=0
-	for want in SKILL.md LICENSE scripts/qcrsc.py; do
+	for want in SKILL.md LICENSE scripts/qcrsc.py scripts/run_limited.py; do
 		printf '%s\n' "$names" | grep -qx "symposium-metabolomics/$want" ||
 			{ printf 'FAIL: %s does not hold %s\n' "$zip" "$want" >&2; zfail=1; }
 	done
@@ -178,9 +178,6 @@ for ref in reference/*.md; do
 	grep -q "$ref" SKILL.md || bad "$ref is not linked from SKILL.md"
 done
 
-# ---------------------------------------------------------------------- done
-
-[ "$fail" -eq 0 ] || exit 1
 # A section is named by its title, and linked by it: "Section 13A" or "§3" tells a reader nothing.
 for doc in SKILL.md README.md reference/*.md; do
 	hits=$(grep -nE '\bSections? [0-9]|§' "$doc" || true)
@@ -194,4 +191,7 @@ done
 lines=$(wc -l <SKILL.md | tr -d ' ')
 [ "$lines" -le 500 ] || bad "SKILL.md is $lines lines; keep it under 500 and move detail to reference/"
 
+# ---------------------------------------------------------------------- done
+
+[ "$fail" -eq 0 ] || exit 1
 say "lint: frontmatter, foreign references, links, local files, section titles, length, orphans"

@@ -13,6 +13,7 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE`, `reference
 | `answer.py` | the relay: answers each stop of a run from `answers.md`, with a headless agent that has no tools |
 | `fetch_files.py` | fetches the files a community's record cites, for `extract_record.py` |
 | `held.py` | ends a session a background gate holds open after its turn (below) |
+| `sweep.py` | stops a session's process group, and anything running from the skill's run folders or the QA folder (below) |
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
 | `prompt.txt` | the first prompt of analyze, with `<INPUTS>` and `<LIBRARY>` filled in for the run |
 | `prompt-interpret.txt` | the request that starts interpret, with `<INTERPRETATION>` filled in |
@@ -67,8 +68,8 @@ its first step to its summary. Each run of it:
   `make deploy-local` installs clean. The driver's other `runs/` folders are never touched;
 - prints its steps and their total estimate, then runs every step.
 
-**Ctrl-C** stops it at once, with the session under test and any gate it started; the summary
-follows. Run it again to start over, from the first step, under a new name.
+**Ctrl-C** stops it at once, with the session under test, any gate it started and anything left
+running from the run folders or the QA folder; the summary follows. Run it again to start over, from the first step, under a new name.
 
 ### What the console shows
 
@@ -106,7 +107,11 @@ setup that did not take; the rehearsal ends there, with the summary.
 ### The summary
 
 Its first line is `REHEARSAL <name>: PASSED`, `FAILED at <step>: <reason>` or `STOPPED at <step>
-(Ctrl-C)`; the exit code is 0, 1 or 130. Then one line per step, what was produced (the
+(Ctrl-C)`; the exit code is 0, 1 or 130. A session stopped for memory fails with the reason
+first: `FAILED at <step>: memory: machine free memory <F>%; stopped the session and its
+processes`. Next come a `stopped leftover process <pid>: <command>` line for each process a watcher
+or a cleanup stopped, and a `memory guard record: <path>` line for each record the skill's memory
+guard (`scripts/run_limited.py`) left in a run folder. Then one line per step, what was produced (the
 communities, each run's goal short name, the report files, the run folders), the total cost, the
 judged rows to read with the file each is in, and every `UNLISTED` answer. PASSED means every
 exact and tolerance row passed and no watcher tripped. The judged rows are read against
@@ -163,3 +168,13 @@ A session that runs the gate as a background command can write its turn's result
 while the gate runs. `held.py`, started by `drive.sh` beside every turn, ends such a session once
 it has written a result and then written nothing for three minutes (`HELD_IDLE`, in seconds), and
 stops each `gate --watch` process that session started. A session still writing is left alone.
+
+## Memory, and processes left running
+
+`drive.sh` starts each session as the leader of a process group of its own. The watcher reads the
+machine's free memory every second, as the skill's memory guard does, and stops the session below
+7% (`SESSION_MIN_FREE_PERCENT` in `watch.py`), under the guard's own 10%, so the guard acts first.
+On that tripwire and every other, and when `held.py` ends a session, `sweep.py` stops the session's
+whole process group and every process whose command line names the skill's run folders or the QA
+folder, which catches a script detached out of the group: SIGTERM, then SIGKILL five seconds
+later. `rehearse.sh` runs the same sweep after every step and on Ctrl-C. macOS and Linux.

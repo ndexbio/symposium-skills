@@ -49,6 +49,10 @@ to stop. It never runs a mode again over an existing goal.
 | An **interpretation community** you can publish to | interpret; query reads it | you hold a member's session in it, or can found one |
 | The **GNPS2 connector**, optional | chromatograms and per-feature spectra | the skill says in its first message whether it is connected |
 
+Analysis scripts run under a memory guard, `scripts/run_limited.py`. It stops a script when the
+machine's free memory falls below 10%, or when the script and its workers use more than half the
+RAM, and the skill then tells you what it stopped and why.
+
 Install the Python libraries with:
 
 ```sh

@@ -214,7 +214,8 @@ interpret run also publishes through Symposium's `publishing` commands. What is 
   question, verbatim; every intake answer and every decision the user made, each with what it
   decides; for analyze, the reuse table as approved; for interpret, its `analysis_sources` and
   `literature_sources`, and the patterns with their state; the time the user's approval arrived,
-  in UTC, as `draft_approved_at`, written before anything else is done on approval; and, once it is built, the report file's full path as
+  in UTC, as `draft_approved_at`, written before anything else is done on approval; every stop
+  the memory guard made, as `memory_guard_stops` ([On scripts](#on-scripts)); and, once it is built, the report file's full path as
   `report_pdf`. Its `status` is one of `intake`, `analysis`, `draft`, `publishing`, `closed`.
 - **`publishing.json`** is written by Symposium's `publishing` commands; the skill reads it with
   `/symposium publishing status --skill symposium-metabolomics`.
@@ -390,13 +391,39 @@ Every stop ends by saying what is needed from the user: the recommendations, and
 
 ## On scripts
 
+`<skill>` is the folder this SKILL.md is in.
+
 The analysis is code written for the study in hand — loading the tables, filtering, fitting
 models, drawing figures, building the report. Write it in the run's `code/` folder, apart from
-the fetched copies in `fetched/`, run it with `python3 -I`, passing the data's paths as arguments,
-and publish what ran with the Analysis it carried out. [scripts/qcrsc.py](scripts/qcrsc.py), the
-batch and drift correction, is the one piece shipped, because a correction validated against a
-reference implementation should not be rewritten each time; [reference/ANALYZE.md](reference/ANALYZE.md)
+the fetched copies in `fetched/`, pass the data's paths as arguments, and publish what ran with
+the Analysis it carried out. [scripts/qcrsc.py](scripts/qcrsc.py), the batch and drift
+correction, is the one piece shipped, because a correction validated against a reference
+implementation should not be rewritten each time; [reference/ANALYZE.md](reference/ANALYZE.md)
 says when it runs.
+
+**Run every script through the memory guard**, from the run's folder:
+`python3 -I <skill>/scripts/run_limited.py <script> <args…>`, never directly. It stops a script,
+with all its workers, before it exhausts the machine's memory. Never detach a script from the
+session with `nohup`, a trailing `&`, `setsid`, `disown` or `start`: a long script runs in the
+foreground, or as the agent's own tracked background task. Write a model fitted feature by
+feature as [reference/ANALYZE.md, "Per-feature loops and memory"](reference/ANALYZE.md#per-feature-loops-and-memory)
+sets out.
+
+**When the guard stops a script** (exit code 3, or a line beginning `MEMORY GUARD: stopped`),
+stop the stage:
+
+1. Show the user that line word for word, and say in plain words that the script was stopped
+   because the machine was running out of memory.
+2. Read the code, and say what the script was doing, the cause, and the fix you propose.
+3. Add the contents of the record file it names, `memory_guard_*.json` in the run's folder, to
+   `run.json`'s `memory_guard_stops`.
+4. Do not run the script again until the user approves the fix.
+
+**When the guard refuses to run** (a line beginning `MEMORY GUARD: cannot`), tell the user. Do not
+run the script any other way.
+
+**On resuming a run, before running any script,** report each `memory_guard_*.json` in the run's
+folder that `memory_guard_stops` does not yet hold, as above.
 
 A script computes; it does not decide. Where you find yourself writing one that chooses a
 threshold nobody approved, rules a pattern real, or settles what a finding claims, stop: a

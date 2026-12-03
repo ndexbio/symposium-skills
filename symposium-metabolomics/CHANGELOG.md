@@ -5,6 +5,23 @@ is where the version lives: the build stamps it into the zip's name and into the
 frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
+## 0.3.0 — 2026-12-03
+
+### Added
+
+- **Analysis scripts run under a memory guard, `scripts/run_limited.py`, on macOS, Linux and
+  Windows.** It stops a script and its workers before the machine runs out of memory: below 10%
+  free memory, or above half the RAM. The run reports the stop to the user, records it in
+  `run.json` as `memory_guard_stops`, and runs the script again only once the user approves a fix.
+  Per-feature loops read from arrays (`reference/ANALYZE.md`, "Per-feature loops and memory"); no
+  script runs detached. `make test` runs the guard's tests, and CI runs them on Linux, macOS and
+  Windows.
+- **The rehearsal stops a session that exhausts memory.** The watcher stops a session below 7%
+  free memory; on every tripwire it stops the session's whole process group and anything running
+  from the run folders or the QA folder (`rehearsal/driver/sweep.py`), and `rehearse.sh` sweeps the
+  same after every step. The summary names a memory stop, each process stopped, and each memory
+  guard record.
+
 ## 0.2.0 — 2026-12-02
 
 ### Changed

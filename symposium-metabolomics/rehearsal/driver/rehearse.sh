@@ -68,12 +68,23 @@ stop_sessions() {  # the sessions under test and the gates they started; a backg
   local f
   for f in "$RUNS"/*/session-id; do [ -f "$f" ] && pkill -f "claude -p .*$(cat "$f")" 2>/dev/null; done
   pkill -f "gate --watch.*qa_[a-z_]*_$name/" 2>/dev/null
+  sweep_left
   return 0
+}
+
+sweep_left() {  # anything still running from the skill's run folders or the QA folder (sweep.py)
+  local l
+  python3 -I "$here/sweep.py" --match "$skill_home/runs/,$qa" 2>/dev/null > "$R/sweep.out"
+  while IFS= read -r l; do say "  $l"; echo "$l" >> "$R/leftover"; done < "$R/sweep.out"
+  rm -f "$R/sweep.out"
 }
 
 summary() {  # outcome: PASSED, or what ended the rehearsal
   local s c out pdf
   say ""; say "REHEARSAL $name: $1"
+  # what the watchers and the cleanups stopped, and what the memory guard recorded
+  cat "$RUNS"/*/turn*.watch "$R/leftover" 2>/dev/null | grep '^stopped leftover process' | while IFS= read -r s; do say "  $s"; done
+  for s in "$RUNS"/*/rundir/memory_guard_*.json; do [ -f "$s" ] && say "  memory guard record: $s"; done
   [ -f "$R/steps" ] && while IFS='|' read -r s c out; do say "  $c  $s  $out"; done < "$R/steps"
   say "Produced:"
   for c in "$lib" "$int"; do [ -d "$(record "$c")" ] && say "  community $c, on the local data server"; done
@@ -101,7 +112,13 @@ drive_run() {  # run kind community read_only first_prompt max_turns
     COMMUNITY=$comm READ_ONLY=$ro "$here/drive.sh" "$run" "$n" "$prompt" >> "$R/log" 2>&1 \
       || fail "drive.sh, turn $n of $run"
     reply=$d/turn$(printf %02d "$n").reply.md
-    [ -f "$d/turn$(printf %02d "$n").abort" ] && fail "the watcher stopped $run at turn $n: $(cat "$d/turn$(printf %02d "$n").abort")"
+    if [ -f "$d/turn$(printf %02d "$n").abort" ]; then
+      out=$(cat "$d/turn$(printf %02d "$n").abort")
+      case $out in
+        "STOPPED: memory:"*) fail "${out#STOPPED: }" ;;  # the reason leads: memory: machine free memory ...
+        *) fail "the watcher stopped $run at turn $n: $out" ;;
+      esac
+    fi
     say "  reply: $reply; session \$$(run_cost "$run"), rehearsal \$$(total_cost)"
     case $kind in analyze|interpret|shared)
       if last_line "$reply" | grep -q '^Report file: '; then say "  $run closed: $(last_line "$reply")"; return 0; fi ;;
@@ -325,5 +342,6 @@ for step in $STEPS; do
   i=$((i + 1))
   rule "$i" "$total" "$step"
   "step_$step"
+  sweep_left
 done
 end PASSED 0

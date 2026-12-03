@@ -5,11 +5,13 @@
              --community <name>[,<name>...] [--approved <flag file>]
              [--forbid <path>[,<path>...]] [--max-usd 10] [--max-minutes 90]
              [--read-only <community>[,<community>...]] [--abort-file <path>]
+             [--pgid <session's process group>]
 
 Reads the event stream a headless session writes (`claude -p --output-format stream-json
 --verbose`) as it grows. When a tripwire fires it writes the reason to the abort file, stops the
-session with SIGINT (SIGTERM five seconds later if it is still running), and exits 2. It exits 0
-when the session ends with nothing tripped.
+session with SIGINT (SIGTERM five seconds later if it is still running), then stops the session's
+whole process group (--pgid) and every process whose command line contains one of the
+comma-separated texts in the environment's SWEEP_MATCH (driver/sweep.py), and exits 2. It exits 0 when the session ends with nothing tripped.
 
 The tripwires are faults a person would stop the run for at once:
 
@@ -23,6 +25,8 @@ The tripwires are faults a person would stop the run for at once:
              token counts in the stream and reads low: about half of what the CLI reports
              when the turn ends. Set the ceiling at about half the real limit.
   time       the turn runs past --max-minutes
+  memory     the machine's free memory falls below SESSION_MIN_FREE_PERCENT, read every second
+             as scripts/run_limited.py reads it; below the guard's own 10%, so the guard acts first
 
 It judges no science: that is read at each stop. Needs only the standard library.
 """
@@ -35,6 +39,15 @@ import shlex
 import signal
 import sys
 import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+sys.path.insert(0, os.path.join(HERE, "driver"))
+import run_limited  # noqa: E402  the skill's memory guard: free_percent()
+from sweep import sweep  # noqa: E402
+
+# the session's own limit on the machine's free memory, below the guard's MIN_FREE_PERCENT
+SESSION_MIN_FREE_PERCENT = 7
 
 # USD per million tokens: input, output, cache read, cache write (one-hour writes, 2x input).
 PRICES = {
@@ -82,6 +95,15 @@ class Watch:
         self.models = set()
         self.last_error, self.error_run = None, 0
         self.started = time.time()
+        self.memory_checked = 0.0
+
+    def memory(self):
+        if time.time() - self.memory_checked < 1:
+            return
+        self.memory_checked = time.time()
+        free = run_limited.free_percent()
+        if free < SESSION_MIN_FREE_PERCENT:
+            raise Trip(f"memory: machine free memory {free:.0f}%; stopped the session and its processes")
 
     def cost(self):
         total = 0.0
@@ -144,14 +166,16 @@ class Watch:
                 raise Trip(f"community: a command names the user context of {name}, outside {sorted(self.communities)}")
 
 
-def lines(path, alive):
+def lines(path, alive, tick):
     while not os.path.exists(path):
         if not alive():
             return
+        tick()
         time.sleep(1)
     with open(path, encoding="utf-8") as f:
         buf = ""
         while True:
+            tick()
             chunk = f.readline()
             if chunk:
                 buf += chunk
@@ -161,7 +185,7 @@ def lines(path, alive):
                 continue
             if not alive():
                 return
-            time.sleep(2)
+            time.sleep(1)
 
 
 def stop(pid):
@@ -190,6 +214,7 @@ def main():
     ap.add_argument("--max-minutes", type=float, default=90.0)
     ap.add_argument("--read-only")
     ap.add_argument("--abort-file")
+    ap.add_argument("--pgid", type=int)
     a = ap.parse_args()
     w = Watch(a)
 
@@ -203,7 +228,7 @@ def main():
             return False
 
     try:
-        for line in lines(a.events, alive=alive):
+        for line in lines(a.events, alive=alive, tick=w.memory):
             try:
                 o = json.loads(line)
             except ValueError:
@@ -217,6 +242,8 @@ def main():
                 f.write(msg + "\n")
         if a.pid:
             stop(a.pid)
+        for pid, cmd in sweep(a.pgid, [m for m in os.environ.get("SWEEP_MATCH", "").split(",") if m]):
+            print(f"stopped leftover process {pid}: {cmd[:200]}")
         sys.exit(2)
     print(f"clean: no tripwire (estimated spend ${w.cost():.2f})")
 

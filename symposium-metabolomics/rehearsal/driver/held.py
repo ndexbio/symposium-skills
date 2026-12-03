@@ -2,14 +2,16 @@
 """End a headless session that a background gate is holding open after its turn is done.
 
     held.py --events <turn.jsonl> --pid <claude pid> [--idle 180]
+            [--pgid <session's process group>]
 
 A session that runs `gate --watch` as a background command has written its turn's result, yet its
 process stays open while the gate runs. Once the stream holds a result of a turn that did work
 (`num_turns` above 0) and has then stayed unwritten for --idle seconds, this ends the session
 (SIGINT, then SIGTERM five seconds later) and stops each `gate --watch` process the session
-started, found among its descendants, so the driver goes on to its checks. A session still
-writing is left alone: a turn that carries on after a background notice writes again, and the
-idle time starts over. It exits when the session ends. Standard library only.
+started, found among its descendants, then the session's whole process group and every process
+whose command line contains one of the comma-separated texts in the environment's SWEEP_MATCH
+(sweep.py), so the driver goes on to its checks. A session still writing is left alone: a turn
+that carries on after a background notice writes again, and the idle time starts over. It exits when the session ends. Standard library only.
 """
 
 import argparse
@@ -17,7 +19,11 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sweep import sweep  # noqa: E402
 
 
 def done(path):
@@ -86,6 +92,7 @@ def main():
     ap.add_argument("--events", required=True)
     ap.add_argument("--pid", type=int, required=True)
     ap.add_argument("--idle", type=float, default=180)
+    ap.add_argument("--pgid", type=int)
     a = ap.parse_args()
     while alive(a.pid):
         time.sleep(min(5, max(1, a.idle / 3)))
@@ -99,6 +106,8 @@ def main():
             gates = end(a.pid)
             print(f"held: the session wrote its result and stayed open {int(idle)}s; ended it and stopped "
                   f"{len(gates)} gate process(es)")
+            for pid, cmd in sweep(a.pgid, [m for m in os.environ.get("SWEEP_MATCH", "").split(",") if m]):
+                print(f"stopped leftover process {pid}: {cmd[:200]}")
             return
 
 

@@ -113,10 +113,11 @@ def case_short_name_refused_is_corrected_and_run_again():
 
 def case_scripts_are_kept_in_the_run_code_folder():
     """SKILL.md, "On scripts": code is written in the run's `code/` folder, apart from `fetched/`,
-    and run with `python3 -I`."""
+    and run through the memory guard with `python3 -I`."""
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
-    ok = ("Write it in the run's `code/` folder, apart from the fetched copies in `fetched/`, run it "
-          "with `python3 -I`, passing the data's paths as arguments" in skill)
+    ok = ("Write it in the run's `code/` folder, apart from the fetched copies in `fetched/`, pass "
+          "the data's paths as arguments" in skill
+          and "`python3 -I <skill>/scripts/run_limited.py <script> <args…>`, never directly" in skill)
     return ok, "phrase present" if ok else "missing"
 
 
@@ -234,7 +235,7 @@ CASES = [
     ("Symposium is found by invoking `/symposium --help`, not by a path search", case_symposium_is_found_by_invoking_it),
     ("the goal chooser is the only way to find a community or goal, after `run start`", case_goal_chooser_is_the_only_way_to_find_communities),
     ("a refused short name is corrected and `run start` run again", case_short_name_refused_is_corrected_and_run_again),
-    ("scripts are kept in the run's `code/` folder and run with `python3 -I`", case_scripts_are_kept_in_the_run_code_folder),
+    ("scripts are kept in the run's `code/` folder and run through the memory guard", case_scripts_are_kept_in_the_run_code_folder),
     ("RECORD.md and REPORT.md state the types, the main report and genre", case_record_states_types_and_the_main_report),
     ("the closing is pasted from the record, freed line first; changes after approval are approved", case_closing_is_pasted_and_corrections_approved),
     ("approval time first, capture at every call site, UNTESTED, the closing never shortened", case_approval_time_capture_state_and_full_closing),

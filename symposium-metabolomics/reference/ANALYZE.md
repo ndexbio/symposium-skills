@@ -516,7 +516,7 @@ The skillset's code is a Python implementation of the same approach, `scripts/qc
 
 ### 3.10.3 Step 1: Check
 
-Run `python scripts/qcrsc.py check --quant <quant.csv> --injections <injections.csv> --out <dir> --prefix batch_correction [--group-col Site]`. It changes no values. First run `python scripts/qcrsc.py selftest`; if it fails, stop and report that ([Validate](#3108-validate)).
+Run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py check --quant <quant.csv> --injections <injections.csv> --out <dir> --prefix batch_correction [--group-col Site]`. It changes no values. First run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py selftest`; if it fails, stop and report that ([Validate](#3108-validate)).
 
 **Eligible features.** A feature is eligible when it is detected (value above zero) in at least 80% of pooled QCs and in at least 10 pooled QCs. Eligibility is about whether a QC-based statement is possible, not about the feature's biology. Report the number of eligible features and how many of all input features that is. In sparse datasets most features are ineligible; say so.
 
@@ -556,7 +556,7 @@ All thresholds are first defaults, calibrated on **one** dataset (the 301-featur
 
 ### 3.10.5 Step 2: Correct
 
-Run `python scripts/qcrsc.py correct` with the same arguments (add `--workers N` for many features; the run time grows with the number of eligible features). Rules:
+Run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py correct` with the same arguments (add `--workers N`, at most 4, for many features; the run time grows with the number of eligible features). Rules:
 
 * **Correct once, on the full unfiltered table** (all input features, after the merges of [Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits) and the QC-injection decisions of [Identify problematic QC injections](#36-identify-problematic-qc-injections)). The filtered table is derived from the corrected result. Check that every retained feature's values equal its row in the corrected unfiltered table ([Validate](#3108-validate)).  
 * **Nothing is removed.** Features that cannot be corrected stay in both tables with their raw values and a `batch_corrected` column: `yes`, `partial` (at least one batch had fewer than 5 positive QCs and was left uncorrected) or `no`, with a reason (`fewer_than_10_positive_QCs`, `qc_detection_below_80%`). Carry `batch_corrected` and its reason into the per-feature results, the filter table and the unfiltered results, so interpretation never treats an uncorrected feature as corrected. State in the report how many features were corrected, partly corrected and not corrected.  
@@ -594,7 +594,7 @@ The script writes its files into the run's folder under the prefix given with `-
 
 Before delivery, check and record that:
 
-* `python scripts/qcrsc.py selftest` passed in this session (it simulates a known batch shift and drift, and a no-effect dataset). If it fails or the libraries are missing (`numpy`, `pandas`, `scipy` 1.10 or later), stop and report. Only if the user agrees may the procedure of [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc) be re-implemented, and the result is then labelled **re-implementation, not validated**.  
+* `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py selftest` passed in this session (it simulates a known batch shift and drift, and a no-effect dataset). If it fails or the libraries are missing (`numpy`, `pandas`, `scipy` 1.10 or later), stop and report. Only if the user agrees may the procedure of [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc) be re-implemented, and the result is then labelled **re-implementation, not validated**.  
 * Every input feature appears once in the corrected table; non-eligible features are unchanged; zeros are unchanged; sample order and IDs match the input.  
 * Retained features in the filtered table equal their rows in the corrected unfiltered table (maximum absolute difference zero or within a stated tolerance).  
 * The held-out criteria of [Thresholds and where they come from](#3104-thresholds-and-where-they-come-from) were evaluated and the result stated.  
@@ -1270,7 +1270,15 @@ Examples include:
 
 Choose the exact implementation from the design and data, and record the model, software and parameters in the decision record. No separate statistical reference file is bundled with this skill.
 
-A model fitted feature by feature runs in a single process, or in a worker pool created under `if __name__ == "__main__":` in the script. On macOS each worker imports the script afresh, so this guard keeps the workers from running it again.
+### Per-feature loops and memory
+
+A model fitted feature by feature, in analysis or interpretation, reads its data from NumPy arrays taken out once, never from a DataFrame indexed inside the loop:
+
+1. **Take out the analysis columns once:** `Y = L[sample_ids].to_numpy()`, and the design columns as their own arrays. Give feature *k* `Y[k]`, or `Y[k].copy()` when it goes to a worker. Indexing a DataFrame by row and columns inside a loop (`L.loc[i, cols]`) copies the whole block of those columns on every call, and the row it returns keeps that copy alive.
+2. **Produce jobs as they are needed,** with a generator, and pass them to `Pool.imap` with a `chunksize`. Never build the full list of jobs first.
+3. **Load data only under `if __name__ == "__main__":`,** or inside functions. On macOS and Windows each worker imports the script afresh, so anything at the top of the file runs again in every worker. Give workers the shared design arrays once, through the pool's `initializer`.
+4. **Use at most 4 workers.**
+5. **Run the script through the memory guard** ([SKILL.md, "On scripts"](../SKILL.md#on-scripts)).
 
 ## 10.4 Assess model assumptions
 
