@@ -6,7 +6,7 @@ frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
 
-## Unreleased
+## 0.3.0 — 2026-12-02
 
 Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` commands.
 

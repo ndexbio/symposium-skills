@@ -5,7 +5,7 @@ is where the version lives: the build stamps it into the zip's name and into the
 frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
-## Unreleased
+## 0.2.0 — 2026-12-02
 
 ### Changed
 
