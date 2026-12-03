@@ -171,7 +171,7 @@ eval_run() {  # run kind eval-community corpus-community first-prompt-template h
   sync_all "$e" "$c"
   # shellcheck disable=SC2046
   python3 -I "$reh/check_run.py" $(events "$run") --run-dir "$d/rundir" --record "$records/$e/lead/record" \
-    --member-root "$records" --hypothesis "$hyp" \
+    --hypothesis "$hyp" \
     $( [ -f "$d/approved-turn" ] && echo --approved-turn "$(cat "$d/approved-turn")" ) \
     ${known:+--known-answer "$known"} ${stopped:+--stopped-at-similar} > "$d/check.txt" 2>&1; rc=$?
   if [ -n "$stopped" ]; then

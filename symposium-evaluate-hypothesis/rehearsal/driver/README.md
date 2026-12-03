@@ -175,7 +175,7 @@ Every exact row, over every turn:
 ```sh
 python3 rehearsal/check_run.py --events runs/<run>/turn01.jsonl [--events …] \
   --run-dir runs/<run>/rundir --record ~/.symposium/member/<eval community>/lead/record \
-  --member-root ~/.symposium/member --hypothesis rehearsal/driver/hypothesis.txt \
+  --hypothesis rehearsal/driver/hypothesis.txt \
   [--known-answer rehearsal/known-answer.json] --approved-turn $(cat runs/<run>/approved-turn)
 ```
 
