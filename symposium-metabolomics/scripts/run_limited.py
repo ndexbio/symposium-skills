@@ -21,6 +21,7 @@ launcher and the script share a Job Object that ends everything in it if the lau
 Standard library only.
 """
 
+import contextlib
 import json
 import os
 import signal
@@ -70,7 +71,9 @@ def parse_memory_status(status):
 
 if os.name == "nt":
     import ctypes
-    from ctypes import wintypes
+    import ctypes.wintypes
+
+    wintypes = ctypes.wintypes
 
     _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
@@ -213,10 +216,8 @@ class GroupHolder:
             return False
 
     def send(self, sig):
-        try:
+        with contextlib.suppress(ProcessLookupError):  # the group has already ended
             os.killpg(self.pgid, sig)
-        except ProcessLookupError:
-            pass
 
     def stop(self, code, first=signal.SIGTERM):
         self.send(first)

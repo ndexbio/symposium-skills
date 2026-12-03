@@ -11,6 +11,7 @@ for each. macOS and Linux; standard library only. watch.py and held.py import sw
 """
 
 import argparse
+import contextlib
 import os
 import signal
 import subprocess
@@ -59,18 +60,14 @@ def sweep(pgid=None, matches=()):
     """Stop them; return [(pid, command)] of what was stopped."""
     found = targets(pgid, matches)
     for pid, _ in found:
-        try:
+        with contextlib.suppress(ProcessLookupError):  # it has already ended
             os.kill(pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
     deadline = time.time() + TERM_GRACE_SECONDS
     while time.time() < deadline and any(_alive(pid) for pid, _ in found):
         time.sleep(0.2)
     for pid, _ in found:
-        try:
+        with contextlib.suppress(ProcessLookupError):  # it ended within the grace period
             os.kill(pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
     return found
 
 
