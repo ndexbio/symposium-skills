@@ -1,0 +1,125 @@
+"""Is the analysis whole? Checks the artifacts an analyze run has written, before its draft report.
+
+    python3 -I <skill>/scripts/check_stages.py <run folder> [--reused <stage> ...]
+
+Reads every artifact JSON in `<run folder>/artifacts/` and checks it against the stage table of
+reference/RECORD.md ("Stages"): for each stage, an Analysis with topic `analysis_<stage>` and its
+Data with topic `data_<stage>`, holding each table the row names (as a property and its `<table>_csv`
+Content) and each file (a `<file>_download` Content). Each Analysis's `procedure` names the section of
+reference/ANALYZE.md it carried out, as `ANALYZE.md, "<heading>"`, with a heading that is there.
+A stage the approved reuse table reuses is named with --reused and is not looked for.
+
+Prints `complete`, exit 0; or each thing missing, one per line, exit 1. Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+REFERENCE = Path(__file__).resolve().parent.parent / "reference"
+
+
+def stage_table(record_md: str) -> dict[str, tuple[list[str], list[str]]]:
+    """RECORD.md's "Stages" table: stage -> (tables, files). A follow-up row (`followup_<key>`) is
+    one per follow-up the user approved, so it is not required."""
+    stages: dict[str, tuple[list[str], list[str]]] = {}
+    section = record_md.split("### Stages", 1)[1]
+    for line in section.splitlines():
+        if stages and not line.startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 3 or not cells[0].startswith("`") or "<" in cells[0]:
+            continue
+        stage = cells[0].strip("`")
+        tables: list[str] = []
+        files: list[str] = []
+        for part in cells[2].split(";"):
+            part = re.sub(r"\([^)]*\)", "", part).strip()
+            names = re.findall(r"`([^`]+)`", part)
+            (files if part.startswith("file") else tables).extend(names)
+        stages[stage] = (tables, files)
+    return stages
+
+
+def headings(analyze_md: str) -> set[str]:
+    """ANALYZE.md's headings, as written, without their leading marks."""
+    found, fenced = set(), False
+    for line in analyze_md.splitlines():
+        if line.lstrip().startswith("`" * 3):
+            fenced = not fenced
+            continue
+        m = None if fenced else re.match(r"#{1,6}\s+(.*?)\s*$", line)
+        if m:
+            found.add(m.group(1).replace("\\", ""))
+    return found
+
+
+def by_topic(artifacts: list[dict], topic: str) -> dict | None:
+    """The latest version of the artifact whose name ends in `_<topic>_v<N>`."""
+    pat = re.compile(r".*_" + re.escape(topic) + r"_v(\d+)$")
+    hits = [(int(m.group(1)), a) for a in artifacts if (m := pat.match(a.get("artifact", {}).get("name", "")))]
+    return max(hits, key=lambda h: h[0])[1] if hits else None
+
+
+def check(run: Path, reused: set[str]) -> list[str]:
+    stages = stage_table((REFERENCE / "RECORD.md").read_text(encoding="utf-8"))
+    titles = headings((REFERENCE / "ANALYZE.md").read_text(encoding="utf-8"))
+    folder = run / "artifacts"
+    if not folder.is_dir():
+        return [f"no artifacts/ folder in {run}: each stage writes what it publishes there"]
+    artifacts = []
+    for f in sorted(folder.glob("*.json")):
+        try:
+            artifacts.append(json.loads(f.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as e:
+            return [f"{f.name} is not readable JSON: {e}"]
+    missing = []
+    for stage, (tables, files) in stages.items():
+        if stage in reused:
+            continue
+        analysis = by_topic(artifacts, f"analysis_{stage}")
+        if not analysis:
+            missing.append(f"analysis_{stage}: the stage's Analysis")
+        else:
+            procedure = analysis["artifact"].get("procedure") or ""
+            cited = re.findall(r'ANALYZE\.md, "([^"]+)"', procedure)
+            if not cited:
+                missing.append(f'analysis_{stage}: its procedure names no section, as ANALYZE.md, "<heading>"')
+            for title in cited:
+                if title not in titles:
+                    missing.append(f'analysis_{stage}: its procedure names a section ANALYZE.md does not have: "{title}"')
+        data = by_topic(artifacts, f"data_{stage}")
+        if not data:
+            missing.append(f"data_{stage}: the stage's output")
+            continue
+        contents = {o.get("name") for o in data.get("objects", []) if o.get("type") == "Content"}
+        for t in tables:
+            if t not in data["artifact"]:
+                missing.append(f"data_{stage}.{t}: the table, as a property")
+            if f"{t}_csv" not in contents:
+                missing.append(f"data_{stage}.{t}_csv: the table's Content")
+        for fl in files:
+            if f"{fl}_download" not in contents:
+                missing.append(f"data_{stage}.{fl}_download: the file's Content")
+    return missing
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("run", type=Path, help="the run's folder")
+    ap.add_argument("--reused", nargs="*", default=[], help="stages the approved reuse table reuses")
+    a = ap.parse_args(argv)
+    missing = check(a.run, set(a.reused))
+    if missing:
+        print("\n".join(missing))
+        return 1
+    print("complete")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

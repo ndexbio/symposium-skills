@@ -3,12 +3,75 @@
 You arrive here with the library community, the analysis in it to interpret, the interpretation
 community, and the question. You leave with every pattern evaluated, the findings the user chose
 pursued, challenged and refined in the run's folder, and draft reports ([REPORT.md](REPORT.md)).
-Nothing is published until the user approves those drafts.
+Nothing is published until the user approves those drafts and then confirms what leaves this
+machine ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
 The analysis is read from the library's record, as its publisher left it: the question it
 served, each stage's procedure, the result tables, the hand-off note and the technical report.
 [ANALYZE.md](ANALYZE.md) says what each of those holds. Only the analysis chosen at intake is
 read, as [Inputs](#3-inputs) sets out.
+
+## Sections
+
+This document is too long to read in one piece. Read each section listed here whole, from its
+heading to the next top-level heading, at the point this list gives: the rules before intake, each
+workflow step before carrying it out, a situational section when its situation arises, and the
+output sections before writing the reports. A step is left out only for a reason its own section
+gives, and the reports name it with that reason.
+
+**Rules, read before intake; they apply to every response**
+
+- [Operating Rules (read first)](#0-operating-rules-read-first)
+- [Scope](#1-scope)
+- [Core Principles](#2-core-principles)
+- [Evidence Hierarchy](#21-evidence-hierarchy)
+- [Pattern-Level Biological Reasoning](#22-pattern-level-biological-reasoning)
+- [Evidence and Provenance](#23-evidence-and-provenance)
+- [Confidence and Language](#24-confidence-and-language)
+- [Response Structure (every response and report)](#24a-response-structure-every-response-and-report)
+- [Key Figures in Chat](#24b-key-figures-in-chat)
+- [Biological Pattern Versus Mechanistic Claim Versus Biological Impact](#25-biological-pattern-versus-mechanistic-claim-versus-biological-impact)
+- [Negative and Contradictory Evidence](#27-negative-and-contradictory-evidence)
+- [What the Skill Should Add Beyond Conventional Analysis](#30-what-the-skill-should-add-beyond-conventional-analysis)
+- [Final Interpretation Principles](#37-final-interpretation-principles)
+
+**The workflow, in order** ([Core Iterative Workflow](#5-core-iterative-workflow) draws it)
+
+- [Inputs](#3-inputs)
+- [Intake and Standing Preferences](#3a-intake-and-standing-preferences)
+- [Reading the Analysis](#4-reading-the-analysis)
+- [Filter-Loss Review](#4a-filter-loss-review)
+- [Core Iterative Workflow](#5-core-iterative-workflow)
+- [Step 1 — Identify Interesting Signals](#6-step-1--identify-interesting-signals) and [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)
+- [Phase 1 — Emerging Patterns Checkpoint](#5a-phase-1--emerging-patterns-checkpoint) and [Molecular-Network Discovery Questions (asked against the question)](#5b-molecular-network-discovery-questions-asked-against-the-question): a stop for the user to choose
+- [Step 2 — Search for Coordinated Patterns](#7-step-2--search-for-coordinated-patterns) and [Multi-Level Class Analysis](#7a-multi-level-class-analysis)
+- [Step 3 — Interrogate the FBMN](#8-step-3--interrogate-the-fbmn)
+- [Step 4 — Generate Biological Hypotheses](#9-step-4--generate-biological-hypotheses) and [Hypothesis Categories](#10-hypothesis-categories)
+- [Literature Interrogation](#11-literature-interrogation)
+- [Repository-Level Context](#12-repository-level-context)
+- [Hypothesis Expansion](#17-hypothesis-expansion)
+- [Hypothesis Challenge](#18-hypothesis-challenge)
+- [Iterative Investigation and Hypothesis Queue](#19-iterative-investigation-and-hypothesis-queue)
+- [Prioritization](#29-prioritization)
+- [Stopping Criteria](#28-stopping-criteria)
+
+**When the situation arises**
+
+- Information the analysis did not publish: [Additional Analysis Requests](#13-additional-analysis-requests), [Additional Analysis Proposal Protocol](#14-additional-analysis-proposal-protocol), [Executing an Approved Additional Analysis](#15-executing-an-approved-additional-analysis), [Analysis → Interpretation Loop](#16-analysis--interpretation-loop) and [When to Return to the Analytical Layer](#20-when-to-return-to-the-analytical-layer)
+- A finding that needs diet or medication information: [Dietary Intake and Medication Information Gaps](#13a-dietary-intake-and-medication-information-gaps)
+- A notable class: [Class Balance Score (proposed follow-up for notable classes)](#13b-class-balance-score-proposed-follow-up-for-notable-classes)
+- A feature worth following outside this dataset: [Downstream Follow-Up Tools (MASST family, MassQL, Conjugated Metabolome Explorer)](#13c-downstream-follow-up-tools-masst-family-massql-conjugated-metabolome-explorer)
+- More than one dataset or analysis: [Cross-Cohort Interpretation](#26-cross-cohort-interpretation) and [Interpreting Several Analyses](#26a-interpreting-several-analyses)
+
+**The output, read before writing the reports**
+
+- [Final Output](#31-final-output)
+- [Unannotated Feature Report](#32-unannotated-feature-report)
+- [Biological Pattern Summary](#33-biological-pattern-summary)
+- [Exploratory Hypotheses](#34-exploratory-hypotheses)
+- [Recommended Follow-Up](#35-recommended-follow-up)
+- [Human Review](#36-human-review)
+- [Conceptual Output](#38-conceptual-output)
 
 ## Purpose
 

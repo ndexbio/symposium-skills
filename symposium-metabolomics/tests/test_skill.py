@@ -26,6 +26,24 @@ def case_report_order_closes_publishing_before_the_closing_message():
     return ok, {"publishing finish": finish, "closing message": send}
 
 
+def case_publishing_waits_for_what_leaves_this_machine():
+    """REPORT.md, "The order": the user's confirmation of what leaves this machine is a step of its
+    own, after the draft is approved and before anything is published; both modes list it as a stop
+    of its own, and SKILL.md says approving the draft is not approval to publish."""
+    text = (REF / "REPORT.md").read_text(encoding="utf-8")
+    order = text.split("## 2.2 The order", 1)[1].split("## 2.3", 1)[0]
+    steps = re.findall(r"^(\d+)\. (.*)$", order, re.M)
+    approve = next((int(n) for n, t in steps if t.startswith("The user approves the draft")), None)
+    confirm = next((int(n) for n, t in steps if "Confirm what leaves this machine" in t), None)
+    publish = next((int(n) for n, t in steps if t.startswith("Publish")), None)
+    modes = [" ".join((REF / f).read_text(encoding="utf-8").split()) for f in ("ANALYZE-MODE.md", "INTERPRET-MODE.md")]
+    skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
+    ok = (None not in (approve, confirm, publish) and approve < confirm < publish
+          and all("approving the draft is not approval to publish" in m for m in modes)
+          and "approving the draft is not approval to publish" in skill)
+    return ok, {"approve": approve, "confirm": confirm, "publish": publish}
+
+
 def case_review_stop_reads_the_review_section_first():
     """ANALYZE-MODE.md, the review stop: the review section is read in full before the review is
     computed, and the procedure states the flag rules; the section it names exists in ANALYZE.md."""
@@ -227,6 +245,7 @@ def case_each_call_site_request_is_stated_as_json():
 
 CASES = [
     ("REPORT.md closes publishing before the closing message, and keeps it out of it", case_report_order_closes_publishing_before_the_closing_message),
+    ("nothing is published before the user confirms what leaves this machine", case_publishing_waits_for_what_leaves_this_machine),
     ("the review stop reads the review section in full first", case_review_stop_reads_the_review_section_first),
     ("a similar run's report is found in the goal's graph by its RECORD.md name", case_similar_run_names_its_report_by_graph_and_topic),
     ("the closing copies the artifact; a correction after approval is approved first", case_closing_copies_the_artifact_and_publishes_what_was_approved),

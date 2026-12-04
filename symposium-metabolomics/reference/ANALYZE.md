@@ -3,7 +3,8 @@
 You arrive here with the task's files fetched ([GNPS2-FILES.md](GNPS2-FILES.md)), the question, and
 the reuse table approved where the library already held work on this task. You leave with every
 stage worked in the run's folder, its decisions recorded, and a draft technical report
-([REPORT.md](REPORT.md)). Nothing is published until the user approves that draft.
+([REPORT.md](REPORT.md)). Nothing is published until the user approves that draft and then confirms what leaves this
+machine ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
 Each stage below ends in what it publishes: an Analysis whose `procedure` states what [What Each Stage Records](#14-what-each-stage-records)
 lists for that stage, and the tables it produced as that Analysis's outputs. A stage the reuse
@@ -11,6 +12,48 @@ table marks as reused is not run again; its outputs are taken as inputs by addre
 
 This document stays technical and statistical. Biological meaning belongs to
 [INTERPRET.md](INTERPRET.md).
+
+## Stages
+
+Carry out the stages in this order. This document is too long to read in one piece: before each
+stage, read its whole section, from its heading to the next top-level heading, and only then write
+its code, including while another stage's script runs in the background. A stage, or a step
+within it, is left out only for a reason its own section gives, and the report names it with that
+reason.
+
+Each stage ends by writing what it publishes, its Analysis and its outputs as
+[RECORD.md, "Stages"](RECORD.md#stages) fixes them, as artifact JSON in the run folder's
+`artifacts/`; nothing there is published before approval. Each Analysis's `procedure` names the
+section it carried out, as `ANALYZE.md, "<heading>"`, and states the parameters that section sets,
+such as the detection-rate bin edges. Before the draft report, run
+`python3 -I <skill>/scripts/check_stages.py <run folder>`, with `--reused <stage> ...` for the
+stages the approved reuse table reuses. It prints `complete`, or each thing missing: carry out
+each missing stage, reading its section first, and run it again until it prints `complete`.
+
+- [General Decision Framework](#1-general-decision-framework): read first; it applies to every stage.
+- [Dataset and Experimental Design Assessment](#2-dataset-and-experimental-design-assessment)
+- [Quality Control Assessment](#3-quality-control-assessment), including:
+   - [Internal standards](#38-internal-standards)
+   - [Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits): on by default, as a recommendation; it needs the consensus MS/MS spectra
+   - [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc): its check runs when the data have pooled QCs, injection order and batch labels
+- [Blank Filtering](#4-blank-filtering)
+- [Prevalence Filtering](#5-prevalence-filtering)
+- [Missing Values](#6-missing-values)
+- [Normalization](#7-normalization)
+- [Transformation and Scaling](#8-transformation-and-scaling)
+- [Outlier Assessment](#9-outlier-assessment)
+- [Statistical Analysis Selection](#10-statistical-analysis-selection)
+- [Covariate Assessment and Adjustment](#11-covariate-assessment-and-adjustment)
+- [Analytical Robustness and Sensitivity](#12-analytical-robustness-and-sensitivity)
+- [General Rule for Preprocessing Decisions](#13-general-rule-for-preprocessing-decisions): applies to every preprocessing stage above.
+- [Parallel Unfiltered Table](#13a-parallel-unfiltered-table)
+- [Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate)
+- [Molecular-Network Analysis](#13c-molecular-network-analysis), including:
+   - [Compound classification of the annotated features](#13c5-compound-classification-of-the-annotated-features): always, by structure where an ontology tool runs and by rule on the annotation names otherwise
+- [What Each Stage Records](#14-what-each-stage-records): what each stage above publishes.
+- [Post-Analysis Review of Filtered-Out Features](#15-post-analysis-review-of-filtered-out-features)
+- [The Technical Report](#16-the-technical-report)
+- [The Hand-Off Note and Next Steps](#17-the-hand-off-note-and-next-steps)
 
 ## Purpose
 

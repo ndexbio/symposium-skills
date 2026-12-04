@@ -102,6 +102,10 @@ and publish", only where `answers.md` approves. It costs a few cents a stop.
 | `query`, `query2` | the two queries, each read with `check_query.py` | about $1–2 each | 4 |
 | `summary` | the result | — | — |
 
+A check that fails (`check_analyze`, `check_interpret`, `check_shared`, or a query's) records its
+failing rows and the rehearsal goes on, so every check runs; the summary lists every failing row
+by check, and the rehearsal ends FAILED. A session that fails, or reaches its turn limit, stops it.
+
 A step fails on a failing row, a session the watcher stopped, a run past its turn limit, or a
 setup that did not take; the rehearsal ends there, with the summary.
 

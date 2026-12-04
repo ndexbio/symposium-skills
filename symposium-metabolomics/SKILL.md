@@ -314,12 +314,13 @@ a mode keeps its work out of the record until the user has approved it.
    Record each decision in the working file as it is made.
 2. **Show the draft report** in the conversation, as Markdown, and stop. The user revises as
    often as they like. Every revision is made in the run's folder and shown again.
-3. **Confirm what leaves this machine**, before storing or publishing anything: the question as
+3. **Confirm what leaves this machine**, as a stop of its own after the draft is approved, before
+   storing or publishing anything; approving the draft is not approval to publish: the question as
    it will be published, word for word, since it may hold paths and names. The question is the
    user's request word for word; never offer a reworded version of it; and each file the
    user supplied that will be stored with the community, since it may describe study subjects.
    Where the question holds a credential, stop and ask.
-4. **On approval, publish** what the user approved. A correction found after approval is shown
+4. **On the user's yes to step 3, publish** what the user approved. A correction found after approval is shown
    to the user and approved before it is published. Publish through Symposium's `publishing` commands, as the publishing member
    (the handle of the session the mode's output call site captured), each artifact with
    `/symposium publishing publish --skill symposium-metabolomics --publisher-handle <handle>
@@ -382,10 +383,10 @@ Every stop ends by saying what is needed from the user: the recommendations, and
 
 - **Analyze** → [reference/ANALYZE-MODE.md](reference/ANALYZE-MODE.md): what it gathers, its
   reuse table, its stops, and its steps through [reference/GNPS2-FILES.md](reference/GNPS2-FILES.md),
-  [reference/ANALYZE.md](reference/ANALYZE.md) and [reference/REPORT.md](reference/REPORT.md).
+  [reference/ANALYZE.md, "Stages"](reference/ANALYZE.md#stages) and [reference/REPORT.md](reference/REPORT.md).
 - **Interpret** → [reference/INTERPRET-MODE.md](reference/INTERPRET-MODE.md): what it gathers,
   what it may read, how it cites the analyses and the literature, its stops, and its steps through
-  [reference/INTERPRET.md](reference/INTERPRET.md) and [reference/REPORT.md](reference/REPORT.md).
+  [reference/INTERPRET.md, "Sections"](reference/INTERPRET.md#sections) and [reference/REPORT.md](reference/REPORT.md).
 - **Query** → [reference/QUERY-MODE.md](reference/QUERY-MODE.md): find the data the question
   refers to, answer from it, and start nothing.
 
@@ -397,9 +398,11 @@ The analysis is code written for the study in hand — loading the tables, filte
 models, drawing figures, building the report. Write it in the run's `code/` folder, apart from
 the fetched copies in `fetched/`, pass the data's paths as arguments, and publish what ran with
 the Analysis it carried out. [scripts/qcrsc.py](scripts/qcrsc.py), the batch and drift
-correction, is the one piece shipped, because a correction validated against a reference
-implementation should not be rewritten each time; [reference/ANALYZE.md](reference/ANALYZE.md)
-says when it runs.
+correction, is the one analysis piece shipped, because a correction validated against a reference
+implementation should not be rewritten each time; [reference/ANALYZE.md, "Batch and drift correction (QCRSC)"](reference/ANALYZE.md#310-batch-and-drift-correction-qcrsc)
+says when it runs. [scripts/check_stages.py](scripts/check_stages.py) checks, before the draft
+report, that every stage has written what it publishes
+([reference/ANALYZE.md, "Stages"](reference/ANALYZE.md#stages)).
 
 **Run every script through the memory guard**, from the run's folder:
 `python3 -I <skill>/scripts/run_limited.py <script> <args…>`, never directly. It stops a script,

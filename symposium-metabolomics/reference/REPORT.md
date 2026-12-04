@@ -6,8 +6,8 @@ and then how a mode concludes: the report as a published artifact, the report fi
 it, and the closing message ([How a Mode Concludes](#2-how-a-mode-concludes)).
 
 You arrive here with the mode's work done in the run's folder. You draft the report there, show
-it, revise it as the user asks, and publish it last, once the user has approved the draft and
-everything it links to has been accepted.
+it, revise it as the user asks, and publish it last, once the user has approved the draft, has
+confirmed what leaves this machine, and everything it links to has been accepted.
 
 ## Purpose
 
@@ -24,7 +24,7 @@ Build clear, reproducible reports in one of two distinct modes: the **technical 
 2. **No abstract in the technical report.** Start with the title/byline, the QUESTION box, the plain-language summary (rule 14; it is a technical summary, not an abstract), then the key comparison and dataset scope, a “Key technical takeaway” and the “At a glance” findings table.  
 3. **Interpretation first applies only to the interpretation reports.** Each of their sections opens with its key biological interpretation directly under the heading.  
 4. **Two reports applies only to interpretation.** A short main report and a full report must agree ([Two Reports](#1-two-reports)). The analysis has one technical report unless the user requests otherwise.  
-5. **Draft, then publish.** The draft is revised in the run's folder as often as the user asks. The report is published once, when the user approves it; a later change is a report that supersedes it ([How a Mode Concludes](#2-how-a-mode-concludes)).  
+5. **Draft, then publish.** The draft is revised in the run's folder as often as the user asks. The report is published once, after the user approves it and confirms what leaves this machine; a later change is a report that supersedes it ([How a Mode Concludes](#2-how-a-mode-concludes)).  
 6. **Numbered pages, figures and sections** ([Numbering](#3-numbering)).  
 7. **Interpretation only:** every key biological finding gets an interpretation schematic (and as many data figures as needed), in the style [Interpretation Schematics](#7-interpretation-schematics) sets out.  
 8. **Match the reference visual style** ([Visual Style (match the reference reports)](#4-visual-style-match-the-reference-reports)).  
@@ -161,18 +161,19 @@ It is published after the user has approved the draft and after everything it li
 ## 2.2 The order
 
 1. The user approves the draft.
-2. Publish everything the report links to, and wait for each to be accepted.
-3. Replace each reference in the draft with the address it now has. A change to the approved text found while doing so is shown to the user, and approved, before the report is published. Publish the report, and wait for it to be accepted. For interpretation, then publish the main report, with each key finding's onward pointer naming its section of the accepted full report, and wait for it to be accepted.
-4. Sync, and read the accepted report from the record, and for interpretation the accepted main report. It carries the time it was accepted; the draft does not.
-5. Build the report file ([The report file](#23-the-report-file)), from the accepted report.
-6. Run `/symposium publishing finish --skill symposium-metabolomics --publisher-handle <handle>`, which checks the run's goal and closes its publishing; stop the gate if this run started it.
-7. Record the file's full path in the working file as `report_pdf`, and only then mark the run finished, with `/symposium run finish --skill symposium-metabolomics`.
-8. Reduce the run's folder to what a later sitting needs: `run.json`, `publishing.json`, the goal-chooser files and the report file. Everything else in it — fetched inputs, working tables and figures, files staged for upload, drafts — is held by the record or at its source once the report is accepted. Remove it, and keep the amount freed for the closing message. Where anything the report links to is not yet accepted, remove nothing.
-9. Send the closing message ([The closing message](#24-the-closing-message)).
+2. **Confirm what leaves this machine**, as its own stop ([SKILL.md, "A mode works in its folder, and publishes on approval"](../SKILL.md#a-mode-works-in-its-folder-and-publishes-on-approval)): the question as it will be published, word for word, and each file the user supplied that will be stored with the community. Approving the draft is not approval to publish: publish only on the user's yes to this list, and show it again if the draft changed after it was last shown.
+3. Publish everything the report links to, and wait for each to be accepted.
+4. Replace each reference in the draft with the address it now has. A change to the approved text found while doing so is shown to the user, and approved, before the report is published. Publish the report, and wait for it to be accepted. For interpretation, then publish the main report, with each key finding's onward pointer naming its section of the accepted full report, and wait for it to be accepted.
+5. Sync, and read the accepted report from the record, and for interpretation the accepted main report. It carries the time it was accepted; the draft does not.
+6. Build the report file ([The report file](#23-the-report-file)), from the accepted report.
+7. Run `/symposium publishing finish --skill symposium-metabolomics --publisher-handle <handle>`, which checks the run's goal and closes its publishing; stop the gate if this run started it.
+8. Record the file's full path in the working file as `report_pdf`, and only then mark the run finished, with `/symposium run finish --skill symposium-metabolomics`.
+9. Reduce the run's folder to what a later sitting needs: `run.json`, `publishing.json`, the goal-chooser files and the report file. Everything else in it — fetched inputs, working tables and figures, files staged for upload, drafts — is held by the record or at its source once the report is accepted. Remove it, and keep the amount freed for the closing message. Where anything the report links to is not yet accepted, remove nothing.
+10. Send the closing message ([The closing message](#24-the-closing-message)).
 
 **Where the gate refuses the report**, there is no report file: report what the gate said, and stop.
 
-**Where a run is resumed**: the record holds an accepted report and the working file has no `report_pdf`, or names a file that is gone — take up at step 4. `report_pdf` names a file that is there — show the report again, and its path.
+**Where a run is resumed**: the record holds an accepted report and the working file has no `report_pdf`, or names a file that is gone — take up at step 5. `report_pdf` names a file that is there — show the report again, and its path.
 
 **Where the user asks for a change after approval**, the changed report is a new artifact that supersedes the earlier one and says what changed and why, in its own words and in a "What changed" line under the summary. Its acceptance time is its own, so its file is a new file; `report_pdf` moves to it, and the earlier file stays. Numbers are never silently replaced.
 
@@ -202,7 +203,7 @@ Put a **source block** on the first page: the date the report was accepted, the 
 
 The closing message is the report. It is its own message, sent after every step of [The order](#22-the-order) is done, and holds these parts, in this order, and nothing else:
 
-1. **The first line**: how much space the run's folder freed ([The order](#22-the-order), step 8); nothing comes between it and the report.
+1. **The first line**: how much space the run's folder freed ([The order](#22-the-order), step 9); nothing comes between it and the report.
 2. **The report, in full, as Markdown** the user reads directly, in the message itself, outside any code block: the accepted report's text, every section, section for section. Copy it from the accepted artifact's text in the record, character for character: read it from your copy of the record and paste it as read; do not write it again. For interpretation, the main report: the accepted `main_report` artifact's text. Each figure is shown where the text names it, with its "How to read this figure" line. Never shorten it, whatever its length; never summarize a section, refer to a draft shown earlier, or offer to paste the rest: the message is the report, even when a draft of it was shown before.
 3. **For analyze, one line** saying that interpretation is available on request; **for interpretation, where the user asked to be reminded of parked items, one line** naming them.
 4. **The last line**: `Report file: <the file's full path>`, written whole, the way the host platform spells it, so the user can copy it. For interpretation, the line before it is `Full report file: <the file's full path>`.

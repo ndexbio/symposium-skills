@@ -5,7 +5,8 @@
 # Each invocation names itself r<MMDDHHMM> (UTC), founds new communities on the local data server
 # (qa_mlib_<name>, qa_mint_<name>), cleans what is local (runs/rehearsal/, the skill's
 # run folders, the QA folder), and runs every step, printing each prompt it sends. Ctrl-C stops
-# it. It ends with a summary: PASSED (exit 0), FAILED (exit 1), or stopped (exit 130).
+# it. A failing check is recorded and the rehearsal goes on, so every check runs. It ends with a
+# summary: PASSED (exit 0), FAILED (exit 1, with every failing row by check), or stopped (exit 130).
 #
 # The settings drive.sh reads (MODEL, QA, MAX_USD, MAX_MINUTES) pass through. SYMPOSIUM names the
 # Symposium command; SERVER_HANDLE the server-level user that founds communities (default
@@ -97,6 +98,7 @@ summary() {  # outcome: PASSED, or what ended the rehearsal
   say "Total cost: \$$(total_cost)"
   say "Judged rows to read, against REHEARSAL.md, \"3. The expectations\":"
   [ -f "$R/judged" ] && sed 's/^/  /' "$R/judged" | tee -a "$R/log" || say "  none reached"
+  if [ -f "$R/failing" ]; then say "Failing rows, by check:"; sed 's/^/  /' "$R/failing" | tee -a "$R/log"; fi
   if [ -f "$R/unlisted" ]; then say "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted" | tee -a "$R/log"; fi
 }
 
@@ -162,12 +164,19 @@ context_for() {  # the facts the relay needs, for one run
   esac
 }
 
-rows() {  # a check's file: its counts, its failing rows shown, its judged rows listed
+rows() {  # a check's file: its counts, its failing rows shown, its judged rows listed. A check
+  # that fails is recorded and the rehearsal goes on: every check runs, and the summary lists
+  # each failing row at the end
   local label=$1 f=$2 rc=$3
   say "  $label: $(grep -c '^PASS' "$f") rows pass, $(grep -c '^FAIL' "$f") fail"
   grep '^FAIL' "$f" | head -20 | while read -r l; do say "    $l"; done
   echo "$label: the judged rows in $f" >> "$R/judged"
-  [ "$rc" = 0 ] || fail "$label rows failed (above; $f)"
+  if [ "$rc" != 0 ]; then
+    result "$step" FAIL "$label rows failed ($f)"
+    { echo "$step, $f:"; grep '^FAIL' "$f" | sed 's/^/  /'; } >> "$R/failing"
+    grep -q '^FAIL' "$f" || echo "  the check exited $rc with no FAIL row; see the file" >> "$R/failing"
+    failed="${failed:+$failed, }$step"; return 0
+  fi
   result "$step" PASS "$(grep -c '^PASS' "$f") rows pass"
 }
 
@@ -344,4 +353,5 @@ for step in $STEPS; do
   "step_$step"
   sweep_left
 done
+[ -z "${failed:-}" ] || end "FAILED: $failed (each check ran; the failing rows are listed below)" 1
 end PASSED 0

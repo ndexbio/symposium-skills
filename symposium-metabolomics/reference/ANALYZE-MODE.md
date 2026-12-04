@@ -53,8 +53,8 @@ one thing. Where you find such a pair, cite the earlier, and name the pair in th
 2. **Each decision the analysis turns on**, gathered into as few stops as the analysis allows,
    each with a recommendation, the alternatives and what each would change.
 3. **The removed-feature review and the technical follow-ups**
-   ([ANALYZE.md](ANALYZE.md), "Post-Analysis Review of Filtered-Out Features" and "Recommended
-   next steps"): the features flagged as possibly removed in error, and the follow-ups
+   ([ANALYZE.md, "Post-Analysis Review of Filtered-Out Features"](ANALYZE.md#15-post-analysis-review-of-filtered-out-features)
+   and [ANALYZE.md, "Recommended next steps"](ANALYZE.md#172-recommended-next-steps)): the features flagged as possibly removed in error, and the follow-ups
    recommended. Read "Post-Analysis Review of Filtered-Out Features" in full before the review
    is computed. The flagged list holds exactly what its flag rules select, and the review's
    procedure states those rules with their cut-offs. Its summaries, the annotated features
@@ -62,11 +62,17 @@ one thing. Where you find such a pair, cite the earlier, and name the pair in th
    the flagged list. This is a stop of its own, after the analysis and before the draft is written;
    it is never folded into the questions that come with the draft.
 4. **The draft technical report.**
-5. **What leaves this machine**, before publishing.
+5. **What leaves this machine**, before publishing: a stop of its own, after the draft is
+   approved, since approving the draft is not approval to publish
+   ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
 ## Carry out analyze
 
 1. → **[GNPS2-FILES.md](GNPS2-FILES.md)** — find and fetch the task's files.
-2. → **[ANALYZE.md](ANALYZE.md)** — the analysis, stage by stage, each decision put to the user
-   with a recommendation.
-3. → **[REPORT.md](REPORT.md)** — the technical report, and how the mode concludes.
+2. → **[ANALYZE.md, "Stages"](ANALYZE.md#stages)** — the analysis, stage by stage in that list's
+   order, each decision put to the user with a recommendation. Read each stage's whole section
+   before carrying it out, and write its artifacts to the run folder's `artifacts/`.
+3. **Check the analysis is whole**: `python3 -I <skill>/scripts/check_stages.py <run folder>`
+   prints `complete` before the draft report is written
+   ([ANALYZE.md, "Stages"](ANALYZE.md#stages)).
+4. → **[REPORT.md](REPORT.md)** — the technical report, and how the mode concludes.

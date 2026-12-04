@@ -24,6 +24,30 @@ frontmatter, as `metadata.version`. The repository's
 
 ### Changed
 
+- **`reference/ANALYZE.md` and `reference/INTERPRET.md` open with an index of their sections.**
+  Neither can be read in one piece. ANALYZE.md's "Stages" lists every stage in order, with the
+  steps inside a stage that run by default, such as the feature-merge recommendation and compound
+  classification. INTERPRET.md's "Sections" lists its rules, its workflow steps in order, the
+  sections read when their situation arises, and its output sections. Each mode starts from its
+  index, and reads each section whole before carrying it out; a step is left out only for a reason
+  its own section gives, named in the report. Other documents link a section by its heading, and
+  `make lint` checks that every such link names a heading that exists.
+- **Approving the draft is not approval to publish.** REPORT.md's "The order" asks the user to
+  confirm what leaves this machine, as a stop of its own, after the draft is approved and before
+  anything is published, as SKILL.md and both modes' stops already set out; the list is shown again
+  if the draft changed after it was last shown.
+- **Analyze checks that the analysis is whole before its draft report.** Each stage writes its
+  Analysis and outputs to the run folder's `artifacts/`, its procedure naming the ANALYZE.md
+  section it carried out and the parameters that section sets; `scripts/check_stages.py` checks
+  them against RECORD.md's stage table and names each stage, table, file or citation missing.
+  `make test` runs its tests (`tests/test_check_stages.py`).
+- **A failed check no longer stops the rehearsal.** `check_analyze`, `check_interpret`,
+  `check_shared` and the two queries' checks each record their failing rows, and the steps after
+  them run; the summary lists every failing row by check, and the rehearsal ends FAILED. A session
+  that fails, or reaches its turn limit, still stops it.
+- **The rehearsal ends a session held open only by a `gate --watch`.** `rehearsal/driver/held.py`
+  leaves alone a session waiting on any other command it started, such as a long model fit, and
+  `make test` runs its tests (`rehearsal/driver/test_held.py`).
 - **`make test` makes its own Python environment.** It builds `.venv/` from
   `requirements.lock.txt` on first use, builds it again whenever the lock file changes, and runs
   every test on it; nothing is installed by hand first.

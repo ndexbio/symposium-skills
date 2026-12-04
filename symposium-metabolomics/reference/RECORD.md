@@ -74,7 +74,8 @@ One Data artifact per input the analysis used, topic `input_<key>`:
 ### Stages
 
 One Analysis per stage, topic `analysis_<stage>`, its `procedure` stating the stage's block of
-[ANALYZE.md, "What Each Stage Records"](ANALYZE.md#14-what-each-stage-records). Its outputs follow, each `produced_by` it. A stage the
+[ANALYZE.md, "What Each Stage Records"](ANALYZE.md#14-what-each-stage-records) and naming the section it carried out, as
+`ANALYZE.md, "<heading>"`. Its outputs follow, each `produced_by` it. A stage the
 reuse table reuses is not published again; the run's later Analyses cite its outputs.
 
 | Stage | Output topic | Tables (properties; files) |
@@ -128,8 +129,7 @@ for conjectures, `scout` for the report.
 
 ## A finding
 
-A finding carries one hypothesis of the run's hypothesis record ([INTERPRET.md](INTERPRET.md),
-"Iterative Investigation and Hypothesis Queue") whole, in the Argument's own fields:
+A finding carries one hypothesis of the run's hypothesis record ([INTERPRET.md, "Iterative Investigation and Hypothesis Queue"](INTERPRET.md#19-iterative-investigation-and-hypothesis-queue)) whole, in the Argument's own fields:
 
 | Hypothesis record | Argument |
 |---|---|
