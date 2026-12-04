@@ -5,7 +5,7 @@ is where the version lives: the build stamps it into the zip's name and into the
 frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
-## 0.3.0 — 2026-12-03
+## 0.2.0 — 2026-12-03
 
 ### Added
 
@@ -21,8 +21,6 @@ frontmatter, as `metadata.version`. The repository's
   from the run folders or the QA folder (`rehearsal/driver/sweep.py`), and `rehearse.sh` sweeps the
   same after every step. The summary names a memory stop, each process stopped, and each memory
   guard record.
-
-## 0.2.0 — 2026-12-02
 
 ### Changed
 
