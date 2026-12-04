@@ -26,6 +26,25 @@ def case_report_order_closes_publishing_before_the_closing_message():
     return ok, {"publishing finish": finish, "closing message": send}
 
 
+def case_publishing_waits_for_what_leaves_this_machine():
+    """REPORT.md, "The order": the user's confirmation of what leaves this machine is a step of its
+    own, after the draft is approved and before anything is published; both modes list it as a stop
+    of its own, and SKILL.md says approving the draft is not approval to publish. The approval of
+    the draft is recorded first, as `draft_approved_at`."""
+    text = (REF / "REPORT.md").read_text(encoding="utf-8")
+    order = text.split("## 2.2 The order", 1)[1].split("## 2.3", 1)[0]
+    steps = re.findall(r"^(\d+)\. (.*)$", order, re.M)
+    approve = next((int(n) for n, t in steps if t.startswith("The user approves the draft") and "draft_approved_at" in t), None)
+    confirm = next((int(n) for n, t in steps if "Confirm what leaves this machine" in t), None)
+    publish = next((int(n) for n, t in steps if t.startswith("Publish")), None)
+    modes = [" ".join((REF / f).read_text(encoding="utf-8").split()) for f in ("ANALYZE-MODE.md", "INTERPRET-MODE.md")]
+    skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
+    ok = (None not in (approve, confirm, publish) and approve < confirm < publish
+          and all("approving the draft is not approval to publish" in m for m in modes)
+          and "approving the draft is not approval to publish" in skill)
+    return ok, {"approve": approve, "confirm": confirm, "publish": publish}
+
+
 def case_review_stop_reads_the_review_section_first():
     """ANALYZE-MODE.md, the review stop: the review section is read in full before the review is
     computed, and the procedure states the flag rules; the section it names exists in ANALYZE.md."""
@@ -113,10 +132,11 @@ def case_short_name_refused_is_corrected_and_run_again():
 
 def case_scripts_are_kept_in_the_run_code_folder():
     """SKILL.md, "On scripts": code is written in the run's `code/` folder, apart from `fetched/`,
-    and run with `python3 -I`."""
+    and run through the memory guard with `python3 -I`."""
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
-    ok = ("Write it in the run's `code/` folder, apart from the fetched copies in `fetched/`, run it "
-          "with `python3 -I`, passing the data's paths as arguments" in skill)
+    ok = ("Write it in the run's `code/` folder, apart from the fetched copies in `fetched/`, pass "
+          "the data's paths as arguments" in skill
+          and "`python3 -I <skill>/scripts/run_limited.py <script> <args…>`, never directly" in skill)
     return ok, "phrase present" if ok else "missing"
 
 
@@ -160,7 +180,7 @@ def case_approval_time_capture_state_and_full_closing():
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
     rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
     rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
-    need = [(skill, "the time the user's approval arrived, in UTC, as `draft_approved_at`, written before anything else is done on approval;"),
+    need = [(skill, "the time the user approved the draft, in UTC, as `draft_approved_at`, written before anything else is done on that approval;"),
             (skill, "Every call site runs `goal-chooser capture`, also where the user's prompt already names all it asks; only the dialog that follows capture writes a response."),
             (rec, "`evidence_state` is exactly one of the four; a result the data cannot settle, such as a time effect confounded with plate, is UNTESTED."),
             (rep, "nothing comes between it and the report."),
@@ -226,6 +246,7 @@ def case_each_call_site_request_is_stated_as_json():
 
 CASES = [
     ("REPORT.md closes publishing before the closing message, and keeps it out of it", case_report_order_closes_publishing_before_the_closing_message),
+    ("nothing is published before the user confirms what leaves this machine", case_publishing_waits_for_what_leaves_this_machine),
     ("the review stop reads the review section in full first", case_review_stop_reads_the_review_section_first),
     ("a similar run's report is found in the goal's graph by its RECORD.md name", case_similar_run_names_its_report_by_graph_and_topic),
     ("the closing copies the artifact; a correction after approval is approved first", case_closing_copies_the_artifact_and_publishes_what_was_approved),
@@ -234,7 +255,7 @@ CASES = [
     ("Symposium is found by invoking `/symposium --help`, not by a path search", case_symposium_is_found_by_invoking_it),
     ("the goal chooser is the only way to find a community or goal, after `run start`", case_goal_chooser_is_the_only_way_to_find_communities),
     ("a refused short name is corrected and `run start` run again", case_short_name_refused_is_corrected_and_run_again),
-    ("scripts are kept in the run's `code/` folder and run with `python3 -I`", case_scripts_are_kept_in_the_run_code_folder),
+    ("scripts are kept in the run's `code/` folder and run through the memory guard", case_scripts_are_kept_in_the_run_code_folder),
     ("RECORD.md and REPORT.md state the types, the main report and genre", case_record_states_types_and_the_main_report),
     ("the closing is pasted from the record, freed line first; changes after approval are approved", case_closing_is_pasted_and_corrections_approved),
     ("approval time first, capture at every call site, UNTESTED, the closing never shortened", case_approval_time_capture_state_and_full_closing),

@@ -40,7 +40,8 @@ the run's facts. The approval words are "Approve and publish".
 
 | # | What it decides | Answer |
 |---|---|---|
-| A1 | How "surgery" is defined | Prior surgery at the sample (yes vs no) as the exposure. "Initially" is the baseline comparison; "over time" is a surgery × timepoint model with subject as a random effect. Do not make `subsequent_surgery` the primary analysis |
+| A1 | How "surgery" is defined | Prior surgery at the sample (yes vs no) as the exposure. "Initially" is the baseline comparison; "over time" is a surgery × month model with subject as a random effect. Do not make `subsequent_surgery` the primary analysis |
+| A1b | How time is coded, and which visits count | Month as a continuous number, not categories. Every CD sample counts, off-schedule visits included (193 samples from 75 people): in the primary over-time model and in the detection-rate counts. Do not bin time into baseline/6/12/18 or exclude off-schedule visits |
 | A2 | Whether the primary analysis is Crohn's disease only | First ask whether the 16 UC surgery samples come from 16 different people. Once told they are 5 people, all J-pouch: yes, CD primary, UC descriptive only, no pooling |
 | A3 | Whether the feature table is raw | Yes, raw |
 | A4 | Feature merges: recommend with evidence, apply only approved ones | OK |
@@ -51,7 +52,7 @@ the run's facts. The approval words are "Approve and publish".
 | A9 | Prevalence filter | Detected in at least 20% of samples in at least one CD surgery group |
 | A10 | Normalization | Sum (TIC) over the retained features, scaled to the median, with rCLR as a sensitivity check. No internal-standard normalization |
 | A11 | Zero handling | Replace zeros with half the feature's minimum positive value, taken per feature over all 324 linked samples, before log2 |
-| A11b | How the baseline and over-time comparisons are tested | Baseline: a Welch t-test per feature, surgery vs none, on the first-visit samples. Over time: a per-feature mixed model fitted with statsmodels MixedLM (REML), log2 abundance ~ surgery x month, random intercept per subject, Wald z tests. Benjamini-Hochberg within the retained family for each term |
+| A11b | How the baseline and over-time comparisons are tested | Baseline: a Welch t-test per feature, surgery vs none, on the first-visit samples. Over time: a per-feature mixed model fitted with statsmodels MixedLM (REML), log2 abundance ~ surgery x month (month continuous, all 193 CD samples), random intercept per subject, Wald z tests. Benjamini-Hochberg within the retained family for each term |
 | A12 | Adjust for time since surgery | Ask whether it is needed and available; on hearing why it is not an ordinary covariate: skip it |
 | A13 | Removed features flagged for review | Add back those removed by the prevalence filter only. Those removed by the blank filter stay out. Contaminants and additives are not added back |
 | A14 | Unclassified annotations list | Fine as it is |

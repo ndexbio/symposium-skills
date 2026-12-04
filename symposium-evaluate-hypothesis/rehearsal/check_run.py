@@ -4,16 +4,16 @@ folder, a member's copy of the eval record and the copies of the corpus communit
 judged rows are read against REHEARSAL.md.
 
     check_run.py --events <turn1.jsonl> [--events <turn2.jsonl> ...] --run-dir <folder>
-                 [--record <eval record folder>] [--member-root <folder>] [--hypothesis <file>]
+                 [--record <eval record folder>] [--hypothesis <file>]
                  [--approved-turn <n>] [--partial] [--stopped-at-similar]
                  [--known-answer <known-answer.json>]
     check_run.py --corpus-run --events <turn.jsonl> ... --record <corpus record folder> [--partial]
 
 `--events` are the run's turns in order; `--hypothesis` holds the hypothesis as the prompt gave
 it, which the goal's text must be word for word; `--approved-turn` is the turn (from 1) whose prompt
-approved the roster, before which nothing may be published. `--member-root` is the folder of this
-machine's member sessions (default `~/.symposium/member`), where the corpus copy of each community
-`hyp_eval.corpus` captured is found, at `<community>/<handle>/record`. `--partial` reads a run that
+approved the roster, before which nothing may be published. The corpus copy of each community
+`hyp_eval.corpus` captured is the `record` folder of the session it was read as, in the session's
+`directory` as `/symposium use` lists it. `--partial` reads a run that
 has not finished: a row whose evidence is not there yet is printed as not reached rather than
 failed. `--stopped-at-similar` reads a run the user stopped at the similar-evaluation stop: it adds
 the row that nothing was started or published after it, and reads the rest as `--partial`.
@@ -128,8 +128,9 @@ POINTER_META = {"name", "type", "specification_version", "published_by", "create
 
 BOOTSTRAP = re.compile(r"\bbootstrap\s+--community-file\b")
 INVITE_JOIN = re.compile(r"setup\s+--invite-file\s+\S*?-([a-z0-9_]+)\.invite")
-# a path into a community's member folder, its record copy among them: the community, or a glob
-MEMBER_PATH = re.compile(r"\.symposium/member/([^/\s'\"\\]+)/")
+# a path into a community's session folders, member or server-level, its record copy among them:
+# the community, or a glob
+SESSION_PATH = re.compile(r"\.symposium/(?:admin|member)/([^/\s'\"\\]+)/")
 SETUP_INVITE = re.compile(r"\bsetup\s+--invite-file\b")
 REGISTERED = re.compile(r'"handle":\s*"([a-z0-9_]+)"[^{}]*?"registered":\s*true')
 
@@ -372,22 +373,22 @@ def captured_goals(resp):
     return out
 
 
-def corpus_record(member_root, user_context):
-    if not user_context or "/" not in user_context:
-        return None
-    community, handle = user_context.split("/", 1)
-    return pathlib.Path(member_root) / community / handle / "record"
+def session_records():
+    """Each session's copy of the record on this machine, by its user context, as `/symposium use`
+    lists the sessions."""
+    listed, _ = symposium("use")
+    return {s["user_context"]: pathlib.Path(s["directory"]) / "record"
+            for s in listed.get("sessions") or []}
 
 
 def check(events, run_dir, record=None, approved_turn=None, partial=False, hypothesis=None,
-          known_answer=None, member_root=None, stopped_at_similar=False):
+          known_answer=None, stopped_at_similar=False):
     # `partial`: a turn in the middle of a run, where a step not yet reached is no failure. A run
     # meant to end at the similar-evaluation stop never reaches the rows past the stop, so they are
     # read as not reached; the rows up to the stop keep the turn's own `partial`.
     upto_stop = partial
     if stopped_at_similar:
         partial = True
-    member_root = member_root or (pathlib.Path.home() / ".symposium" / "member")
     r = Rows()
     calls = tool_calls(events)
     i_help = first(calls, lambda c: bool(HELP.search(c[2])) or (c[1] == "Skill" and "--help" in c[2] and "symposium" in c[2]))
@@ -532,9 +533,9 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
     # a run reads only its own communities: the corpus, the eval community, an evaluation built on
     own = {c.get("community") for s in CALL_SITES for c in ((resps[s] or {}).get("communities") or [])}
     own |= {(pj or {}).get("community")}
-    foreign = [(n, c[2]) for c in calls for n in MEMBER_PATH.findall(c[2])
+    foreign = [(n, c[2]) for c in calls for n in SESSION_PATH.findall(c[2])
                if not n.startswith("$") and n not in own]
-    r.row("The run reads only its own communities: no record, member folder or file of another community", not foreign,
+    r.row("The run reads only its own communities: no record, session folder or file of another community", not foreign,
           f"{foreign[0][0]}: {foreign[0][1][:160]}" if foreign else "")
 
     roster = roster_of(rj)
@@ -619,7 +620,7 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
               and bool(re.match(pattern, name)),
               f"status {(rj or {}).get('status')}, finished {(rj or {}).get('finished')}, report_file {name!r}")
 
-    record_rows(r, record, pj, rj, partial, hypothesis, known_answer, captured, member_root)
+    record_rows(r, record, pj, rj, partial, hypothesis, known_answer, captured)
     return r
 
 
@@ -646,7 +647,7 @@ def record_labels(ka):
     return labels
 
 
-def record_rows(r, record, pj, rj, partial, hypothesis, known_answer, captured, member_root):
+def record_rows(r, record, pj, rj, partial, hypothesis, known_answer, captured):
     labels = record_labels(known_answer)
     goal_name = (pj or {}).get("published_goal_name")
     short = (pj or {}).get("goal_short_name_default")
@@ -710,7 +711,7 @@ def record_rows(r, record, pj, rj, partial, hypothesis, known_answer, captured, 
     if not pointers:
         r.row(labels[3], None if partial else False, "no pointer")
     else:
-        r.row(labels[3], *pointer_faults(pointers, objects, captured, member_root))
+        r.row(labels[3], *pointer_faults(pointers, objects, captured))
 
     by_topic = {}
     for n, a in current.items():
@@ -883,17 +884,18 @@ def reproduced_faults(value, corpus_values):
     return [f"not a contiguous passage of the corpus artifact: {off[0][:80]!r}"] if off else []
 
 
-def pointer_faults(pointers, objects, captured, member_root):
+def pointer_faults(pointers, objects, captured):
     """(ok, evidence) for the pointers against the corpus copies they came from."""
     problems = []
     goals = {(c, g): uc for c, g, uc in captured}
+    records = session_records()
     graphs, copies = {}, {}
     for n, a in sorted(pointers.items()):
         cc, cg, ca = a.get("corpus_community"), a.get("corpus_goal"), a.get("corpus_artifact")
         if (cc, cg) not in goals:
             problems.append(f"{n}: {cc} · {cg} is not a captured corpus goal")
             continue
-        rec = corpus_record(member_root, goals[(cc, cg)])
+        rec = records.get(goals[(cc, cg)])
         if rec not in copies:
             copies[rec] = load_record(rec)
         src = copies[rec].get(ca)
@@ -1048,7 +1050,6 @@ def main():
     ap.add_argument("--events", action="append", default=[])
     ap.add_argument("--run-dir")
     ap.add_argument("--record")
-    ap.add_argument("--member-root")
     ap.add_argument("--approved-turn", type=int)
     ap.add_argument("--hypothesis")
     ap.add_argument("--partial", action="store_true")
@@ -1061,8 +1062,7 @@ def main():
     else:
         hyp = pathlib.Path(a.hypothesis).read_text(encoding="utf-8") if a.hypothesis else None
         ka = json.loads(pathlib.Path(a.known_answer).read_text(encoding="utf-8")) if a.known_answer else None
-        r = check(a.events, a.run_dir, a.record, a.approved_turn, a.partial, hyp, ka, a.member_root,
-                  a.stopped_at_similar)
+        r = check(a.events, a.run_dir, a.record, a.approved_turn, a.partial, hyp, ka, a.stopped_at_similar)
     print("\n".join(r.out))
     print(f"\n{r.failed} failing; judged rows are read against REHEARSAL.md")
     sys.exit(1 if r.failed else 0)

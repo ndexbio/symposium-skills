@@ -120,7 +120,7 @@ else
   known=""; [ -n "${KNOWN_ANSWER:-}" ] && known="--known-answer $KNOWN_ANSWER"
   stopped=""; [ -n "${STOPPED_AT_SIMILAR:-}" ] && stopped="--stopped-at-similar"
   # shellcheck disable=SC2086
-  set -- $events --run-dir "$dir/rundir" --record "$record" --member-root "$HOME/.symposium/member" \
+  set -- $events --run-dir "$dir/rundir" --record "$record" \
     --hypothesis "${HYPOTHESIS:-$here/hypothesis.txt}" $approved $known $stopped --partial
 fi
 if python3 -I "$skill_repo/rehearsal/check_run.py" "$@" > "$dir/turn$n.check" 2>&1; then

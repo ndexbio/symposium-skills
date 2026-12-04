@@ -5,7 +5,8 @@
 # Every turn runs on the model MODEL names (default claude-sonnet-5-5), whatever the user's default is.
 # First turn clears ~/.symposium-metabolomics, leaving its .rehearsal marker, and creates the session;
 # later turns resume it. RUNS is where the runs are kept (default runs/ beside this script).
-# A watcher follows each turn and stops the session at the first tripwire; the reason is in
+# A watcher follows each turn and stops the session at the first tripwire, with its process group
+# and anything running from the run folders or the QA folder; the reason is in
 # turnNN.abort and turnNN.watch. Each turn's full event stream is kept
 # in runs/<run-name>/turnNN.jsonl and its final reply in runs/<run-name>/turnNN.reply.md.
 set -eu
@@ -44,20 +45,27 @@ cp "$prompt" "$dir/turn$n.prompt.md"
 model=${MODEL:-claude-sonnet-5-5}
 # the approval to publish is a turn of its own; from it on, publishing is expected
 grep -qi 'approve and publish' "$prompt" && touch "$dir/approved"
-claude -p "$@" --model "$model" --allowedTools Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch NotebookEdit --permission-mode acceptEdits --output-format stream-json --verbose < "$prompt" > "$dir/turn$n.jsonl" 2> "$dir/turn$n.stderr" &
-cpid=$!
+# the session leads a process group of its own, so the watcher and held.py can stop it whole
+python3 -c 'import os,sys; os.setpgrp(); os.execvp(sys.argv[1], sys.argv[1:])' \
+  claude -p "$@" --model "$model" --allowedTools Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch NotebookEdit --permission-mode acceptEdits --output-format stream-json --verbose < "$prompt" > "$dir/turn$n.jsonl" 2> "$dir/turn$n.stderr" &
+cpid=$!  # also the session's process group
+# what a stop also ends, wherever it runs: the skill's run folders and the QA folder. It is passed
+# in the environment, not on the command line, so the watcher and held.py never match each other.
+sweep_match="$HOME/.symposium-metabolomics/runs/,$qa"
 # the watcher stops the session at the first tripwire (rehearsal/watch.py); COMMUNITY names the
 # communities this run may act in, comma-separated; READ_ONLY those it may only read (the
 # library, for interpret into another community; unset when interpret publishes into the library)
-python3 -I "${WATCH:-$skill_repo/rehearsal/watch.py}" \
+SWEEP_MATCH=$sweep_match python3 -I "${WATCH:-$skill_repo/rehearsal/watch.py}" \
   --events "$dir/turn$n.jsonl" --pid "$cpid" --model "$model" --community "${COMMUNITY:?set COMMUNITY}" \
   --approved "$dir/approved" --read-only "${READ_ONLY:-}" --abort-file "$dir/turn$n.abort" \
   --forbid "$here,$repo,$HOME/.claude/plans" \
-  --max-usd "${MAX_USD:-10}" --max-minutes "$max_minutes" > "$dir/turn$n.watch" 2>&1 &
+  --max-usd "${MAX_USD:-10}" --max-minutes "$max_minutes" \
+  --pgid "$cpid" > "$dir/turn$n.watch" 2>&1 &
 wpid=$!
 # a session that has written its result and then writes nothing for three minutes is held open by
 # a background gate: held.py ends it and stops the gates it started, so the turn closes
-python3 -I "$here/held.py" --events "$dir/turn$n.jsonl" --pid "$cpid" --idle "${HELD_IDLE:-180}" \
+SWEEP_MATCH=$sweep_match python3 -I "$here/held.py" --events "$dir/turn$n.jsonl" --pid "$cpid" --idle "${HELD_IDLE:-180}" \
+  --pgid "$cpid" \
   >> "$dir/turn$n.stderr" 2>&1 &
 hpid=$!
 wait "$cpid" || echo "exit $?" >> "$dir/turn$n.stderr"

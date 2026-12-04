@@ -73,7 +73,7 @@ with its source before submitting.
 
 ## Literature
 
-Interpret searches the literature as [INTERPRET.md](INTERPRET.md), "Literature Interrogation",
+Interpret searches the literature as [INTERPRET.md, "Literature Interrogation"](INTERPRET.md#11-literature-interrogation)
 sets out, in the course of the work. For each source a finding needs:
 
 1. **The run's own community holds it** in its literature cache (the same DOI; without one, the
@@ -90,7 +90,7 @@ one thing; where you find such a pair, cite the earlier, and name the pair in th
 ## Several analyses
 
 Each analysis is interpreted on its own data first, and claims across analyses follow
-[INTERPRET.md](INTERPRET.md), "Interpreting Several Analyses". The report lists every analysis it
+[INTERPRET.md, "Interpreting Several Analyses"](INTERPRET.md#26a-interpreting-several-analyses). The report lists every analysis it
 drew on ([REPORT.md](REPORT.md), "Analysis sources").
 
 ## On resuming
@@ -102,14 +102,17 @@ one.
 ## Where interpret stops and asks
 
 1. **Intake**: the analyses, the interpretation community, the literature communities, the
-   question, and the defaults ([INTERPRET.md](INTERPRET.md), "Intake and Standing Preferences").
+   question, and the defaults ([INTERPRET.md, "Intake and Standing Preferences"](INTERPRET.md#3a-intake-and-standing-preferences)).
 2. **The pattern checkpoint**: every pattern evaluated, and the choice of what to pursue.
 3. **Each group of further analyses**, before it runs.
 4. **The draft reports.**
-5. **What leaves this machine**, before publishing.
+5. **What leaves this machine**, before publishing: a stop of its own, after the draft is
+   approved, since approving the draft is not approval to publish
+   ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
 ## Carry out interpret
 
-1. → **[INTERPRET.md](INTERPRET.md)** — read the analyses, evaluate every emerging pattern, stop
-   for the user to choose, then pursue, challenge and refine.
+1. → **[INTERPRET.md, "Sections"](INTERPRET.md#sections)** — read the analyses, evaluate every
+   emerging pattern, stop for the user to choose, then pursue, challenge and refine. Read each
+   section whole at the point that list gives.
 2. → **[REPORT.md](REPORT.md)** — the main and the full report, and how the mode concludes.

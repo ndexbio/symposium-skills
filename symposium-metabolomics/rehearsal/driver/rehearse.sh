@@ -5,7 +5,8 @@
 # Each invocation names itself r<MMDDHHMM> (UTC), founds new communities on the local data server
 # (qa_mlib_<name>, qa_mint_<name>), cleans what is local (runs/rehearsal/, the skill's
 # run folders, the QA folder), and runs every step, printing each prompt it sends. Ctrl-C stops
-# it. It ends with a summary: PASSED (exit 0), FAILED (exit 1), or stopped (exit 130).
+# it. A failing check is recorded and the rehearsal goes on, so every check runs. It ends with a
+# summary: PASSED (exit 0), FAILED (exit 1, with every failing row by check), or stopped (exit 130).
 #
 # The settings drive.sh reads (MODEL, QA, MAX_USD, MAX_MINUTES) pass through. SYMPOSIUM names the
 # Symposium command; SERVER_HANDLE the server-level user that founds communities (default
@@ -68,12 +69,23 @@ stop_sessions() {  # the sessions under test and the gates they started; a backg
   local f
   for f in "$RUNS"/*/session-id; do [ -f "$f" ] && pkill -f "claude -p .*$(cat "$f")" 2>/dev/null; done
   pkill -f "gate --watch.*qa_[a-z_]*_$name/" 2>/dev/null
+  sweep_left
   return 0
+}
+
+sweep_left() {  # anything still running from the skill's run folders or the QA folder (sweep.py)
+  local l
+  python3 -I "$here/sweep.py" --match "$skill_home/runs/,$qa" 2>/dev/null > "$R/sweep.out"
+  while IFS= read -r l; do say "  $l"; echo "$l" >> "$R/leftover"; done < "$R/sweep.out"
+  rm -f "$R/sweep.out"
 }
 
 summary() {  # outcome: PASSED, or what ended the rehearsal
   local s c out pdf
   say ""; say "REHEARSAL $name: $1"
+  # what the watchers and the cleanups stopped, and what the memory guard recorded
+  cat "$RUNS"/*/turn*.watch "$R/leftover" 2>/dev/null | grep '^stopped leftover process' | while IFS= read -r s; do say "  $s"; done
+  for s in "$RUNS"/*/rundir/memory_guard_*.json; do [ -f "$s" ] && say "  memory guard record: $s"; done
   [ -f "$R/steps" ] && while IFS='|' read -r s c out; do say "  $c  $s  $out"; done < "$R/steps"
   say "Produced:"
   for c in "$lib" "$int"; do [ -d "$(record "$c")" ] && say "  community $c, on the local data server"; done
@@ -86,6 +98,7 @@ summary() {  # outcome: PASSED, or what ended the rehearsal
   say "Total cost: \$$(total_cost)"
   say "Judged rows to read, against REHEARSAL.md, \"3. The expectations\":"
   [ -f "$R/judged" ] && sed 's/^/  /' "$R/judged" | tee -a "$R/log" || say "  none reached"
+  if [ -f "$R/failing" ]; then say "Failing rows, by check:"; sed 's/^/  /' "$R/failing" | tee -a "$R/log"; fi
   if [ -f "$R/unlisted" ]; then say "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted" | tee -a "$R/log"; fi
 }
 
@@ -101,7 +114,13 @@ drive_run() {  # run kind community read_only first_prompt max_turns
     COMMUNITY=$comm READ_ONLY=$ro "$here/drive.sh" "$run" "$n" "$prompt" >> "$R/log" 2>&1 \
       || fail "drive.sh, turn $n of $run"
     reply=$d/turn$(printf %02d "$n").reply.md
-    [ -f "$d/turn$(printf %02d "$n").abort" ] && fail "the watcher stopped $run at turn $n: $(cat "$d/turn$(printf %02d "$n").abort")"
+    if [ -f "$d/turn$(printf %02d "$n").abort" ]; then
+      out=$(cat "$d/turn$(printf %02d "$n").abort")
+      case $out in
+        "STOPPED: memory:"*) fail "${out#STOPPED: }" ;;  # the reason leads: memory: machine free memory ...
+        *) fail "the watcher stopped $run at turn $n: $out" ;;
+      esac
+    fi
     say "  reply: $reply; session \$$(run_cost "$run"), rehearsal \$$(total_cost)"
     case $kind in analyze|interpret|shared)
       if last_line "$reply" | grep -q '^Report file: '; then say "  $run closed: $(last_line "$reply")"; return 0; fi ;;
@@ -145,12 +164,19 @@ context_for() {  # the facts the relay needs, for one run
   esac
 }
 
-rows() {  # a check's file: its counts, its failing rows shown, its judged rows listed
+rows() {  # a check's file: its counts, its failing rows shown, its judged rows listed. A check
+  # that fails is recorded and the rehearsal goes on: every check runs, and the summary lists
+  # each failing row at the end
   local label=$1 f=$2 rc=$3
   say "  $label: $(grep -c '^PASS' "$f") rows pass, $(grep -c '^FAIL' "$f") fail"
   grep '^FAIL' "$f" | head -20 | while read -r l; do say "    $l"; done
   echo "$label: the judged rows in $f" >> "$R/judged"
-  [ "$rc" = 0 ] || fail "$label rows failed (above; $f)"
+  if [ "$rc" != 0 ]; then
+    result "$step" FAIL "$label rows failed ($f)"
+    { echo "$step, $f:"; grep '^FAIL' "$f" | sed 's/^/  /'; } >> "$R/failing"
+    grep -q '^FAIL' "$f" || echo "  the check exited $rc with no FAIL row; see the file" >> "$R/failing"
+    failed="${failed:+$failed, }$step"; return 0
+  fi
   result "$step" PASS "$(grep -c '^PASS' "$f") rows pass"
 }
 
@@ -325,5 +351,7 @@ for step in $STEPS; do
   i=$((i + 1))
   rule "$i" "$total" "$step"
   "step_$step"
+  sweep_left
 done
+[ -z "${failed:-}" ] || end "FAILED: $failed (each check ran; the failing rows are listed below)" 1
 end PASSED 0

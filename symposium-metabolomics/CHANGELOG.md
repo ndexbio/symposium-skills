@@ -5,10 +5,50 @@ is where the version lives: the build stamps it into the zip's name and into the
 frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
-## 0.2.0 — 2026-12-02
+## 0.2.0 — 2026-12-03
+
+### Added
+
+- **Analysis scripts run under a memory guard, `scripts/run_limited.py`, on macOS, Linux and
+  Windows.** It stops a script and its workers before the machine runs out of memory: below 10%
+  free memory, or above half the RAM. The run reports the stop to the user, records it in
+  `run.json` as `memory_guard_stops`, and runs the script again only once the user approves a fix.
+  Per-feature loops read from arrays (`reference/ANALYZE.md`, "Per-feature loops and memory"); no
+  script runs detached. `make test` runs the guard's tests, and CI runs them on Linux, macOS and
+  Windows.
+- **The rehearsal stops a session that exhausts memory.** The watcher stops a session below 7%
+  free memory; on every tripwire it stops the session's whole process group and anything running
+  from the run folders or the QA folder (`rehearsal/driver/sweep.py`), and `rehearse.sh` sweeps the
+  same after every step. The summary names a memory stop, each process stopped, and each memory
+  guard record.
 
 ### Changed
 
+- **`reference/ANALYZE.md` and `reference/INTERPRET.md` open with an index of their sections.**
+  Neither can be read in one piece. ANALYZE.md's "Stages" lists every stage in order, with the
+  steps inside a stage that run by default, such as the feature-merge recommendation and compound
+  classification. INTERPRET.md's "Sections" lists its rules, its workflow steps in order, the
+  sections read when their situation arises, and its output sections. Each mode starts from its
+  index, and reads each section whole before carrying it out; a step is left out only for a reason
+  its own section gives, named in the report. Other documents link a section by its heading, and
+  `make lint` checks that every such link names a heading that exists.
+- **Approving the draft is not approval to publish.** REPORT.md's "The order" asks the user to
+  confirm what leaves this machine, as a stop of its own, after the draft is approved and before
+  anything is published, as SKILL.md and both modes' stops already set out; the list is shown again
+  if the draft changed after it was last shown. The time the draft is approved is written to `run.json` as
+  `draft_approved_at`, as the first step of that order.
+- **Analyze checks that the analysis is whole before its draft report.** Each stage writes its
+  Analysis and outputs to the run folder's `artifacts/`, its procedure naming the ANALYZE.md
+  section it carried out and the parameters that section sets; `scripts/check_stages.py` checks
+  them against RECORD.md's stage table and names each stage, table, file or citation missing.
+  `make test` runs its tests (`tests/test_check_stages.py`).
+- **A failed check no longer stops the rehearsal.** `check_analyze`, `check_interpret`,
+  `check_shared` and the two queries' checks each record their failing rows, and the steps after
+  them run; the summary lists every failing row by check, and the rehearsal ends FAILED. A session
+  that fails, or reaches its turn limit, still stops it.
+- **The rehearsal ends a session held open only by a `gate --watch`.** `rehearsal/driver/held.py`
+  leaves alone a session waiting on any other command it started, such as a long model fit, and
+  `make test` runs its tests (`rehearsal/driver/test_held.py`).
 - **`make test` makes its own Python environment.** It builds `.venv/` from
   `requirements.lock.txt` on first use, builds it again whenever the lock file changes, and runs
   every test on it; nothing is installed by hand first.

@@ -1,0 +1,122 @@
+"""Tests of scripts/check_stages.py: it passes a run whose artifacts hold every stage RECORD.md
+names, and names each stage, table, file and section citation that is missing.
+
+    python3 -I tests/test_check_stages.py
+
+Each case writes a run folder whose artifacts/ is built from RECORD.md's own stage table, then
+takes something out. Standard library only; exits 0 when every case passes.
+"""
+
+import contextlib
+import io
+import json
+import pathlib
+import sys
+import tempfile
+
+SKILL = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SKILL / "scripts"))
+import check_stages  # noqa: E402
+
+STAGES = check_stages.stage_table((SKILL / "reference" / "RECORD.md").read_text(encoding="utf-8"))
+PREFIX = "qa_member_analyst_study"
+
+
+def artifacts():
+    """A whole analysis: per stage, its Analysis citing a real section, and its Data."""
+    out = {}
+    for stage, (tables, files) in STAGES.items():
+        out[f"analysis_{stage}"] = {"artifact": {
+            "name": f"{PREFIX}_analysis_{stage}_v1", "type": "Analysis",
+            "procedure": f'{stage}: per ANALYZE.md, "13B. Detection-Rate Bins and MS/MS Match Rate"; parameters ...'}}
+        art = {"name": f"{PREFIX}_data_{stage}_v1", "type": "Data"}
+        art.update({t: "col\n1\n" for t in tables})
+        objects = [{"name": f"{t}_csv", "type": "Content"} for t in tables]
+        objects += [{"name": f"{f}_download", "type": "Content"} for f in files]
+        out[f"data_{stage}"] = {"artifact": art, "objects": objects}
+    return out
+
+
+def run_check(arts, reused=()):
+    with tempfile.TemporaryDirectory() as tmp:
+        run = pathlib.Path(tmp)
+        (run / "artifacts").mkdir()
+        for a in arts.values():
+            (run / "artifacts" / f"{a['artifact']['name']}.json").write_text(json.dumps(a))
+        args = [str(run)] + (["--reused", *reused] if reused else [])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = check_stages.main(args)
+        return code, out.getvalue()
+
+
+def case_a_whole_analysis_is_complete():
+    code, out = run_check(artifacts())
+    return code == 0 and out.strip() == "complete", out
+
+
+def case_a_missing_stage_is_named():
+    arts = artifacts()
+    del arts["analysis_multivariate"], arts["data_multivariate"]
+    code, out = run_check(arts)
+    ok = code == 1 and "analysis_multivariate: the stage's Analysis" in out and "data_multivariate: the stage's output" in out
+    return ok, out
+
+
+def case_a_missing_table_and_file_are_named():
+    arts = artifacts()
+    d = arts["data_detection_rate"]
+    del d["artifact"]["bins"]
+    d["objects"] = [o for o in d["objects"] if o["name"] != "per_feature_download"]
+    code, out = run_check(arts)
+    ok = code == 1 and "data_detection_rate.bins: the table, as a property" in out and "data_detection_rate.per_feature_download" in out
+    return ok, out
+
+
+def case_a_procedure_must_cite_a_real_section():
+    arts = artifacts()
+    arts["analysis_statistics"]["artifact"]["procedure"] = "Welch tests, BH q-values"
+    arts["analysis_sensitivity"]["artifact"]["procedure"] = 'per ANALYZE.md, "Sensitivity analyses"'
+    code, out = run_check(arts)
+    ok = (code == 1 and "analysis_statistics: its procedure names no section" in out
+          and 'analysis_sensitivity: its procedure names a section ANALYZE.md does not have: "Sensitivity analyses"' in out)
+    return ok, out
+
+
+def case_a_reused_stage_is_not_looked_for():
+    arts = artifacts()
+    del arts["analysis_merges"], arts["data_merges"]
+    code, out = run_check(arts, reused=["merges"])
+    return code == 0, out
+
+
+def case_the_stage_table_is_read_from_record_md():
+    ok = ("multivariate" in STAGES and STAGES["detection_rate"] == (["bins", "cumulative"], ["per_feature"])
+          and not any(s.startswith("followup") for s in STAGES))
+    return ok, STAGES
+
+
+CASES = [
+    ("a whole analysis is complete", case_a_whole_analysis_is_complete),
+    ("a missing stage is named", case_a_missing_stage_is_named),
+    ("a missing table and a missing file are named", case_a_missing_table_and_file_are_named),
+    ("each procedure cites a section ANALYZE.md has", case_a_procedure_must_cite_a_real_section),
+    ("a reused stage is not looked for", case_a_reused_stage_is_not_looked_for),
+    ("the stage table is read from RECORD.md, follow-ups left out", case_the_stage_table_is_read_from_record_md),
+]
+
+
+def main():
+    ok = 0
+    for label, fn in CASES:
+        good, detail = fn()
+        ok += good
+        print(f"  [{'ok ' if good else 'FAIL'}] {label}")
+        if not good:
+            print(f"         {detail}")
+    print(f"\n  check_stages.py: {ok}/{len(CASES)}")
+    return 0 if ok == len(CASES) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

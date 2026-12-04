@@ -3,7 +3,8 @@
 You arrive here with the task's files fetched ([GNPS2-FILES.md](GNPS2-FILES.md)), the question, and
 the reuse table approved where the library already held work on this task. You leave with every
 stage worked in the run's folder, its decisions recorded, and a draft technical report
-([REPORT.md](REPORT.md)). Nothing is published until the user approves that draft.
+([REPORT.md](REPORT.md)). Nothing is published until the user approves that draft and then confirms what leaves this
+machine ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
 Each stage below ends in what it publishes: an Analysis whose `procedure` states what [What Each Stage Records](#14-what-each-stage-records)
 lists for that stage, and the tables it produced as that Analysis's outputs. A stage the reuse
@@ -11,6 +12,48 @@ table marks as reused is not run again; its outputs are taken as inputs by addre
 
 This document stays technical and statistical. Biological meaning belongs to
 [INTERPRET.md](INTERPRET.md).
+
+## Stages
+
+Carry out the stages in this order. This document is too long to read in one piece: before each
+stage, read its whole section, from its heading to the next top-level heading, and only then write
+its code, including while another stage's script runs in the background. A stage, or a step
+within it, is left out only for a reason its own section gives, and the report names it with that
+reason.
+
+Each stage ends by writing what it publishes, its Analysis and its outputs as
+[RECORD.md, "Stages"](RECORD.md#stages) fixes them, as artifact JSON in the run folder's
+`artifacts/`; nothing there is published before approval. Each Analysis's `procedure` names the
+section it carried out, as `ANALYZE.md, "<heading>"`, and states the parameters that section sets,
+such as the detection-rate bin edges. Before the draft report, run
+`python3 -I <skill>/scripts/check_stages.py <run folder>`, with `--reused <stage> ...` for the
+stages the approved reuse table reuses. It prints `complete`, or each thing missing: carry out
+each missing stage, reading its section first, and run it again until it prints `complete`.
+
+- [General Decision Framework](#1-general-decision-framework): read first; it applies to every stage.
+- [Dataset and Experimental Design Assessment](#2-dataset-and-experimental-design-assessment)
+- [Quality Control Assessment](#3-quality-control-assessment), including:
+   - [Internal standards](#38-internal-standards)
+   - [Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits): on by default, as a recommendation; it needs the consensus MS/MS spectra
+   - [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc): its check runs when the data have pooled QCs, injection order and batch labels
+- [Blank Filtering](#4-blank-filtering)
+- [Prevalence Filtering](#5-prevalence-filtering)
+- [Missing Values](#6-missing-values)
+- [Normalization](#7-normalization)
+- [Transformation and Scaling](#8-transformation-and-scaling)
+- [Outlier Assessment](#9-outlier-assessment)
+- [Statistical Analysis Selection](#10-statistical-analysis-selection)
+- [Covariate Assessment and Adjustment](#11-covariate-assessment-and-adjustment)
+- [Analytical Robustness and Sensitivity](#12-analytical-robustness-and-sensitivity)
+- [General Rule for Preprocessing Decisions](#13-general-rule-for-preprocessing-decisions): applies to every preprocessing stage above.
+- [Parallel Unfiltered Table](#13a-parallel-unfiltered-table)
+- [Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate)
+- [Molecular-Network Analysis](#13c-molecular-network-analysis), including:
+   - [Compound classification of the annotated features](#13c5-compound-classification-of-the-annotated-features): always, by structure where an ontology tool runs and by rule on the annotation names otherwise
+- [What Each Stage Records](#14-what-each-stage-records): what each stage above publishes.
+- [Post-Analysis Review of Filtered-Out Features](#15-post-analysis-review-of-filtered-out-features)
+- [The Technical Report](#16-the-technical-report)
+- [The Hand-Off Note and Next Steps](#17-the-hand-off-note-and-next-steps)
 
 ## Purpose
 
@@ -516,7 +559,7 @@ The skillset's code is a Python implementation of the same approach, `scripts/qc
 
 ### 3.10.3 Step 1: Check
 
-Run `python scripts/qcrsc.py check --quant <quant.csv> --injections <injections.csv> --out <dir> --prefix batch_correction [--group-col Site]`. It changes no values. First run `python scripts/qcrsc.py selftest`; if it fails, stop and report that ([Validate](#3108-validate)).
+Run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py check --quant <quant.csv> --injections <injections.csv> --out <dir> --prefix batch_correction [--group-col Site]`. It changes no values. First run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py selftest`; if it fails, stop and report that ([Validate](#3108-validate)).
 
 **Eligible features.** A feature is eligible when it is detected (value above zero) in at least 80% of pooled QCs and in at least 10 pooled QCs. Eligibility is about whether a QC-based statement is possible, not about the feature's biology. Report the number of eligible features and how many of all input features that is. In sparse datasets most features are ineligible; say so.
 
@@ -556,7 +599,7 @@ All thresholds are first defaults, calibrated on **one** dataset (the 301-featur
 
 ### 3.10.5 Step 2: Correct
 
-Run `python scripts/qcrsc.py correct` with the same arguments (add `--workers N` for many features; the run time grows with the number of eligible features). Rules:
+Run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py correct` with the same arguments (add `--workers N`, at most 4, for many features; the run time grows with the number of eligible features). Rules:
 
 * **Correct once, on the full unfiltered table** (all input features, after the merges of [Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits) and the QC-injection decisions of [Identify problematic QC injections](#36-identify-problematic-qc-injections)). The filtered table is derived from the corrected result. Check that every retained feature's values equal its row in the corrected unfiltered table ([Validate](#3108-validate)).  
 * **Nothing is removed.** Features that cannot be corrected stay in both tables with their raw values and a `batch_corrected` column: `yes`, `partial` (at least one batch had fewer than 5 positive QCs and was left uncorrected) or `no`, with a reason (`fewer_than_10_positive_QCs`, `qc_detection_below_80%`). Carry `batch_corrected` and its reason into the per-feature results, the filter table and the unfiltered results, so interpretation never treats an uncorrected feature as corrected. State in the report how many features were corrected, partly corrected and not corrected.  
@@ -594,7 +637,7 @@ The script writes its files into the run's folder under the prefix given with `-
 
 Before delivery, check and record that:
 
-* `python scripts/qcrsc.py selftest` passed in this session (it simulates a known batch shift and drift, and a no-effect dataset). If it fails or the libraries are missing (`numpy`, `pandas`, `scipy` 1.10 or later), stop and report. Only if the user agrees may the procedure of [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc) be re-implemented, and the result is then labelled **re-implementation, not validated**.  
+* `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py selftest` passed in this session (it simulates a known batch shift and drift, and a no-effect dataset). If it fails or the libraries are missing (`numpy`, `pandas`, `scipy` 1.10 or later), stop and report. Only if the user agrees may the procedure of [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc) be re-implemented, and the result is then labelled **re-implementation, not validated**.  
 * Every input feature appears once in the corrected table; non-eligible features are unchanged; zeros are unchanged; sample order and IDs match the input.  
 * Retained features in the filtered table equal their rows in the corrected unfiltered table (maximum absolute difference zero or within a stated tolerance).  
 * The held-out criteria of [Thresholds and where they come from](#3104-thresholds-and-where-they-come-from) were evaluated and the result stated.  
@@ -1270,7 +1313,15 @@ Examples include:
 
 Choose the exact implementation from the design and data, and record the model, software and parameters in the decision record. No separate statistical reference file is bundled with this skill.
 
-A model fitted feature by feature runs in a single process, or in a worker pool created under `if __name__ == "__main__":` in the script. On macOS each worker imports the script afresh, so this guard keeps the workers from running it again.
+### Per-feature loops and memory
+
+A model fitted feature by feature, in analysis or interpretation, reads its data from NumPy arrays taken out once, never from a DataFrame indexed inside the loop:
+
+1. **Take out the analysis columns once:** `Y = L[sample_ids].to_numpy()`, and the design columns as their own arrays. Give feature *k* `Y[k]`, or `Y[k].copy()` when it goes to a worker. Indexing a DataFrame by row and columns inside a loop (`L.loc[i, cols]`) copies the whole block of those columns on every call, and the row it returns keeps that copy alive.
+2. **Produce jobs as they are needed,** with a generator, and pass them to `Pool.imap` with a `chunksize`. Never build the full list of jobs first.
+3. **Load data only under `if __name__ == "__main__":`,** or inside functions. On macOS and Windows each worker imports the script afresh, so anything at the top of the file runs again in every worker. Give workers the shared design arrays once, through the pool's `initializer`.
+4. **Use at most 4 workers.**
+5. **Run the script through the memory guard** ([SKILL.md, "On scripts"](../SKILL.md#on-scripts)).
 
 ## 10.4 Assess model assumptions
 
