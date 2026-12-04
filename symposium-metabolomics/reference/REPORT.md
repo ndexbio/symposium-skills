@@ -160,7 +160,7 @@ It is published after the user has approved the draft and after everything it li
 
 ## 2.2 The order
 
-1. The user approves the draft.
+1. The user approves the draft. Write the time, in UTC, to `run.json` as `draft_approved_at` before anything else.
 2. **Confirm what leaves this machine**, as its own stop ([SKILL.md, "A mode works in its folder, and publishes on approval"](../SKILL.md#a-mode-works-in-its-folder-and-publishes-on-approval)): the question as it will be published, word for word, and each file the user supplied that will be stored with the community. Approving the draft is not approval to publish: publish only on the user's yes to this list, and show it again if the draft changed after it was last shown.
 3. Publish everything the report links to, and wait for each to be accepted.
 4. Replace each reference in the draft with the address it now has. A change to the approved text found while doing so is shown to the user, and approved, before the report is published. Publish the report, and wait for it to be accepted. For interpretation, then publish the main report, with each key finding's onward pointer naming its section of the accepted full report, and wait for it to be accepted.

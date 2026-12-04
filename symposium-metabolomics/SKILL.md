@@ -213,8 +213,8 @@ interpret run also publishes through Symposium's `publishing` commands. What is 
 - **`run.json` holds**, beyond the fields `RUNS.md` sets out: the mode; the task ID and host; the
   question, verbatim; every intake answer and every decision the user made, each with what it
   decides; for analyze, the reuse table as approved; for interpret, its `analysis_sources` and
-  `literature_sources`, and the patterns with their state; the time the user's approval arrived,
-  in UTC, as `draft_approved_at`, written before anything else is done on approval; every stop
+  `literature_sources`, and the patterns with their state; the time the user approved the draft,
+  in UTC, as `draft_approved_at`, written before anything else is done on that approval; every stop
   the memory guard made, as `memory_guard_stops` ([On scripts](#on-scripts)); and, once it is built, the report file's full path as
   `report_pdf`. Its `status` is one of `intake`, `analysis`, `draft`, `publishing`, `closed`.
 - **`publishing.json`** is written by Symposium's `publishing` commands; the skill reads it with

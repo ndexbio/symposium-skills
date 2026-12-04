@@ -35,7 +35,8 @@ frontmatter, as `metadata.version`. The repository's
 - **Approving the draft is not approval to publish.** REPORT.md's "The order" asks the user to
   confirm what leaves this machine, as a stop of its own, after the draft is approved and before
   anything is published, as SKILL.md and both modes' stops already set out; the list is shown again
-  if the draft changed after it was last shown.
+  if the draft changed after it was last shown. The time the draft is approved is written to `run.json` as
+  `draft_approved_at`, as the first step of that order.
 - **Analyze checks that the analysis is whole before its draft report.** Each stage writes its
   Analysis and outputs to the run folder's `artifacts/`, its procedure naming the ANALYZE.md
   section it carried out and the parameters that section sets; `scripts/check_stages.py` checks

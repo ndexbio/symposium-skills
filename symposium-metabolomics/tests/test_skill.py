@@ -29,11 +29,12 @@ def case_report_order_closes_publishing_before_the_closing_message():
 def case_publishing_waits_for_what_leaves_this_machine():
     """REPORT.md, "The order": the user's confirmation of what leaves this machine is a step of its
     own, after the draft is approved and before anything is published; both modes list it as a stop
-    of its own, and SKILL.md says approving the draft is not approval to publish."""
+    of its own, and SKILL.md says approving the draft is not approval to publish. The approval of
+    the draft is recorded first, as `draft_approved_at`."""
     text = (REF / "REPORT.md").read_text(encoding="utf-8")
     order = text.split("## 2.2 The order", 1)[1].split("## 2.3", 1)[0]
     steps = re.findall(r"^(\d+)\. (.*)$", order, re.M)
-    approve = next((int(n) for n, t in steps if t.startswith("The user approves the draft")), None)
+    approve = next((int(n) for n, t in steps if t.startswith("The user approves the draft") and "draft_approved_at" in t), None)
     confirm = next((int(n) for n, t in steps if "Confirm what leaves this machine" in t), None)
     publish = next((int(n) for n, t in steps if t.startswith("Publish")), None)
     modes = [" ".join((REF / f).read_text(encoding="utf-8").split()) for f in ("ANALYZE-MODE.md", "INTERPRET-MODE.md")]
@@ -179,7 +180,7 @@ def case_approval_time_capture_state_and_full_closing():
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
     rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
     rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
-    need = [(skill, "the time the user's approval arrived, in UTC, as `draft_approved_at`, written before anything else is done on approval;"),
+    need = [(skill, "the time the user approved the draft, in UTC, as `draft_approved_at`, written before anything else is done on that approval;"),
             (skill, "Every call site runs `goal-chooser capture`, also where the user's prompt already names all it asks; only the dialog that follows capture writes a response."),
             (rec, "`evidence_state` is exactly one of the four; a result the data cannot settle, such as a time effect confounded with plate, is UNTESTED."),
             (rep, "nothing comes between it and the report."),
