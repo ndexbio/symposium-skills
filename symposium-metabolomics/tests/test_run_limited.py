@@ -25,28 +25,29 @@ import run_limited  # noqa: E402
 HARNESS = TESTS / "guard_harness.py"
 MB = 2 ** 20
 
-# Stand-in scripts. Each records the pids it and its workers run as, one per line, in pids.txt,
-# and creates `ready` once they are all running, so a replaced reading trips only after that.
+# Stand-in scripts. Each process, the stand-in and every worker, records its pid as a file of its
+# own, <pid>.pid (appends from several processes to one file overwrite each other on Windows), and
+# the stand-in creates `ready` once they are all running, so a replaced reading trips only after that.
 SLEEPER = """
 import os, sys, time
-open("pids.txt", "a").write(f"{os.getpid()}\\n")
+open(f"{os.getpid()}.pid", "w").close()
 open("ready", "w").close()
 time.sleep(60)
 """
 
 POOL = """
-import os, time
+import glob, os, time
 from multiprocessing import Pool
 
 def work(_):
-    open("pids.txt", "a").write(f"{os.getpid()}\\n")
+    open(f"{os.getpid()}.pid", "w").close()
     time.sleep(60)
 
 if __name__ == "__main__":
-    open("pids.txt", "a").write(f"{os.getpid()}\\n")
+    open(f"{os.getpid()}.pid", "w").close()
     with Pool(2) as p:
         r = p.map_async(work, range(2), chunksize=1)
-        while sum(1 for _ in open("pids.txt")) < 3:
+        while len(glob.glob("*.pid")) < 3:
             time.sleep(0.1)
         open("ready", "w").close()
         r.get()
@@ -57,14 +58,14 @@ import os, time
 from multiprocessing import Pool
 
 def work(_):
-    open("pids.txt", "a").write(f"{os.getpid()}\\n")
+    open(f"{os.getpid()}.pid", "w").close()
     b = bytearray(64 * 2 ** 20)
     for i in range(0, len(b), 4096):
         b[i] = 1
     time.sleep(60)
 
 if __name__ == "__main__":
-    open("pids.txt", "a").write(f"{os.getpid()}\\n")
+    open(f"{os.getpid()}.pid", "w").close()
     with Pool(2) as p:
         p.map(work, range(2), chunksize=1)
 """
@@ -107,8 +108,7 @@ def alive(pid):
 
 def survivors(folder, wait=5):
     """The pids the stand-in recorded that are still running, after up to `wait` seconds."""
-    path = folder / "pids.txt"
-    pids = [int(x) for x in path.read_text().split()] if path.exists() else []
+    pids = [int(f.stem) for f in folder.glob("*.pid")]
     deadline = time.time() + wait
     while True:
         left = [p for p in pids if alive(p)]
