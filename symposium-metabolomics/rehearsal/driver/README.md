@@ -13,6 +13,7 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE`, `reference
 | `answer.py` | the relay: answers each stop of a run from `answers.md`, with a headless agent that has no tools |
 | `fetch_files.py` | fetches the files a community's record cites, for `extract_record.py` |
 | `held.py` | ends a session a background gate holds open after its turn (below) |
+| `test_held.py` | `held.py`'s tests, run by `make test` |
 | `sweep.py` | stops a session's process group, and anything running from the skill's run folders or the QA folder (below) |
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
 | `prompt.txt` | the first prompt of analyze, with `<INPUTS>` and `<LIBRARY>` filled in for the run |
@@ -166,8 +167,12 @@ machine that made them; what a rehearsal reads from them is in `rehearsal/` as f
 
 A session that runs the gate as a background command can write its turn's result and stay open
 while the gate runs. `held.py`, started by `drive.sh` beside every turn, ends such a session once
-it has written a result and then written nothing for three minutes (`HELD_IDLE`, in seconds), and
-stops each `gate --watch` process that session started. A session still writing is left alone.
+it has written a result, then written nothing for three minutes (`HELD_IDLE`, in seconds), and
+every command it started that is still running is a `gate --watch`; it stops each of those gates.
+A session still writing is left alone. So is a session waiting on any other command it started,
+such as a model fit it runs as a background task, however long that command is silent: Claude
+Code wakes the session when the command ends, and the session goes on with its turn. The
+watcher's ceilings (`MAX_USD`, `MAX_MINUTES`) still stop a session that never does.
 
 ## Memory, and processes left running
 

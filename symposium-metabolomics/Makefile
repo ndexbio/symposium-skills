@@ -4,7 +4,9 @@
 #   make test                  the shipped script's own self-test, the skill's own tests
 #                              (tests/test_skill.py, which read SKILL.md and reference/), and the
 #                              memory guard's tests (tests/test_run_limited.py, which run stand-in
-#                              scripts under scripts/run_limited.py), on the
+#                              scripts under scripts/run_limited.py), and the rehearsal driver's
+#                              held.py tests (rehearsal/driver/test_held.py, which run stand-in
+#                              sessions), on the
 #                              skill's own Python environment, .venv/, made from
 #                              requirements.lock.txt on first use and made again whenever the lock
 #                              file changes
@@ -44,6 +46,7 @@ test: $(VENV)/installed
 	@$(PYTHON) scripts/qcrsc.py selftest
 	@$(PYTHON) tests/test_skill.py
 	@$(PYTHON) -I tests/test_run_limited.py
+	@$(PYTHON) -I rehearsal/driver/test_held.py
 
 build: lint
 	@rm -rf dist && mkdir -p dist/$(SKILL)
