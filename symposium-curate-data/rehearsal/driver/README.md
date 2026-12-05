@@ -64,8 +64,9 @@ its first step to its summary. Each run of it:
 - names the rehearsal `r<MMDDHHMM>`, in UTC; its sessions found two new communities named after
   it, `qa_cka_<name>` and `qa_cur_<name>`, on the local data server only;
 - cleans what is local: the previous rehearsal's folder, `runs/rehearsal/`; the skill's run folders,
-  `~/.symposium-curate-data/`, which it marks with a `.rehearsal` file; and the QA folder's skills, which
-  `make deploy-local` installs clean. The driver's other `runs/` folders are never touched;
+  `~/.symposium-curate-data/`, which it marks with a `.rehearsal` file; and the QA folder, emptied of everything but its
+  `.venv/`, so the session starts with nothing an earlier run left, then holding the skill
+  `make deploy-local` installs. The driver's other `runs/` folders are never touched;
 - prints its steps and their total estimate, then runs every step.
 
 **Ctrl-C** stops it at once, with the session under test and any gate it started; the summary
@@ -89,7 +90,7 @@ community: the session asks for it, and the relay answers from the run's facts.
 | Step | What it does | Cost | Turn limit |
 |---|---|---|---|
 | `preflight` | checks what you need, above, and that the communities' names are unused | — | — |
-| `deploy` | cleans the skill's run folders; `make deploy-local` into the QA folder | — | — |
+| `deploy` | cleans the skill's run folders; empties the QA folder but for its `.venv/`; `make deploy-local` into it | — | — |
 | `curate_ka` | the known-answer control, `ka-p01.md`, into `qa_cka_<name>`: each stop relayed, `check_run.py --partial` after each turn, then `check_run.py --known-answer` over the whole run | about $2–4 | 6 |
 | `curate_1` | the rehearsal hypothesis, `p01.md`, into `qa_cur_<name>`: the same, without the known answer | about $7–12 | 6 |
 | `summary` | the result | — | — |

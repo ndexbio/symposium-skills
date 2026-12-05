@@ -163,10 +163,15 @@ step_preflight() {
   result preflight PASS "every requirement in place"
 }
 
+empty_qa() {  # the QA folder, emptied but for its Python environment: nothing an earlier run left
+  case "$qa" in "$HOME"/dev/qa-?*) ;; *) fail "the QA folder $qa is not under $HOME/dev/qa-*; not emptying it" ;; esac
+  mkdir -p "$qa" && find "$qa" -mindepth 1 -maxdepth 1 ! -name .venv -exec rm -rf {} +
+}
+
 step_deploy() {
   rm -rf "$skill_home"; mkdir -p "$skill_home"; : > "$skill_home/.rehearsal"
   # only the skill under test, installed from a fresh build, as a user installs a release
-  rm -rf "$qa/.claude/skills"
+  empty_qa
   make -C "$skill_repo" --no-print-directory deploy-local SKILLS="$qa/.claude/skills" >> "$R/log" 2>&1 \
     || fail "make deploy-local into $qa"
   say "  the QA folder $qa holds a fresh build of the skill and its Python environment"
@@ -188,7 +193,7 @@ step_summary() { :; }
 about() {  # what each step does, with its estimate
   case $1 in
     preflight) echo "check what the rehearsal needs" ;;
-    deploy) echo "clean the skill's run folders; install a fresh build in the QA folder $qa with make deploy-local" ;;
+    deploy) echo "clean the skill's run folders; empty the QA folder $qa but for its .venv; install a fresh build there with make deploy-local" ;;
     curate_ka) echo "the known-answer control into a new community $ka, each stop answered, then every row (about \$2–4, at most 6 turns)" ;;
     curate_1) echo "the rehearsal hypothesis into a new community $c1, each stop answered, then every row (about \$7–12, at most 6 turns)" ;;
     summary) echo "the result" ;;

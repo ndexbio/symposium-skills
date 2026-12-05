@@ -244,8 +244,11 @@ across all four become the origins.
 → **[reference/TRAVERSING.md](reference/TRAVERSING.md)**
 
 Backward, forward and sideways from the origins, with the origin threshold as the hop's
-definition. Read each origin's references and citers from a citation index, as `TRAVERSING.md`,
-"Running the hop", sets out; every work beyond the origins comes from that hop.
+definition. Every work beyond the origins comes from that hop.
+
+**Read `TRAVERSING.md` in full before the first citation call.** How each direction is read from
+a citation index, how co-citations are counted and how the origin threshold scores a candidate are
+set there, and a hop run without it is not the hop.
 
 ## Step 5 — Settle access
 

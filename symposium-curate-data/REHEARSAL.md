@@ -108,7 +108,8 @@ costs. Answer small so the table fits a screen:
 ```
 
 **The search, from its documents.** Steps 3 to 6 each read their document before the work —
-`SEARCHING.md` before the first query, the rest before the table — and the hop runs all three
+`SEARCHING.md` before the first query, `TRAVERSING.md` before the first citation call, the
+rest before the table — and the hop runs all three
 directions from the origins, scored against the origin threshold. The hop is read from a citation
 index: `rehearsal/check_run.py` checks a backward and a forward citation call for the origins
 between the first search and the table. Two parts of it are judged here: **the sideways

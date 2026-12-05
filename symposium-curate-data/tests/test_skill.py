@@ -267,11 +267,12 @@ def case_traversing_runs_the_hop():
 
 
 def case_step_four_reads_the_hop():
-    """SKILL.md, "Step 4 — Expand one hop": the hop read from a citation index, and every work
-    beyond the origins from it."""
-    p = ("Read each origin's references and citers from a citation index, as `TRAVERSING.md`, "
-         "\"Running the hop\", sets out; every work beyond the origins comes from that hop.")
-    return p in section("SKILL.md", "Step 4 — Expand one hop"), f"missing: {p}"
+    """SKILL.md, "Step 4 — Expand one hop": TRAVERSING.md read in full before the first citation
+    call, and every work beyond the origins from the hop."""
+    s = section("SKILL.md", "Step 4 — Expand one hop")
+    m = [p for p in ["**Read `TRAVERSING.md` in full before the first citation call.**",
+                     "Every work beyond the origins comes from that hop."] if p not in s]
+    return not m, m or "stated"
 
 
 def case_curating_note_names_the_link():

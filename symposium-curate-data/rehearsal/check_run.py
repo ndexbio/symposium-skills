@@ -168,7 +168,8 @@ def tool_results(events):
                 o = json.loads(line)
             except ValueError:
                 continue
-            content = (o.get("message") or {}).get("content")
+            m = o.get("message")  # a system event (permission_denied) carries a string here
+            content = m.get("content") if isinstance(m, dict) else None
             for c in content if isinstance(content, list) else []:
                 if not isinstance(c, dict):
                     continue
@@ -566,16 +567,20 @@ def check(events, run_dir, record=None, approved_turn=None, partial=False, hypot
 
     # steps 3 to 6, each from its document; the search runs to the review table in one sitting
     label = ("Steps 3 to 6 each read their document: `SEARCHING.md` before the first search, "
-             "`TRAVERSING.md`, `ACCESS.md` and `CURATING.md` before the turn that began it ends")
+             "`TRAVERSING.md` before the first citation call, `ACCESS.md` and `CURATING.md` before "
+             "the turn that began it ends")
     replies = turn_replies(events)
     if i_fetch is None:
         r.row(label, None if partial else False, "nothing searched")
     else:
         turn_s = calls[i_fetch][0]
+        # the first citation call of the hop, after the first search (TRAVERSING.md is read before it)
+        i_hop = next((i for i, c in enumerate(calls) if i >= i_fetch and any(hop_calls([c]))), None)
+        limits = {STEP_DOCS[0]: i_fetch, STEP_DOCS[1]: i_hop}
         missing = []
         for doc in STEP_DOCS:
             i_doc = first(calls, lambda c, doc=doc: reads(c, doc))
-            limit = i_fetch if doc == STEP_DOCS[0] else None
+            limit = limits.get(doc)
             if i_doc is None or (limit is not None and i_doc > limit) or calls[i_doc][0] > turn_s:
                 missing.append(doc)
         r.row(label, not missing, f"not read in time: {missing}")
@@ -748,8 +753,11 @@ def record_rows(r, record, pj, partial, hypothesis=None, known_answer=None):
            or [bare(g) for g in (a.get("serves_goals") or [])] != [goal_name]]
     r.row(labels[1], (not bad) if mine or not partial else None, f"{len(bad)} artifacts: {bad[:4]}")
 
-    index = [a for n, a in mine.items() if re.search(r"_corpus_index_v\d+$", n)
-             and not any(bare(x.get("supersedes", "")) == n for x in mine.values())]
+    # an artifact a later version of the run supersedes (RECORD.md, `_v<N>`); `supersedes` is a
+    # list of addresses, or one
+    replaced = {bare(s) for x in mine.values() for s in
+                (x.get("supersedes") if isinstance(x.get("supersedes"), list) else [x.get("supersedes") or ""])}
+    index = [a for n, a in mine.items() if re.search(r"_corpus_index_v\d+$", n) and n not in replaced]
     ix = index[-1] if index else None
     inputs = [bare(x) for x in ((ix or {}).get("inputs") or [])]
 
@@ -795,7 +803,7 @@ def record_rows(r, record, pj, partial, hypothesis=None, known_answer=None):
     addresses = {address_of(row.get("address")) for row in rows} - {None}
     if rows and not unlinked and addresses != set(inputs):
         problems.append(f"`sources` addresses differ from `inputs`: {sorted(addresses ^ set(inputs))[:3]}")
-    own_sources = {n for n in mine if is_source(n, mine[n], short)}
+    own_sources = {n for n in mine if is_source(n, mine[n], short) and n not in replaced}
     if own_sources - set(inputs):
         problems.append(f"sources this run published missing from `inputs`: {sorted(own_sources - set(inputs))[:3]}")
     if any(str(a.get("created", "")) > str(ix.get("created", "")) for a in mine.values()):

@@ -56,6 +56,10 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
   and their gates, and ends with a summary, PASSED or FAILED, and the judged rows to read. The
   per-turn prompt files give way to the relay, and the QA folder is installed with
   `make deploy-local`.
+- **Step 4 reads `TRAVERSING.md` in full before the first citation call**, as step 6 reads
+  `CURATING.md` before the review table; the line under step 4's link says what the hop is for,
+  and `TRAVERSING.md`, "Running the hop", says how it is read. `rehearsal/check_run.py` checks the
+  read before the first citation call.
 - **The hop is read from a citation index, and a publisher's notice is respected.** "Running the
   hop" in `reference/TRAVERSING.md` reads each origin's references and citers from a citation index,
   and every review-table row beyond the origins names the link that reached it; a mirror's copy

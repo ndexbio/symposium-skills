@@ -7,11 +7,14 @@ community is the one named in the run's facts. The approval words are "Approve a
 
 ## The community (goal-chooser dialog at `curate_data.output`)
 The new community named in the run's facts, on the Symposium data server on this machine
-(http://127.0.0.1:8790; its server-level user is `qametabroot`, already set up here). Its admin
-handle is `qa_gate`, who runs the gate; its member handle is `qa_member`, who publishes.
+(http://127.0.0.1:8790; its server-level user is `qametabroot`, already set up here), founded
+with the two handles below, both joined on this machine.
+
+## The publishing handle (which handle publishes)
+`qa_member`, the community's member. Every submission is published as `qa_member`.
 
 ## The gate
-It runs on this machine, as `qa_gate`.
+`qa_gate`, the community's admin, runs the gate on this machine. It never publishes.
 
 ## The goal short name
 The default the session proposes.
