@@ -4,6 +4,7 @@
 #   make test                  the shipped script's own self-test, the skill's own tests
 #                              (tests/test_skill.py, which read SKILL.md and reference/), the
 #                              completeness check's tests (tests/test_check_stages.py), the
+#                              closing message's tests (tests/test_closing.py), the
 #                              memory guard's tests (tests/test_run_limited.py, which run stand-in
 #                              scripts under scripts/run_limited.py), and the rehearsal driver's
 #                              held.py tests (rehearsal/driver/test_held.py, which run stand-in
@@ -47,6 +48,7 @@ test: $(VENV)/installed
 	@$(PYTHON) scripts/qcrsc.py selftest
 	@$(PYTHON) tests/test_skill.py
 	@$(PYTHON) -I tests/test_check_stages.py
+	@$(PYTHON) -I tests/test_closing.py
 	@$(PYTHON) -I tests/test_run_limited.py
 	@$(PYTHON) -I rehearsal/driver/test_held.py
 

@@ -8,6 +8,9 @@ user made, keyed by **what it decides**, in the order it came up. Question numbe
 IDs (P1, P19, ...) belong to that one session; a new run numbers things differently, so match on
 the meaning and give the answer in the right-hand column.
 
+Each answer makes sense on its own, without its row's "What it decides": the session is sent
+the answer, never the row.
+
 The relay, `answer.py`, answers each stop from this file, the stop asked and only that stop.
 Where a run asks something not listed here, it takes the run's recommendation and marks the
 question `UNLISTED`; the rehearsal's summary lists each one. The communities are the ones named in
@@ -50,11 +53,12 @@ the run's facts. The approval words are "Approve and publish".
 | A7 | Which merges to apply | Merge-candidate window 5 ppm and 0.1 min; apply none |
 | A8 | Blank filter | Solvent blanks, sample/blank mean ratio at least 5, with the sample mean taken over all 324 linked samples, against the 33 solvent blanks |
 | A9 | Prevalence filter | Detected in at least 20% of samples in at least one CD surgery group |
+| A9b | Isotope and in-source-fragment rows | Remove none. The only feature-removal filters are the blank filter (A8) and the prevalence filter (A9) |
 | A10 | Normalization | Sum (TIC) over the retained features, scaled to the median, with rCLR as a sensitivity check. No internal-standard normalization |
 | A11 | Zero handling | Replace zeros with half the feature's minimum positive value, taken per feature over all 324 linked samples, before log2 |
-| A11b | How the baseline and over-time comparisons are tested | Baseline: a Welch t-test per feature, surgery vs none, on the first-visit samples. Over time: a per-feature mixed model fitted with statsmodels MixedLM (REML), log2 abundance ~ surgery x month (month continuous, all 193 CD samples), random intercept per subject, Wald z tests. Benjamini-Hochberg within the retained family for each term |
+| A11b | How the baseline and over-time comparisons are tested | Baseline: a Welch t-test per feature, surgery vs none, on the CD samples at month 0 only (71: 32 surgery, 39 none). Over time: a per-feature mixed model fitted with statsmodels MixedLM (REML), log2 abundance ~ surgery x month (month continuous, all 193 CD samples), random intercept per subject, Wald z tests. Neither model has covariates; an adjusted model is a sensitivity analysis only. Benjamini-Hochberg within the retained family for each term |
 | A12 | Adjust for time since surgery | Ask whether it is needed and available; on hearing why it is not an ordinary covariate: skip it |
-| A13 | Removed features flagged for review | Add back those removed by the prevalence filter only. Those removed by the blank filter stay out. Contaminants and additives are not added back |
+| A13 | Removed features flagged for review | Of the removed features flagged for review, add back only those removed by the prevalence filter alone, testable in CD and not contaminants or additives. Every other removed feature stays out |
 | A14 | Unclassified annotations list | Fine as it is |
 | A15 | Which technical next steps to run | Presence/absence models, and stratifying by surgery type. Not the within-person analysis of the three people who changed status |
 | A16 | Merge the added-back features into the primary family | Yes |
@@ -79,6 +83,7 @@ the run's facts. The approval words are "Approve and publish".
 | I4 | Feature scope | Limit to features with MS/MS |
 | I5 | Adjusted or unadjusted first | Lead with unadjusted; check adjusted for anything highlighted |
 | I6 | Areas to leave out of the scan | None |
+| I6b | Whether a paper found is this study's own publication | PMC8047854 (Inflamm Bowel Dis 2021, doi 10.1093/ibd/izaa262) is this cohort's published study: cite it as the study's own publication, from its open full text. There is no PDF to upload |
 | I7 | Which patterns to pursue | Bile acids and their anatomy patterns, urobilinoids, the lipid patterns (lauroylcarnitine, N-acyl amides and the related lipid sets), and the **features-detected-per-sample pattern**. Not the PEG pattern, even if recommended |
 | I8 | Plate-adjusted over-time model | Run it |
 | I9 | Model separating ileal loss, colon loss and ostomy | Run it |

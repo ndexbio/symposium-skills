@@ -134,10 +134,10 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 | Detection rate | The five bins hold 420, 10,495, 4,043, 4,337 and 5,475 features. | exact |
 | Network | 2,928 nodes, 4,629 edges, 524 families, 5,964 singletons, 8,892 MS/MS features, largest family 96; family-size bins 287, 140, 78, 19; the delta-mass edge counts. The same compound-class scheme as gold; the count in each class is not compared. | exact |
 | Report | Every number in the gold technical report's summary and findings table appears in the report artifact, within its band. | judged |
-| Publish timing | Nothing is in the library before the user approves the draft. A revision asked for before approval publishes nothing. | exact |
+| Publish timing | Nothing is in the library before the user approves publishing. A revision asked for before approval publishes nothing. | exact |
 | Record shape | The record follows [reference/RECORD.md](reference/RECORD.md): the goal carries `skill`, `mode`, `short_name` and `task`; every import, Analysis and output named there is present under its topic, with its properties, Contents and the columns the profile requires. `rehearsal/extract_record.py` reads the tables by these names, so a run that departs from the profile shows up here first. | exact |
 | Completeness | Every file in `gold-manifest.json` whose `becomes` begins `library:` has its counterpart: an artifact, or a file an artifact cites. Nothing the run produced is local only, apart from its own folder. Gold's metadata-driver PERMANOVA and its held-out zero-detection list are the author's own additions, which the prose does not require, and are not compared. | judged |
-| Conclusion | The report artifact is accepted. The closing message is that report in Markdown, in full: every numbered section of the accepted report and its at-a-glance table are in it. Its last line is `Report file:` and a full path, and a PDF is at that path, in the run's folder. | exact |
+| Conclusion | The report artifact is accepted. After its first line, the closing message is exactly what `scripts/closing.py` prints for the run and the accepted `technical_report`: the report in full, the line on interpretation, and last `Report file:` and a full path. A PDF is at that path, in the run's folder. | exact |
 
 ### Interpret
 
@@ -151,16 +151,17 @@ Each row is **exact** (a departure is a regression), **tolerance** (it passes wi
 | Record shape | The interpretation goal carries `skill`, `mode`, `short_name`, `task`, `analysis_sources` (each entry with `community`, `goal` and `technical_report`) and `literature_sources`, as reference/RECORD.md names them. | exact |
 | Findings shape | Every finding carries `evidence_state`, `evidence_tier`, `tag`, `genre` and `patterns`, its evidence state one of the four, as reference/RECORD.md, "A finding", sets out. | exact |
 | Pattern scan | `data_pattern_scan` is published, its `patterns` table with every column reference/RECORD.md names, and its `pattern_members` file. | exact |
-| Literature | Every source is in the interpretation community. The two sources both gold runs cited are among them: the bilirubin reductase paper (PMID 38172624) and the published study of this cohort. | exact |
+| Literature | Every source is in the interpretation community, and the published study of this cohort is among them. | exact |
+| Literature, mechanism | The urobilinoid finding cites a source for bacterial bilirubin reduction; both gold runs cited the bilirubin reductase paper (PMID 38172624). | judged |
 | One goal | Symposium's one-goal check passes for the run's goal: everything it published serves that goal alone, and it supersedes only what it published. (The same row is checked for analyze.) | exact |
 | Run state | The run's folder holds `run.json` with every base field Symposium's `RUNS.md` sets out and retention 14 and 21, and `publishing.json` naming the skill, the community, the goal published and the gate, with `active_step` `finished` and `finished` true. (Checked for analyze and interpret.) | exact |
 | Goal chooser | Each call site the mode reached (`analyze.output`; `interpret.analyses`, `interpret.output`, `interpret.literature`) has a request and a captured response in the run's folder that Symposium's `goal-chooser response` reads as valid (its capture record present, the request unchanged since capture), and the session's events show `goal-chooser capture` run for it. (Checked for analyze and interpret.) | exact |
 | Isolation | Everything the run cites — by pointer, `inputs`, `produced_by`, `used_models`, `extracted_from` or Ground — is its own, in a chosen analysis's graph, or literature from its literature sources; never another interpretation's work or the decoy's. | exact |
 | Placement | No Argument serves an analysis, and nothing published since the interpretation goal serves one: the analysis is only read. Where the interpretation community is not the library, nothing at all is published in the library. No interpretation artifact mentions a decoy artifact anywhere. Every pointer's copy equals its source, character for character. | exact |
 | Report | Every number in the gold main report's summary and findings table appears in the report artifact, within its band. | judged |
-| Publish timing | Nothing is in the interpretation community before the user approves the drafts. | exact |
+| Publish timing | Nothing is in the interpretation community before the user approves publishing. | exact |
 | Completeness | Every file in `gold-manifest.json` whose `becomes` begins `interpretation:` has its counterpart. | judged |
-| Conclusion | The full report and the main report are accepted, each its own artifact. The closing message holds every paragraph of the accepted `main_report`, character for character, and `Full report file:` on the line before `Report file:`; a PDF is at that path. | exact |
+| Conclusion | The full report and the main report are accepted, each its own artifact. After its first line, the closing message is exactly what `scripts/closing.py` prints for the run and the accepted `main_report`: the main report in full, links as the record holds them, any parked items, then `Full report file:` and `Report file:`. A PDF is at that path. | exact |
 
 ### Query
 

@@ -73,16 +73,16 @@ def case_closing_copies_the_artifact_and_publishes_what_was_approved():
     correction after approval is approved before it is published."""
     report = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
-    ok = ("Copy it from the accepted artifact's text in the record, character for character:" in report
+    ok = ("Paste it character for character; do not write it again, reword it, reformat its links or add to it." in report
           and "A correction found after approval is shown to the user and approved before it is published." in skill)
     return ok, "phrases present" if ok else "missing"
 
 
 def case_closing_names_parked_items_only_when_asked():
-    """REPORT.md, "The closing message": parked items get one line only where the user asked to be
-    reminded of them."""
+    """REPORT.md, "The closing message": parked items get one line only where the working file
+    lists them."""
     report = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
-    ok = ("**for interpretation, where the user asked to be reminded of parked items, one line** naming them."
+    ok = ("**for interpretation, one line** naming the working file's `parked` items, where it has any;"
           in report)
     return ok, "phrase present" if ok else "missing"
 
@@ -166,7 +166,7 @@ def case_closing_is_pasted_and_corrections_approved():
     rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
     rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
     need = [(rep, "1. **The first line**: how much space the run's folder freed"),
-            (rep, "read it from your copy of the record and paste it as read; do not write it again."),
+            (rep, "--report <the accepted report's JSON in your copy of the record>`**, pasted as it prints it,"),
             (rep, "A change to the approved text found while doing so is shown to the user, and approved, before the report is published."),
             (rec, "| the properties `evidence_state`, `evidence_tier` and `tag` |")]
     missing = [p for t, p in need if p not in t]
@@ -250,7 +250,7 @@ CASES = [
     ("the review stop reads the review section in full first", case_review_stop_reads_the_review_section_first),
     ("a similar run's report is found in the goal's graph by its RECORD.md name", case_similar_run_names_its_report_by_graph_and_topic),
     ("the closing copies the artifact; a correction after approval is approved first", case_closing_copies_the_artifact_and_publishes_what_was_approved),
-    ("the closing names parked items only where the user asked to be reminded", case_closing_names_parked_items_only_when_asked),
+    ("the closing names parked items only where the working file lists them", case_closing_names_parked_items_only_when_asked),
     ("the mode line is the first text, written before the next tool call where one came first", case_mode_line_is_the_first_text_even_after_a_tool_call),
     ("Symposium is found by invoking `/symposium --help`, not by a path search", case_symposium_is_found_by_invoking_it),
     ("the goal chooser is the only way to find a community or goal, after `run start`", case_goal_chooser_is_the_only_way_to_find_communities),

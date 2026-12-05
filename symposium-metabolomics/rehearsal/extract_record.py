@@ -3,14 +3,16 @@
 
     extract_record.py --library <record dir> [--interpretation <record dir>]
                       [--files <dir>] [--run-dir <run files> ...] [--closing <reply.md> ...]
+                      [--approved <flag file> ...]
                       [--short-name <name>] [--events <turn01.jsonl> ...]
                       --out facts.json [--per-feature out.csv]
 
 `<record dir>` is a member's synced copy of a community's record: one JSON file per artifact.
 `--files` holds the files the record cites, fetched beforehand, each saved as
 `<artifact name>.<content name>` with any extension. `--run-json` is a mode's working file and
-`--closing` the session's last message for that mode, and `--events` its first turn's event
-stream, each given in the order analyze, interpret.
+`--closing` the session's last message for that mode, `--approved` the flag file the driver
+writes when the user approves publishing (its time is the approval's), and `--events` its first
+turn's event stream, each given in the order analyze, interpret.
 
 Which artifacts belong to a goal is Symposium's to say: Symposium's own commands, run as the
 agent runs them, compute every graph, goal listing and one-goal check this reads (`goals`,
@@ -31,6 +33,7 @@ Needs only the standard library.
 
 import argparse
 import csv
+import datetime
 import gzip
 import io
 import json
@@ -43,6 +46,8 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import extract_local as L  # noqa: E402  (the reducers are shared with the gold extractor)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+import closing as C  # noqa: E402  (the skill's own closing message, which the session pastes)
 
 csv.field_size_limit(sys.maxsize)
 HEX64 = re.compile(r"\b[0-9a-f]{64}\b")
@@ -459,23 +464,30 @@ FINDING_FIELDS = ("evidence_state", "evidence_tier", "tag", "genre", "patterns")
 
 
 def pointer_sources(o, names):
-    """The source a pointer names: in `import_method` by name in backticks or by an `@` link, or
-    in `inputs` (RECORD.md, "Pointers"); only names in `names` count."""
+    """The source a pointer names (RECORD.md, "Pointers"): first its link back, a Content whose
+    `location` is `<server>/v1/communities/<community>/artifacts/<name>`; then `inputs`; then the
+    names its `import_method` writes, linked or not. Only names in `names` count."""
     h = o.get("artifact") or {}
-    text = str(h.get("import_method", ""))
-    found = re.findall(r"`([A-Za-z0-9_\-]+)`", text) + re.findall(r"@([A-Za-z0-9_\-]+)", text)
+    found = [m for c in contents(o) for m in re.findall(r"/v1/communities/[^/]+/artifacts/([A-Za-z0-9_\-]+)",
+                                                         str(c.get("location", "")))]
     inputs = h.get("inputs") or []
     found += [str(i).lstrip("@") for i in (inputs if isinstance(inputs, list) else [inputs])]
+    found += re.findall(r"[A-Za-z0-9_\-]+", str(h.get("import_method", "")))
     return [n for n in dict.fromkeys(found) if n in names]
 
 
 def pointer_mismatch(o, s, files):
-    """Whether a pointer's copy differs from its source. A copied table is compared cell by cell,
+    """Whether a pointer's copy differs from its source. A copied table matches where every row is
+    a row of one of the tables the source holds as a property; else it is compared cell by cell,
     by `row_id`, with the source's stored file whose Content name begins with the copy's property
     name, or else with any one of the source's files it matches exactly; an embedded copy is
     compared line by line with the source."""
     copies = {k: rows for k in (o.get("artifact") or {}) for rows in embedded_tables(o, k)[:1]
               if k not in ("description", "import_method", "title", "name", "type")}
+    # a copy of rows of a table the source holds as a property: every row is one of that table's
+    held_tables = [rows for k in s.get("artifact", {}) for rows in embedded_tables(s, k)[:1]]
+    if copies and all(any(all(r in held for r in rows) for held in held_tables) for rows in copies.values()):
+        return 0
     sources = {}
     for c in contents(s):
         t = file_tables(s, files, c.get("name"))
@@ -522,59 +534,67 @@ def pattern_scan(arts):
             "members_file": "pattern_members_download" in names, "patterns": len(tables[0]) if tables else 0}
 
 
-def conclusion(arts, run_json, closing, main_only=False):
+def closing_difference(run_json, report, closing):
+    """None where the closing message, after its first line, is what the skill's closing.py
+    prints for this run and report (REPORT.md, "The closing message"); else the first difference."""
+    try:
+        expected = C.closing(json.loads(pathlib.Path(run_json).read_text(encoding="utf-8")), report)
+    except (OSError, ValueError) as e:
+        return f"closing.py: {e}"
+    lines = [x.rstrip() for x in pathlib.Path(closing).read_text(encoding="utf-8").splitlines()]
+    while lines and (not lines[-1] or lines[-1].startswith("[turns:")):
+        lines.pop()
+    while lines and not lines[0]:
+        lines.pop(0)
+    got = lines[1:]  # the first line is the space freed, which only the session knows
+    while got and not got[0]:
+        got.pop(0)
+    want = [x.rstrip() for x in expected.rstrip("\n").splitlines()]
+    for i, (g, w) in enumerate(zip(got, want)):
+        if g != w:
+            return {"line": i + 2, "expected": w[:160], "sent": g[:160]}
+    if len(got) != len(want):
+        return {"line": min(len(got), len(want)) + 2, "expected": (want[len(got)] if len(want) > len(got) else "(the end)")[:160],
+                "sent": (got[len(want)] if len(got) > len(want) else "(the end)")[:160]}
+    return None
+
+
+def conclusion(arts, run_json, closing, approved_flag, main_only=False):
     rep = [o for o in arts if "report" in o["artifact"].get("name", "") and o["artifact"].get("created")]
-    pdf, approved = None, None
+    pdf = None
     if run_json and pathlib.Path(run_json).is_file():
         rj = json.loads(pathlib.Path(run_json).read_text(encoding="utf-8"))
         pdf = rj.get("report_pdf")
-        approved = rj.get("draft_approved_at")
-    last = ""
-    if closing and pathlib.Path(closing).is_file():
-        lines = [x.strip() for x in pathlib.Path(closing).read_text(encoding="utf-8").splitlines()
-                 if x.strip() and not x.startswith("[turns:")]
-        last = lines[-1] if lines else ""
-    created = sorted(str(o["artifact"].get("created")) for o in arts if o["artifact"].get("created"))
-    # REPORT.md 2.4: the closing message is the report in full. Every numbered section of the
-    # accepted report, and its at-a-glance table, must appear in it (an interpretation's full
-    # report appendix, lettered, is not in the main report and is not required)
+    # the user approved publishing when the driver wrote its flag file
+    approved = (datetime.datetime.fromtimestamp(pathlib.Path(approved_flag).stat().st_mtime, datetime.timezone.utc)
+                if approved_flag and pathlib.Path(approved_flag).is_file() else None)
+    created = sorted(datetime.datetime.fromisoformat(str(o["artifact"]["created"]).replace("Z", "+00:00"))
+                     for o in arts if o["artifact"].get("created"))
     if main_only:
         # interpret: the full report is `report` and the main report its own artifact,
-        # `main_report` (RECORD.md); the closing message copies the main report's text
+        # `main_report` (RECORD.md); the closing message carries the main report
         main = [o for o in rep if "_main_report_v" in o["artifact"].get("name", "")]
-        full = [o for o in rep if o not in main]
-        rep = full if main else []
-        texts = [o["artifact"] for o in main if isinstance(o["artifact"].get("text"), str)]
+        rep = [o for o in rep if o not in main] if main else []
+        texts = [o["artifact"] for o in main]
     else:
-        texts = [o["artifact"] for o in rep if isinstance(o["artifact"].get("text"), str)]
+        texts = [o["artifact"] for o in rep if "_technical_report_v" in o["artifact"].get("name", "")]
     latest = max(texts, key=lambda a: str(a.get("created")), default=None)
-    missing = None
-    if latest and closing and pathlib.Path(closing).is_file():
-        body = pathlib.Path(closing).read_text(encoding="utf-8")
-        if main_only:
-            # every paragraph of the accepted main report is in the message, character for
-            # character (REPORT.md, "The closing message", part 2)
-            flat = " ".join(body.split())
-            paras = [" ".join(p.split()) for p in re.split(r"\n\s*\n", latest["text"]) if p.strip()]
-            missing = [p[:80] for p in paras if p not in flat]
-        else:
-            heads = [h.strip() for h in re.findall(r"^#{1,4} +(.+)$", latest["text"], re.M)]
-            need = [h for h in heads if re.match(r"\d+\.\s", h) or h.lower() == "at a glance"]
-            missing = [h for h in need if h not in body]
+    sent = bool(closing and pathlib.Path(closing).is_file())
+    difference = ("no accepted report" if not latest else "no closing message" if not sent
+                  else "no run.json" if not (run_json and pathlib.Path(run_json).is_file())
+                  else closing_difference(run_json, latest, closing))
     return (
         {
             "report_accepted": bool(rep),
             "report_pdf": pdf,
             "report_pdf_exists": bool(pdf and (pathlib.Path(pdf).is_file() or
                                               (pathlib.Path(run_json).parent / pathlib.Path(pdf).name).is_file())),
-            "closing_last_line": last[:200],
-            "closing_last_line_ok": bool(pdf) and last.replace("`", "") == f"Report file: {pdf}",
-            "closing_missing_sections": missing,
+            "closing_difference": difference,
         },
         {
-            "draft_approved_at": approved,
-            "first_accepted": created[0] if created else None,
-            "published_before_approval": None if not approved else sum(c < str(approved) for c in created),
+            "publish_approved_at": approved.isoformat() if approved else None,
+            "first_accepted": created[0].isoformat() if created else None,
+            "published_before_approval": None if not approved else sum(c < approved for c in created),
         },
     )
 
@@ -688,6 +708,8 @@ def main():
     ap.add_argument("--run-dir", action="append", default=[],
                     help="a run's folder files (run.json, publishing.json, goal-chooser files, the PDF); analyze's first")
     ap.add_argument("--closing", action="append", default=[])
+    ap.add_argument("--approved", action="append", default=[],
+                    help="the driver's flag file, written when the user approved publishing; analyze's first")
     ap.add_argument("--short-name", default="")
     ap.add_argument("--interpretation-goal", help="the interpret goal to check, where the community holds several")
     ap.add_argument("--analysis-goal", action="append", default=[],
@@ -762,7 +784,8 @@ def main():
             if best is None or key > best:
                 pf, best = tab, key
     run_json = [str(pathlib.Path(d) / "run.json") for d in a.run_dir]
-    c1, t1 = conclusion(lib, run_json[0] if run_json else None, a.closing[0] if a.closing else None)
+    c1, t1 = conclusion(lib, run_json[0] if run_json else None, a.closing[0] if a.closing else None,
+                        a.approved[0] if a.approved else None)
     analyze = {
         "inputs": inputs(lib),
         "procedures": [o["artifact"]["name"] for o in lib if o["artifact"].get("type") == "Analysis"] or None,
@@ -887,7 +910,8 @@ def main():
         # in a shared community the record holds other runs too: this run is its goal's graph
         igraph = [itp_names[n] for n in sorted(mine_names) if n in itp_names] if igname else itp
         args = [o for o in mine if o["artifact"].get("type") == "Argument"]
-        c2, t2 = conclusion(mine, run_json[1] if len(run_json) > 1 else None, a.closing[1] if len(a.closing) > 1 else None, main_only=True)
+        c2, t2 = conclusion(mine, run_json[1] if len(run_json) > 1 else None, a.closing[1] if len(a.closing) > 1 else None,
+                            a.approved[1] if len(a.approved) > 1 else None, main_only=True)
         facts["interpret"] = {
             "findings": [{"name": o["artifact"]["name"], "title": o["artifact"].get("title"),
                           "claim": next((x.get("claim") for x in o.get("objects", []) if x.get("name") == o["artifact"].get("primary_assertion")), None),

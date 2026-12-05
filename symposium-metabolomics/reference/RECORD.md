@@ -58,17 +58,18 @@ hand-off note and the report.
 
 ### Imports
 
-One Data artifact per input the analysis used, topic `input_<key>`:
+One Data artifact per input the analysis used, topic `input_<key>`. Those marked *always* are
+imported by every analysis, unless the approved reuse table reuses them:
 
 | Key | Input |
 |---|---|
-| `feature_table` | the task's quantification table, all features |
-| `msms_spectra` | the consensus MS/MS spectra |
-| `network_pairs` | the network's filtered pairs list |
+| `feature_table` | the task's quantification table, all features; *always* |
+| `msms_spectra` | the consensus MS/MS spectra, the task's MGF; *always* |
+| `network_pairs` | the network's filtered pairs list, where the task has a network |
 | `library_hits` | the task's library annotations, where used |
 | `gap_fill` | the gap-fill report, where used |
 | `rt_bounds` | the per-sample retention-time bounds, where used |
-| `task_parameters` | the task's status page: workflow, version, parameters |
+| `task_parameters` | the task's status page: workflow, version, parameters; *always* |
 | `<user file key>` | each file the user supplied, keyed by what it holds: `sample_metadata`, `curated_annotations`, `run_order`, `clinical_metadata` |
 
 ### Stages
@@ -162,7 +163,9 @@ literature cache. A Ground cites the pointer's copy, because a Ground cites only
 A pointer adds three things to the artifact it is:
 
 1. **The content a finding needs, copied word for word** — the rows, or the passages — by script,
-   and compared with the source before submitting.
+   and compared with the source before submitting. A pointer copies a table's rows or a source's
+   passages, never a report's text: a number a report states is copied from the table the report
+   links it to.
 2. **A link back:** a `download` Content, not groundable, whose `location` is the source artifact
    at its data-server location, `<server>/v1/communities/<community>/artifacts/<artifact name>`,
    with how a reader with read access to that community fetches it; or, for a table in the same

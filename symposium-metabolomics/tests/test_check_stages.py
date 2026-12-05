@@ -1,5 +1,6 @@
-"""Tests of scripts/check_stages.py: it passes a run whose artifacts hold every stage RECORD.md
-names, and names each stage, table, file and section citation that is missing.
+"""Tests of scripts/check_stages.py: it passes a run whose artifacts hold every always-imported
+input and every stage RECORD.md names, and names each input, stage, table, file and section
+citation that is missing.
 
     python3 -I tests/test_check_stages.py
 
@@ -18,13 +19,17 @@ SKILL = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL / "scripts"))
 import check_stages  # noqa: E402
 
-STAGES = check_stages.stage_table((SKILL / "reference" / "RECORD.md").read_text(encoding="utf-8"))
+RECORD_MD = (SKILL / "reference" / "RECORD.md").read_text(encoding="utf-8")
+STAGES = check_stages.stage_table(RECORD_MD)
+IMPORTS = check_stages.always_imports(RECORD_MD)
 PREFIX = "qa_member_analyst_study"
 
 
 def artifacts():
-    """A whole analysis: per stage, its Analysis citing a real section, and its Data."""
-    out = {}
+    """A whole analysis: each always-imported input, and per stage its Analysis citing a real
+    section, and its Data."""
+    out = {f"input_{k}": {"artifact": {"name": f"qa_member_importer_study_input_{k}_v1", "type": "Data"}}
+           for k in IMPORTS}
     for stage, (tables, files) in STAGES.items():
         out[f"analysis_{stage}"] = {"artifact": {
             "name": f"{PREFIX}_analysis_{stage}_v1", "type": "Analysis",
@@ -90,6 +95,24 @@ def case_a_reused_stage_is_not_looked_for():
     return code == 0, out
 
 
+def case_a_missing_import_is_named():
+    arts = artifacts()
+    del arts["input_msms_spectra"]
+    code, out = run_check(arts)
+    return code == 1 and "input_msms_spectra: the import of an input every analysis imports" in out, out
+
+
+def case_a_reused_input_is_not_looked_for():
+    arts = artifacts()
+    del arts["input_msms_spectra"]
+    code, out = run_check(arts, reused=["input_msms_spectra"])
+    return code == 0, out
+
+
+def case_the_always_imported_inputs_are_read_from_record_md():
+    return IMPORTS == ["feature_table", "msms_spectra", "task_parameters"], IMPORTS
+
+
 def case_the_stage_table_is_read_from_record_md():
     ok = ("multivariate" in STAGES and STAGES["detection_rate"] == (["bins", "cumulative"], ["per_feature"])
           and not any(s.startswith("followup") for s in STAGES))
@@ -102,6 +125,9 @@ CASES = [
     ("a missing table and a missing file are named", case_a_missing_table_and_file_are_named),
     ("each procedure cites a section ANALYZE.md has", case_a_procedure_must_cite_a_real_section),
     ("a reused stage is not looked for", case_a_reused_stage_is_not_looked_for),
+    ("a missing always-imported input is named", case_a_missing_import_is_named),
+    ("a reused input is not looked for", case_a_reused_input_is_not_looked_for),
+    ("the always-imported inputs are read from RECORD.md", case_the_always_imported_inputs_are_read_from_record_md),
     ("the stage table is read from RECORD.md, follow-ups left out", case_the_stage_table_is_read_from_record_md),
 ]
 

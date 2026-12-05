@@ -239,7 +239,7 @@ step_check_analyze() {
   sync "$lib"
   python3 "$here/fetch_files.py" --record "$(record "$lib")" --out "$d/files" --user-context "$lib/$member" | tee -a "$R/log" | tail -1
   python3 "$reh/extract_record.py" --library "$(record "$lib")" --files "$d/files" --run-dir "$d/rundir" \
-    --closing "$(closing "analyze-$name")" --events "$d/turn01.jsonl" $(turns_flag --analyze-turns "analyze-$name") \
+    --closing "$(closing "analyze-$name")" --approved "$d/approved" --events "$d/turn01.jsonl" $(turns_flag --analyze-turns "analyze-$name") \
     --short-name "$(pub "analyze-$name" goal_short_name_default)" --out "$d/facts.json" --per-feature "$d/per-feature.csv" \
     >> "$R/log" 2>&1 || fail "extract_record.py on analyze-$name"
   python3 "$reh/compare.py" "$d/facts.json" --per-feature "$d/per-feature.csv" --mode analyze > "$d/compare.txt" 2>&1; rc=$?
@@ -282,7 +282,7 @@ check_interpretation() {  # run, interpretation community, its goal (for a share
   python3 "$reh/extract_record.py" --library "$(record "$lib")" --interpretation "$(record "$c")" \
     ${goal:+--interpretation-goal "$goal"} --analysis-goal "$(pub "analyze-$name" published_goal_name)" \
     --files "$d/allfiles" --run-dir "$a/rundir" --run-dir "$d/rundir" \
-    --closing "$(closing "analyze-$name")" --closing "$(closing "$run")" \
+    --closing "$(closing "analyze-$name")" --closing "$(closing "$run")" --approved "$a/approved" --approved "$d/approved" \
     --events "$a/turn01.jsonl" --events "$d/turn01.jsonl" \
     $(turns_flag --analyze-turns "analyze-$name") $(turns_flag --interpret-turns "$run") \
     --short-name "$(pub "analyze-$name" goal_short_name_default)" --out "$d/facts.json" --per-feature "$d/per-feature.csv" \

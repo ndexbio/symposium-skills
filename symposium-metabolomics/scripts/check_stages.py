@@ -3,11 +3,13 @@
     python3 -I <skill>/scripts/check_stages.py <run folder> [--reused <stage> ...]
 
 Reads every artifact JSON in `<run folder>/artifacts/` and checks it against the stage table of
-reference/RECORD.md ("Stages"): for each stage, an Analysis with topic `analysis_<stage>` and its
+reference/RECORD.md: each input its Imports table marks *always*, as an import with topic
+`input_<key>`; and ("Stages") for each stage, an Analysis with topic `analysis_<stage>` and its
 Data with topic `data_<stage>`, holding each table the row names (as a property and its `<table>_csv`
 Content) and each file (a `<file>_download` Content). Each Analysis's `procedure` names the section of
 reference/ANALYZE.md it carried out, as `ANALYZE.md, "<heading>"`, with a heading that is there.
-A stage the approved reuse table reuses is named with --reused and is not looked for.
+A stage or input the approved reuse table reuses is named with --reused (`<stage>`, `input_<key>`)
+and is not looked for.
 
 Prints `complete`, exit 0; or each thing missing, one per line, exit 1. Standard library only.
 """
@@ -45,6 +47,13 @@ def stage_table(record_md: str) -> dict[str, tuple[list[str], list[str]]]:
     return stages
 
 
+def always_imports(record_md: str) -> list[str]:
+    """RECORD.md's "Imports" table: the keys of the inputs marked *always*."""
+    section = record_md.split("### Imports", 1)[1].split("\n### ", 1)[0]
+    return [m.group(1) for line in section.splitlines()
+            if (m := re.match(r"\|\s*`([a-z_]+)`\s*\|.*\*always\*", line))]
+
+
 def headings(analyze_md: str) -> set[str]:
     """ANALYZE.md's headings, as written, without their leading marks."""
     found, fenced = set(), False
@@ -66,7 +75,8 @@ def by_topic(artifacts: list[dict], topic: str) -> dict | None:
 
 
 def check(run: Path, reused: set[str]) -> list[str]:
-    stages = stage_table((REFERENCE / "RECORD.md").read_text(encoding="utf-8"))
+    record_md = (REFERENCE / "RECORD.md").read_text(encoding="utf-8")
+    stages = stage_table(record_md)
     titles = headings((REFERENCE / "ANALYZE.md").read_text(encoding="utf-8"))
     folder = run / "artifacts"
     if not folder.is_dir():
@@ -77,7 +87,9 @@ def check(run: Path, reused: set[str]) -> list[str]:
             artifacts.append(json.loads(f.read_text(encoding="utf-8")))
         except (OSError, ValueError) as e:
             return [f"{f.name} is not readable JSON: {e}"]
-    missing = []
+    missing = [f"input_{key}: the import of an input every analysis imports"
+               for key in always_imports(record_md)
+               if f"input_{key}" not in reused and not by_topic(artifacts, f"input_{key}")]
     for stage, (tables, files) in stages.items():
         if stage in reused:
             continue
@@ -111,7 +123,8 @@ def check(run: Path, reused: set[str]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("run", type=Path, help="the run's folder")
-    ap.add_argument("--reused", nargs="*", default=[], help="stages the approved reuse table reuses")
+    ap.add_argument("--reused", nargs="*", default=[],
+                    help="stages (<stage>) and inputs (input_<key>) the approved reuse table reuses")
     a = ap.parse_args(argv)
     missing = check(a.run, set(a.reused))
     if missing:

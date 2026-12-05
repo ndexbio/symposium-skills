@@ -215,8 +215,10 @@ interpret run also publishes through Symposium's `publishing` commands. What is 
   decides; for analyze, the reuse table as approved; for interpret, its `analysis_sources` and
   `literature_sources`, and the patterns with their state; the time the user approved the draft,
   in UTC, as `draft_approved_at`, written before anything else is done on that approval; every stop
-  the memory guard made, as `memory_guard_stops` ([On scripts](#on-scripts)); and, once it is built, the report file's full path as
-  `report_pdf`. Its `status` is one of `intake`, `analysis`, `draft`, `publishing`, `closed`.
+  the memory guard made, as `memory_guard_stops` ([On scripts](#on-scripts)); for interpret, the
+  items the user parked, as `parked`; and, once it is built, the report file's full path as
+  `report_pdf`, and for interpret the full report file's as `full_report_pdf`. Its `status` is
+  one of `intake`, `analysis`, `draft`, `publishing`, `closed`.
 - **`publishing.json`** is written by Symposium's `publishing` commands; the skill reads it with
   `/symposium publishing status --skill symposium-metabolomics`.
 - **The run's folder holds** its goal-chooser files, fetched copies, the tables, figures and code
@@ -403,6 +405,9 @@ implementation should not be rewritten each time; [reference/ANALYZE.md, "Batch 
 says when it runs. [scripts/check_stages.py](scripts/check_stages.py) checks, before the draft
 report, that every stage has written what it publishes
 ([reference/ANALYZE.md, "Stages"](reference/ANALYZE.md#stages)).
+[scripts/closing.py](scripts/closing.py) prints the closing message after its first line, from
+the accepted report and the working file
+([reference/REPORT.md, "The closing message"](reference/REPORT.md#24-the-closing-message)).
 
 **Run every script through the memory guard**, from the run's folder:
 `python3 -I <skill>/scripts/run_limited.py <script> <args…>`, never directly. It stops a script,

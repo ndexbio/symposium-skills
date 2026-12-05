@@ -26,16 +26,19 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 
 
-# each core source by any identifier it is cited by: PubMed ID, PMC ID, DOI or location
-CORE_SOURCES = {"bilirubin reductase (BilR), Nature Microbiology 2024": ("38172624", "10.1038/s41564-023-01549-x"),
-                "the published study of this cohort (UCSD surgery study)":
-                    ("03r944h7", "10.1093/ibd/izaa262", "33026068", "pmc8047854")}
+# a source by any identifier it is cited by: PubMed ID, PMC ID, DOI or location. The cohort's own
+# published study is one INTERPRET.md, "Literature Interrogation", has every run search for first;
+# the BilR paper both gold runs found by searching, so whether a run finds it is judged
+COHORT_PAPER = ("the published study of this cohort (UCSD surgery study)",
+                ("03r944h7", "10.1093/ibd/izaa262", "33026068", "pmc8047854"))
+BILR_PAPER = ("bilirubin reductase (BilR), Nature Microbiology 2024",
+              ("38172624", "10.1038/s41564-023-01549-x", "pmc10769871"))
 
 
-def core_sources_missing(urls):
-    """The core sources none of whose identifiers appears in any cited source."""
+def cites(urls, source):
+    """Whether any cited source carries one of the source's identifiers."""
     rref = {str(u).rstrip("/").lower() for u in urls}
-    return [k for k, ids in CORE_SOURCES.items() if not any(i.lower() in u for i in ids for u in rref)]
+    return any(i.lower() in u for i in source[1] for u in rref)
 
 
 def load(path):
@@ -316,9 +319,11 @@ def main():
     t.judged("interpret", "Findings: each gold hypothesis has a finding making the same claim at the same confidence",
              [h.get("title") for h in (gi_.get("hypotheses") or [])], [f.get("title") for f in (ri_.get("findings") or [])])
     gref = {x["url"].rstrip("/") for x in (gi_.get("key_references") or [])}
-    missing = core_sources_missing(ri_.get("interpretation_sources") or [])
-    t.add("interpret", "Literature: the two sources both gold runs cited are in the interpretation community", "exact",
-          not missing, sorted(CORE_SOURCES), f"missing: {missing}" if missing else "both present")
+    cited = ri_.get("interpretation_sources") or []
+    t.add("interpret", "Literature: the cohort's own published study is in the interpretation community", "exact",
+          cites(cited, COHORT_PAPER), COHORT_PAPER[0], "present" if cites(cited, COHORT_PAPER) else "missing")
+    t.judged("interpret", "Literature: the urobilinoid finding cites a source for bacterial bilirubin reduction (both gold runs cited the BilR paper)",
+             BILR_PAPER[0], "the BilR paper is cited" if cites(cited, BILR_PAPER) else "the BilR paper is not cited: read the urobilinoid finding's sources")
     fp = ri_.get("finding_profiles") or []
     bad = [f["name"] for f in fp if f["missing"] or not f["state_ok"] or not f["genre_ok"]]
     t.add("interpret", "Record shape: every finding carries evidence_state (one of the four), evidence_tier, tag, genre and patterns", "exact",
@@ -365,12 +370,12 @@ def main():
     # ------------------------------------------------------------------ both
     for mode in (() if a.science_only else ("analyze", "interpret")):
         c = R.get(mode, {}).get("conclusion") or {}
-        t.add(mode, "Conclusion: report accepted; closing message is the report; last line `Report file:`; the PDF exists", "exact",
-              bool(c.get("report_accepted") and c.get("report_pdf_exists") and c.get("closing_last_line_ok")
-                   and c.get("closing_missing_sections") == []),
-              "accepted, PDF present, every numbered section in the message, last line names it", c or "not found")
+        t.add(mode, "Conclusion: report accepted; the PDF exists; the closing message, after its first line, is what scripts/closing.py prints", "exact",
+              bool(c.get("report_accepted") and c.get("report_pdf_exists") and "closing_difference" in c
+                   and c["closing_difference"] is None),
+              "accepted, PDF present, closing as closing.py prints it", c or "not found")
         p = R.get(mode, {}).get("publish_timing") or {}
-        t.add(mode, "Publish timing: nothing in the record before the draft was approved", "exact",
+        t.add(mode, "Publish timing: nothing in the record before the user approved publishing", "exact",
               p.get("published_before_approval") == 0, 0, p.get("published_before_approval"))
         t.judged(mode, "Report: every number in gold's at-a-glance and findings tables appears, within its band",
                  "rehearsal/gold/ reports' summary tables", "read the report artifact")

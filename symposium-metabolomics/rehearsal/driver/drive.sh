@@ -43,8 +43,9 @@ if [ -f "$dir/session-id" ] && pgrep -f "claude -p .*$(cat "$dir/session-id")" >
 fi
 cp "$prompt" "$dir/turn$n.prompt.md"
 model=${MODEL:-claude-sonnet-5-5}
-# the approval to publish is a turn of its own; from it on, publishing is expected
-grep -qi 'approve and publish' "$prompt" && touch "$dir/approved"
+# the approval to publish is a turn of its own; from it on, publishing is expected. The flag is
+# written once, so its time is the first approval's, which the publish-timing check reads
+grep -qi 'approve and publish' "$prompt" && [ ! -e "$dir/approved" ] && touch "$dir/approved"
 # the session leads a process group of its own, so the watcher and held.py can stop it whole
 python3 -c 'import os,sys; os.setpgrp(); os.execvp(sys.argv[1], sys.argv[1:])' \
   claude -p "$@" --model "$model" --allowedTools Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch NotebookEdit --permission-mode acceptEdits --output-format stream-json --verbose < "$prompt" > "$dir/turn$n.jsonl" 2> "$dir/turn$n.stderr" &

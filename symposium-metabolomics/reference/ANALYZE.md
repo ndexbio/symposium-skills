@@ -23,12 +23,14 @@ reason.
 
 Each stage ends by writing what it publishes, its Analysis and its outputs as
 [RECORD.md, "Stages"](RECORD.md#stages) fixes them, as artifact JSON in the run folder's
-`artifacts/`; nothing there is published before approval. Each Analysis's `procedure` names the
+`artifacts/`, and each input is written there as its import ([RECORD.md, "Imports"](RECORD.md#imports))
+once it is fetched; nothing there is published before approval. Each Analysis's `procedure` names the
 section it carried out, as `ANALYZE.md, "<heading>"`, and states the parameters that section sets,
 such as the detection-rate bin edges. Before the draft report, run
-`python3 -I <skill>/scripts/check_stages.py <run folder>`, with `--reused <stage> ...` for the
-stages the approved reuse table reuses. It prints `complete`, or each thing missing: carry out
-each missing stage, reading its section first, and run it again until it prints `complete`.
+`python3 -I <skill>/scripts/check_stages.py <run folder>`, with `--reused` naming each stage
+(`<stage>`) and input (`input_<key>`) the approved reuse table reuses. It prints `complete`, or each
+thing missing: carry out each missing stage, reading its section first, or fetch and import each
+missing input, and run it again until it prints `complete`.
 
 - [General Decision Framework](#1-general-decision-framework): read first; it applies to every stage.
 - [Dataset and Experimental Design Assessment](#2-dataset-and-experimental-design-assessment)
@@ -445,7 +447,7 @@ For each standard, list every M+0 feature whose m/z is within the ppm tolerance 
 * **Detection:** number of samples with a detected peak, by sample type (study samples, pooled QCs, blanks).  
 * **RT behavior:** RT of the standard across injection order, its range, and any trend or batch step (an RT drift is a common reason for a split).  
 * **Area behavior:** peak area across injection order, and the CV in the pooled QCs and in the study samples.  
-* **If split:** make a mirror plot of the rows' MS/MS (if available), an extracted-ion chromatogram overlay in samples where each row was detected, and a table showing which samples fall into which row (the review-sheet layout of [Present and ask](#394-present-and-ask)).
+* **If split:** make a mirror plot of the rows' MS/MS, from the consensus MGF, where both rows have MS/MS, an extracted-ion chromatogram overlay in samples where each row was detected, and a table showing which samples fall into which row (the review-sheet layout of [Present and ask](#394-present-and-ask)).
 
 ### 3.8.4 What a split means
 
@@ -482,7 +484,7 @@ Sample co-detection (how many samples two features share) is deliberately **not*
 
 ### 3.9.2 Evidence for each pair
 
-1. **MS/MS mirror plot and cosine** (consensus spectra; cosine on peaks above 1% of the base peak, fragment tolerance 0.02 Da, precursor region removed). Default: cosine 0.7 or higher supports "same compound". Flag spectra with fewer than 5 peaks or near-equal peak intensities as **noise-like**: their cosine is not informative and does not veto a merge.  
+1. **MS/MS mirror plot and cosine**, for every pair with MS/MS on both rows, from the task's consensus spectra: fetch its MGF (`specms`, [GNPS2-FILES.md](GNPS2-FILES.md#files-the-analysis-needs-for-internal-standards-and-feature-merges)) and import it as `msms_spectra` ([RECORD.md, "Imports"](RECORD.md#imports)). Cosine on peaks above 1% of the base peak, fragment tolerance 0.02 Da, precursor region removed. Default: cosine 0.7 or higher supports "same compound". Flag spectra with fewer than 5 peaks or near-equal peak intensities as **noise-like**: their cosine is not informative and does not veto a merge.  
 2. **Extracted-ion chromatogram overlay** of the pair m/z. Use a sample where both features are detected (not gap-filled) if one exists; otherwise show each feature in a sample where it was detected. A **single peak whose apex shifts between injections** points to an alignment split. **Two partly resolved peaks in one injection**, with a dip between the apexes, point to two compounds (for example isomers): do not merge.  
 3. **Library annotation of both rows** (name, library, cosine; from the library search table). The same name supports a merge. **Different names** mean do not merge. One or no annotation is noted.  
 4. **Internal-standard context** ([Internal standards](#38-internal-standards)), if a standard in that RT region was split.

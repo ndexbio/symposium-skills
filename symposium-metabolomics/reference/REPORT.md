@@ -167,7 +167,7 @@ It is published after the user has approved the draft and after everything it li
 5. Sync, and read the accepted report from the record, and for interpretation the accepted main report. It carries the time it was accepted; the draft does not.
 6. Build the report file ([The report file](#23-the-report-file)), from the accepted report.
 7. Run `/symposium publishing finish --skill symposium-metabolomics --publisher-handle <handle>`, which checks the run's goal and closes its publishing; stop the gate if this run started it.
-8. Record the file's full path in the working file as `report_pdf`, and only then mark the run finished, with `/symposium run finish --skill symposium-metabolomics`.
+8. Record the file's full path in the working file as `report_pdf`, and for interpretation the full report file's as `full_report_pdf`, and only then mark the run finished, with `/symposium run finish --skill symposium-metabolomics`.
 9. Reduce the run's folder to what a later sitting needs: `run.json`, `publishing.json`, the goal-chooser files and the report file. Everything else in it — fetched inputs, working tables and figures, files staged for upload, drafts — is held by the record or at its source once the report is accepted. Remove it, and keep the amount freed for the closing message. Where anything the report links to is not yet accepted, remove nothing.
 10. Send the closing message ([The closing message](#24-the-closing-message)).
 
@@ -204,9 +204,12 @@ Put a **source block** on the first page: the date the report was accepted, the 
 The closing message is the report. It is its own message, sent after every step of [The order](#22-the-order) is done, and holds these parts, in this order, and nothing else:
 
 1. **The first line**: how much space the run's folder freed ([The order](#22-the-order), step 9); nothing comes between it and the report.
-2. **The report, in full, as Markdown** the user reads directly, in the message itself, outside any code block: the accepted report's text, every section, section for section. Copy it from the accepted artifact's text in the record, character for character: read it from your copy of the record and paste it as read; do not write it again. For interpretation, the main report: the accepted `main_report` artifact's text. Each figure is shown where the text names it, with its "How to read this figure" line. Never shorten it, whatever its length; never summarize a section, refer to a draft shown earlier, or offer to paste the rest: the message is the report, even when a draft of it was shown before.
-3. **For analyze, one line** saying that interpretation is available on request; **for interpretation, where the user asked to be reminded of parked items, one line** naming them.
-4. **The last line**: `Report file: <the file's full path>`, written whole, the way the host platform spells it, so the user can copy it. For interpretation, the line before it is `Full report file: <the file's full path>`.
+2. **The output of `python3 -I <skill>/scripts/closing.py <run folder> --report <the accepted report's JSON in your copy of the record>`**, pasted as it prints it, in the message itself, outside any code block. For analyze, the report is the accepted `technical_report`. For interpretation, the main report: the accepted `main_report` artifact's text. The script prints, in this order:
+   * **the report, in full, as Markdown** the user reads directly: the accepted artifact's text, every section, its links as the record holds them;
+   * **for analyze, one line** saying that interpretation is available on request; **for interpretation, one line** naming the working file's `parked` items, where it has any;
+   * **the last line**: `Report file: <the file's full path>`, from the working file's `report_pdf`; for interpretation, the line before it is `Full report file: <the file's full path>`, from `full_report_pdf`.
+
+   Paste it character for character; do not write it again, reword it, reformat its links or add to it. Never shorten it, whatever its length; never summarize a section, refer to a draft shown earlier, or offer to paste the rest: the message is the report, even when a draft of it was shown before. Where the script names something missing, supply it as [The order](#22-the-order) says and run it again.
 
 How publishing went — the gate's decisions, the goal check, the gate stopped, the run's state — is not part of the closing message; where the user asks, it is answered in a message of its own.
 

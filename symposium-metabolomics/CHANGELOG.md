@@ -42,6 +42,27 @@ frontmatter, as `metadata.version`. The repository's
   section it carried out and the parameters that section sets; `scripts/check_stages.py` checks
   them against RECORD.md's stage table and names each stage, table, file or citation missing.
   `make test` runs its tests (`tests/test_check_stages.py`).
+- **Every analysis imports the task's consensus MS/MS spectra.** The feature-merge evidence takes
+  its mirror plots and cosines from the task's MGF, imported as `msms_spectra`; RECORD.md's Imports
+  table marks the feature table, the MGF and the task parameters as imported by every analysis,
+  each written to `artifacts/` once fetched, and `scripts/check_stages.py` names any that is missing.
+- **A pointer never copies a report's text.** A number a report states is copied from the table the
+  report links it to (RECORD.md, "Pointers").
+- **The closing message is printed by `scripts/closing.py`.** After the line on the space freed,
+  the mode pastes its output unchanged: the accepted report's text, links as the record holds them;
+  the line on interpretation, or the parked items; and the report files' paths. The working file
+  records the full report's path as `full_report_pdf`, and parked items as `parked`, one name per
+  item. `make test` runs its tests (`tests/test_closing.py`).
+- **The rehearsal checks against what the user did, not what the session recorded.** Publish timing
+  compares the record with the time the user first said "Approve and publish", which `drive.sh`
+  records once; the closing message is compared line for line with `closing.py`'s output.
+  `answers.md` states the baseline as the month-0 samples, no covariates in either model, no
+  isotope or in-source-fragment filter, and the add-back as the flagged features the prevalence
+  filter alone removed; each answer makes sense without its row's label. It confirms that the
+  paper this cohort was published in is the study's own publication. The literature row requires
+  that paper; whether the BilR paper is cited is judged. A pointer's source is read from its link
+  back, and a copy of rows of a table the source holds as a property matches. The query prompts
+  name their communities as Symposium communities.
 - **A failed check no longer stops the rehearsal.** `check_analyze`, `check_interpret`,
   `check_shared` and the two queries' checks each record their failing rows, and the steps after
   them run; the summary lists every failing row by check, and the rehearsal ends FAILED. A session

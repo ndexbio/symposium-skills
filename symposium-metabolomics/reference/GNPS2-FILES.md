@@ -110,7 +110,7 @@ The analysis uses these for the internal-standard check ([ANALYZE.md, "Internal 
 | the analysis needs | Source (table above) | Check before use |
 | :---- | :---- | :---- |
 | m/z, RT, `FWHM`, `isotope` (keep `M+0`), `has_ms2`, sample areas | `quantificationdownload` (`aligned_features.csv`) | Use all features. Sample columns end in `.mzML Peak area`. |
-| Consensus MS/MS spectra for the mirror plots | `specms` (`aligned_features_filled.mgf`), or `get_eb_features_msms` (max 200 row IDs per call) | Match on `FEATURE_ID` = quant `row ID`. Use only features with `has_ms2` true. |
+| Consensus MS/MS spectra for the mirror plots | `specms` (`aligned_features_filled.mgf`), always fetched whole and imported as `msms_spectra`; `get_eb_features_msms` is for looking up a few spectra, never the source of the merge evidence | Match on `FEATURE_ID` = quant `row ID`. Use only features with `has_ms2` true. |
 | Chromatograms for the overlays | `get_eb_xics` (one m/z, several samples, or several row IDs on one sample) | The trace follows the m/z window, not one feature: two features with the same m/z give the same trace. Mark each feature's RT on it. |
 | Library annotation names for both rows | `featurelibrarysearchresults` | `NAME` is the annotation; `query_scan` = quant `row ID`; report the library (`library_filename`) and cosine. Features with no row are unannotated. |
 | Which cells were gap-filled | `featuregapfillreport` (`gap_fill_report.tsv`) | The report lists **only filled cells** (`was_detected` is false for all of them in the test task); a detected value is a nonzero area that is not in this list. Optional: use it to choose an XIC sample where a feature was truly detected. |
