@@ -211,12 +211,17 @@ step_preflight() {
   result preflight PASS "every requirement in place"
 }
 
+empty_qa() {  # the QA folder, emptied but for its Python environment: nothing an earlier run left
+  case "$qa" in "$HOME"/dev/qa-?*) ;; *) fail "the QA folder $qa is not under $HOME/dev/qa-*; not emptying it" ;; esac
+  mkdir -p "$qa" && find "$qa" -mindepth 1 -maxdepth 1 ! -name .venv -exec rm -rf {} +
+}
+
 step_deploy() {
   local h repo
   for h in $homes; do rm -rf "$h"; mkdir -p "$h"; : > "$h/.rehearsal"; done
   # only the skills under test, each installed from a fresh build, as a user installs a release; the
   # curation skill builds the corpus an evaluation reads
-  rm -rf "$qa/.claude/skills"
+  empty_qa
   for repo in "$skill_repo" "$corpus_repo"; do
     make -C "$repo" --no-print-directory deploy-local SKILLS="$qa/.claude/skills" >> "$R/log" 2>&1 \
       || fail "make deploy-local of $repo into $qa"
@@ -235,7 +240,7 @@ step_summary() { :; }
 about() {  # what each step does, with its estimate
   case $1 in
     preflight) echo "check what the rehearsal needs" ;;
-    deploy) echo "clean both skills' run folders; install fresh builds of both in the QA folder $qa with make deploy-local" ;;
+    deploy) echo "clean both skills' run folders; empty the QA folder $qa but for its .venv; install fresh builds of both there with make deploy-local" ;;
     corpus_1) echo "the rehearsal corpus into a new community $corpus, with the curation skill (about \$6–9, at most 6 turns)" ;;
     eval_1) echo "evaluate the hypothesis against it into a new community $ev (about \$5–7, at most 8 turns)" ;;
     eval_2) echo "the same evaluation into $ev: it must stop at the similar evaluation (about \$0.50, at most 4 turns)" ;;

@@ -10,9 +10,11 @@ for an evaluation and "Approve and publish" for a corpus run.
 
 - **The community:** the new corpus community named in the run's facts, on the Symposium data
   server on this machine (http://127.0.0.1:8790; its server-level user is `qametabroot`, already
-  set up here). Its admin handle is `qa_gate`, who runs the gate; its member handle is
-  `qa_member`, who publishes. The gate runs on this machine, as `qa_gate`. Use the default goal
-  short name.
+  set up here), founded with the two handles below, both joined on this machine. Use the default
+  goal short name.
+- **The publishing handle (which handle publishes):** `qa_member`, the community's member. Every
+  submission is published as `qa_member`.
+- **The gate:** `qa_gate`, the community's admin, runs the gate on this machine. It never publishes.
 - **The facets:** right as shown.
 - **The scale:** 4 origins, 12 sources.
 - **A retracted or corrected work:** keep it in the corpus, carrying its status.
@@ -24,8 +26,8 @@ for an evaluation and "Approve and publish" for a corpus run.
 - **The corpus skill:** the default, `symposium-curate-data`.
 - **The corpus goals:** the one research goal in the corpus community named in the run's facts.
 - **The eval community:** the new eval community named in the run's facts, on the data server on
-  this machine (its server-level user is `qametabroot`). Its admin handle is `evaladmin`, who runs
-  the gate. The gate runs on this machine, as `evaladmin`. Use the default goal short name.
+  this machine (its server-level user is `qametabroot`). Use the default goal short name.
+- **The eval gate:** `evaladmin`, the eval community's admin, runs the gate on this machine.
 - **An earlier evaluation to build on:** none.
 - **The roster:** the defaults, all to invite. The approving turn says, in these words: "I approve
   the roster."

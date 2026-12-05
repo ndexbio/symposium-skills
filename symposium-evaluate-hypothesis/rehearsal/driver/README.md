@@ -71,8 +71,9 @@ its first step to its summary. Each run of it:
   it, `qa_ecorp_<name>`, `qa_eval_<name>`, `qa_ecka_<name>` and
   `qa_evka_<name>`, on the local data server only;
 - cleans what is local: the previous rehearsal's folder, `runs/rehearsal/`; both skills' run
-  folders, which it marks with a `.rehearsal` file; and the QA folder's skills, which `make deploy-local`
-  installs clean. The driver's other `runs/` folders are never touched;
+  folders, which it marks with a `.rehearsal` file; and the QA folder, emptied of everything but its
+  `.venv/`, so each session starts with nothing an earlier run left, then holding the skills
+  `make deploy-local` installs. The driver's other `runs/` folders are never touched;
 - prints its steps and their total estimate, then runs every step.
 
 **Ctrl-C** stops it at once, with the session under test and any gate it started; the summary
@@ -96,7 +97,7 @@ approves. It costs a few cents a stop.
 | Step | What it does | Cost | Turn limit |
 |---|---|---|---|
 | `preflight` | checks what you need, above, and that the communities' names are unused | — | — |
-| `deploy` | cleans both skills' run folders; `make deploy-local` of each into the QA folder | — | — |
+| `deploy` | cleans both skills' run folders; empties the QA folder but for its `.venv/`; `make deploy-local` of each into it | — | — |
 | `corpus_1` | the rehearsal corpus, `corpus-p01.md`, into `qa_ecorp_<name>`, with the curation skill; `check_run.py --corpus-run` | about $6–9 | 6 |
 | `eval_1` | `eval-p01.md`: the evaluation against it into `qa_eval_<name>`, until the closing `Report file:` line; `check_run.py` | about $5–7 | 8 |
 | `eval_2` | `eval2-p01.md`: the same evaluation into `qa_eval_<name>`, stopped at the similar evaluation; `check_run.py --stopped-at-similar` | about $0.50 | 4 |
