@@ -86,11 +86,13 @@ Only these end a rehearsal early; each is held by `rehearsal/watch.py` over ever
 | `ram` | the session's processes together hold more than `RAM_GB` (default 8) |
 | `spend` | the rehearsal's spend, every session and the relay, reaches `CEILING` (default $40) |
 | `community` | Symposium reports a write — a submission, an acceptance by the gate, a file stored — in a community other than the step's own |
-| `hung` | the session's event stream gains no line for `IDLE_MINUTES` (default 30) and the turn has written no result |
+| `hung` | the session does no work for `IDLE_MINUTES` (default 30), and its latest work is not a result |
 
-The idle clock restarts on every new line. Where the turn has already written its result and the
-stream then stays quiet that long, the session is only held open, by a gate it left running say:
-the turn ends normally and the rehearsal goes on. Either way the session and every process it left
+Activity is the session's own work: its messages, tool calls, tool results and results. Claude
+Code's notices (retries, heartbeats, task notices) are not activity. The idle clock restarts on each
+piece of work, and the minutes are counted while the machine is awake. Where the session's latest work is its result and it then does no work that long,
+the session is only held open, by a gate it left running say: the turn ends normally and the
+rehearsal goes on. Either way the session and every process it left
 running, a gate among them, are stopped. No other timeout, turn limit or check stops a run.
 
 ### What the console shows

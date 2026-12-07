@@ -208,8 +208,9 @@ The check runs where the eval community already exists; a community the run foun
 
 The call site `hyp_eval.prior` runs in every run, whether or not the similar-evaluation stop found
 one. It runs after the similar-evaluation check, as the intake order sets out. Its `user_provided` holds the evaluation chosen at that stop, where one was, so its capture
-confirms the choice; otherwise the user may name an earlier evaluation in another community. Where
-the user names none, the response captures no community:
+confirms the choice; otherwise its dialog offers the earlier evaluations `capture` lists and waits
+for the user's choice, none among them. Where the user chooses none, the response captures no
+community:
 
 ```json
 {"call_site": "hyp_eval.prior", "purpose": "an earlier evaluation to build on",

@@ -39,7 +39,7 @@ any skill.
   `answers.md` by `answer.py`, a question it does not list marked `UNLISTED`. Only four hard stops
   end it early (`rehearsal/watch.py`): the session's
   memory, the spend ceiling, a write Symposium reports in a community other than the step's own,
-  and a turn hung with no result for 30 minutes. When each step ends, `check_run.py` judges what the
+  and a session that does no work for 30 minutes while its latest work is not a result. When each step ends, `check_run.py` judges what the
   run produced, by meaning, at the skill's milestones; the summary lists every check, PASS, FAIL or
   NOT REACHED, gives one verdict, and on FAIL an agent's root cause and focused fix for each
   failure.

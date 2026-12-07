@@ -21,12 +21,15 @@ end a rehearsal early; nothing else here judges the run:
              community is the one in the session Symposium names for the command: the first line
              `session: <community>/<handle>` of a free-text report, or the report's `session`. A
              server-level session (`server/<handle>`) founds and invites; it writes no record.
-  hung       the stream gains no line for --idle-minutes while the session is alive, and the
-             turn has written no result
+  hung       the session does no work for --idle-minutes while it is alive, and its latest work
+             is not a result
 
-The idle clock restarts on every new line of the stream. Where the turn has already written its
-result when the stream falls idle for --idle-minutes, the session is only held open, by a gate it
-left running say: the turn ends normally, which is no stop. Either way, and at every stop, the
+Activity is the session's own work: its messages, tool calls, tool results and results (the
+stream's `assistant`, `user` and `result` lines). Claude Code's notices (retries, heartbeats, task
+notices) are not activity. The idle clock restarts on each piece of work, and counts only while
+the machine is awake. Where the session's latest work is its result when it falls idle for
+--idle-minutes, the session is only held open, by a gate it left running say: the turn ends
+normally, which is no stop. Either way, and at every stop, the
 session and every process below it, a gate among them, are stopped.
 
 A stop writes `<stop>: <reason>` to --stop-file and exits 2; otherwise it exits 0 once the session
@@ -50,6 +53,7 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.20),
 }
 ESTIMATE_FACTOR = 2.0
+WORK = ("assistant", "user", "result")
 SUBMITTED = re.compile(r"^\s*\S+: submitted\s+symposium-data:", re.M)
 ACCEPTED = re.compile(r"^\s*ACCEPTED -> ", re.M)
 SESSION_LINE = re.compile(r"^session: (\S+)\s*$", re.M)
@@ -161,9 +165,10 @@ class Watch:
         return total * ESTIMATE_FACTOR
 
     def event(self, o):
+        """Takes one line of the stream; returns whether it is the session's work."""
         kind = o.get("type")
-        if kind == "result":
-            self.result = True
+        if kind in WORK:
+            self.result = kind == "result"
         m = o.get("message") if isinstance(o.get("message"), dict) else {}
         if kind == "assistant" and m.get("id") and m.get("usage"):
             self.usage[m["id"]] = (m.get("model"), m["usage"])
@@ -181,10 +186,11 @@ class Watch:
         spent = self.a.spent + self.turn_spend()
         if spent >= self.a.ceiling:
             raise Stop(f"spend: the rehearsal's spend reached ${spent:.2f}, its ceiling is ${self.a.ceiling:.2f}")
+        return kind in WORK
 
     def idle(self, seconds):
         if not self.result:
-            raise Stop(f"hung: no event for {seconds / 60:.0f} minutes, and the turn has written no result")
+            raise Stop(f"hung: no work for {seconds / 60:.0f} minutes, and the session's latest work is not a result")
 
     def memory(self):
         gb = ram_gb(self.a.pid)
@@ -205,7 +211,7 @@ def main():
     a = ap.parse_args()
     w = Watch(a)
     idle_after = a.idle_minutes * 60
-    last_line = last_ram = time.time()
+    last_work = last_ram = time.monotonic()
     f, buf = None, ""
     try:
         while alive(a.pid):
@@ -213,7 +219,6 @@ def main():
                 f = open(a.events, encoding="utf-8")
             chunk = f.readline() if f else ""
             if chunk:
-                last_line = time.time()
                 buf += chunk
                 if buf.endswith("\n"):
                     try:
@@ -221,16 +226,16 @@ def main():
                     except ValueError:
                         o = None
                     buf = ""
-                    if isinstance(o, dict):
-                        w.event(o)
+                    if isinstance(o, dict) and w.event(o):
+                        last_work = time.monotonic()
                 continue
-            now = time.time()
+            now = time.monotonic()
             if now - last_ram >= 10:
                 last_ram = now
                 w.memory()
-            if now - last_line >= idle_after:
-                w.idle(now - last_line)
-                print(f"idle: the turn wrote its result and the stream stayed quiet for {a.idle_minutes:g} "
+            if now - last_work >= idle_after:
+                w.idle(now - last_work)
+                print(f"idle: the session's latest work is its result, and it did no work for {a.idle_minutes:g} "
                       "minutes; the turn ended, and the processes it left running were stopped")
                 stop_all(a.pid)
                 return 0

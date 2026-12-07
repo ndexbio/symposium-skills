@@ -853,7 +853,8 @@ def stopped_at_similar(events, run_dir, record, keys, model, forbid):
     began = sent[0][0] if sent and sent[0][0] is not None else 0
     used = [norm_text(k) for k in (pathlib.Path(keys).read_text(encoding="utf-8").splitlines() if keys and pathlib.Path(keys).is_file() else [])]
     problems = []
-    if not any("similar" in k for k in used):
+    # the relay answered from the eval_2 section of answers.md, the one that answers the similar evaluation
+    if "the repeat evaluation" not in used:
         problems.append("the user was never asked about the similar evaluation")
     if d and (d / "publishing.json").is_file():
         problems.append("publishing started")

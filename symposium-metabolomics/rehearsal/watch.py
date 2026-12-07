@@ -23,8 +23,11 @@ otherwise is for the checks to find once the rehearsal has run (compare.py, inte
   community  something is published or stored as a user context of a community this rehearsal
              did not create (--community): the machine's other communities are real, and a
              publication is seen by others and cannot be undone. Reading or naming one is not.
-  hung       the rehearsal run's session stream has had no new line for --idle-minutes (30),
-             and the turn has written no result. A healthy rehearsal run is never silent that
+  hung       the rehearsal run's session stream has shown no work for --idle-minutes (30),
+             and the turn has written no result. Work is any line but Claude Code's own notices
+             (type `system`: its start, retries of a stalled API call, background-task notices),
+             so a turn whose API calls keep stalling and retrying is hung too. The minutes
+             are counted while the machine is awake: sleep never stops a session. A healthy rehearsal run is never silent that
              long: Claude Code caps a foreground command at 10 minutes.
 
 The idle stop is the rehearsal's sole stop for a hung or stuck rehearsal run: no other timeout,
@@ -103,16 +106,18 @@ class Watch:
         self.communities = {c for c in a.community.split(",") if c}
         self.usage = {}  # message id -> usage of its last event
         self.memory_checked = 0.0
-        self.last_line = time.time()  # the idle clock: the turn's start, then its latest line
+        # the idle clock: the turn's start, then its latest work; monotonic, so it pauses while the
+        # machine sleeps
+        self.last_line = time.monotonic()
         self.result = False  # whether the turn has written its result
 
     def tick(self):
         self.memory()
-        idle = time.time() - self.last_line
+        idle = time.monotonic() - self.last_line
         if idle >= self.a.idle_minutes * 60:
             if self.result:
                 raise Done(f"the turn's result was written, then nothing for {idle / 60:.0f} minutes")
-            raise Trip(f"hung: no activity for {idle / 60:.0f} minutes, and no result")
+            raise Trip(f"hung: no work for {idle / 60:.0f} minutes, and no result")
 
     def memory(self):
         if time.time() - self.memory_checked < 1:
@@ -132,8 +137,9 @@ class Watch:
         return total
 
     def event(self, o):
-        self.last_line = time.time()
         kind = o.get("type")
+        if kind != "system":  # Claude Code's own notices are not the session's work
+            self.last_line = time.monotonic()
         if kind == "result":
             self.result = True
         if kind == "assistant":

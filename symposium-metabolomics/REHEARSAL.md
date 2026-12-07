@@ -221,7 +221,7 @@ at a hard stop:
 | memory | the machine's free memory falls below 7%, under the skill's own memory guard's 10% |
 | spend | the run has spent its budget, about twice its estimate (`rehearse.sh`, `budget`) |
 | community | something is published or stored in a community the rehearsal did not create: the machine's other communities are real, and a publication cannot be undone. Reading or naming one is not a stop. |
-| hung | the rehearsal run's session stream is silent for 30 minutes, and the turn has written no result. The rehearsal's sole stop for a hung or stuck rehearsal run; it watches only the session's stream, never a gate or other process the session starts. Silent that long after its result, the turn just ends, and what the session left running, a gate included, is stopped ([driver README](rehearsal/driver/README.md#the-idle-stop)). |
+| hung | the rehearsal run's session stream shows no work for 30 minutes, and the turn has written no result; Claude Code's own notices, such as retries of a stalled API call, are not work, and the minutes are counted while the machine is awake. The rehearsal's sole stop for a hung or stuck rehearsal run; it watches only the session's stream, never a gate or other process the session starts. Silent that long after its result, the turn just ends, and what the session left running, a gate included, is stopped ([driver README](rehearsal/driver/README.md#the-idle-stop)). |
 
 ```sh
 python3 rehearsal/watch.py --events <turn.jsonl> --pid <claude pid> \

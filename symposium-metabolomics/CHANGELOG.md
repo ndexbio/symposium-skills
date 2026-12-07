@@ -86,7 +86,8 @@ frontmatter, as `metadata.version`. The repository's
 - **Only a hard stop ends a rehearsal early.** `rehearsal/watch.py` stops a session for low
   memory, for a run that has spent its budget (about twice its estimate), for publishing into
   a community the rehearsal did not create, or for a rehearsal run hung: its session's stream
-  silent for 30 minutes with no result. That idle stop is the sole stop for a hung or stuck
+  showing no work for 30 minutes with no result, Claude Code's own notices, such as API retries,
+  not counting as work, and the minutes counted while the machine is awake. That idle stop is the sole stop for a hung or stuck
   rehearsal run, and watches the session's stream only, never the gate it runs; silent that long
   after its result, the turn just ends, and what it left running, a gate included, is stopped;
   whether a session touched the repository or ran on

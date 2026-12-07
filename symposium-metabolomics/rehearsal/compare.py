@@ -211,7 +211,8 @@ def conclusion(t, c, R):
     t.cond(c, "the report PDF is at the path run.json names", bool(k.get("report_pdf_exists")),
            True, k.get("report_pdf_exists"))
     t.cond(c, "the closing message, after its first line, is what scripts/closing.py prints (canonical form)",
-           k.get("closing_difference") is None, "the same", k.get("closing_difference") if "closing_difference" in k else None)
+           k.get("closing_difference") is None, "the same",
+           None if "closing_difference" not in k else k["closing_difference"] or "the same")
 
 
 def analyze_checks(t, G, R, a):

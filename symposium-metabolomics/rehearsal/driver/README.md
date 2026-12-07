@@ -174,8 +174,11 @@ machine that made them; what a rehearsal reads from them is in `rehearsal/` as f
 
 The watcher's idle stop is the rehearsal's sole stop for a hung or stuck rehearsal run; no other
 timeout, turn limit, duration limit or activity check exists. It watches only the event stream of
-the rehearsal run's session, restarting its clock on every new line, and never the processes the
-session starts, the gate among them.
+the rehearsal run's session, restarting its clock on every line of the session's work, and never
+the processes the session starts, the gate among them. Work is any line but Claude Code's own
+notices (type `system`: its start, retries of a stalled API call, background-task notices), so a
+turn whose API calls keep stalling and retrying is hung too. The minutes are counted while the
+machine is awake, so a machine that sleeps never stops a session.
 
 - **The stop:** the stream silent for 30 minutes (`IDLE_MINUTES`) while the rehearsal run's
   session is alive. With no result yet, the rehearsal run is hung: a hard stop, and the rehearsal
