@@ -357,7 +357,7 @@ Then four places, each drawn as a review display:
 4. **Corpus coverage**, only where no source in the corpus runs the test that a claim the
    hypothesis stands on needs — continue, revise the claims, or cancel.
 
-Everything else runs through.
+Past the inputs, everything else runs through.
 
 ## On scripts
 

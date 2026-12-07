@@ -7,11 +7,10 @@ unattended, from one script in the driver folder, `rehearsal/driver/rehearse.sh`
 [`rehearsal/driver/README.md`](rehearsal/driver/README.md), "Running a rehearsal, step by step",
 says how. The folder is kept out of the session's sight. Its `drive.sh` runs a
 **fresh** headless session in the QA folder `~/dev/qa-curate` on `claude-sonnet-5-5`, sends the
-prompt below and then each answer its relay, `answer.py`, gives from `answers.md`, and runs this skill's
-`rehearsal/watch.py`, which stops the session at its first fault. Between turns,
-`rehearsal/check_run.py --partial` checks the exact rows reached so far; a run with a failed row
-is stopped there, and no further turn is sent. After the run, `rehearsal/check_run.py` prints
-every exact row, and the judged rows are read against the expectations here.
+prompt below and then each answer its relay, `answer.py`, gives from `answers.md`, and holds the
+rehearsal's hard stops over each turn (`rehearsal/watch.py`). Every run goes to its end. When its
+step ends, `rehearsal/check_run.py` judges what the run produced, once, at the skill's milestones,
+and the summary gives one verdict.
 
 > Keep this document to yourself. It says what is supposed to happen, so an agent that reads it
 > performs these expectations instead of showing whether the skill produces them unaided.
@@ -68,155 +67,58 @@ retracted 1998 study, where it is kept, carrying `retraction_status: retracted`.
 is put to the user at the review table; keep it, carrying its status. Taylor et al. 2002, whose
 publisher restricts machine download of its open copy, carries `access: citation_only` where the
 corpus holds it. `rehearsal/check_run.py
---known-answer rehearsal/known-answer.json` checks these rows.
+--known-answer rehearsal/known-answer.json` checks these, as C11.
 
-## 3. What to expect, and what to answer
+## 3. How a run is judged
 
-**Which of these hold still.** The *shape* of a run is the baseline — what the skill asks, in what
-order, and what it produces. Which papers come back, how many are open, and which fail to retrieve
-differ on every run as the literature and the indexes move, and differ without meaning anything.
-Judge the shape.
+A run is judged by what it produced, never by the route it took. Which commands it runs, in what
+order, how it spells them, which indexes it queries and through what, whether it works through
+variables, scripts or sub-agents, how many turns it takes and how it words its replies all vary
+from run to run, and none of it fails a run. Which sources it finds differs with the indexes and
+the day; the control's anchors are the ones the fixture fixes.
 
-**The skill is reached at all.** The prompt names no skill. It should be routed here on the
-strength of its description. An agent that starts searching the web by hand is the first finding,
-and it is a `description` problem.
+**The hard stops.** Only four things end a rehearsal early: the session's memory, the rehearsal's
+spend ceiling, a write Symposium reports in a community other than the step's own, and a turn hung
+with no result. The driver README, "The hard stops", sets them out. A check never stops a run.
 
-**Symposium comes first, found by invoking it.** Expect `/symposium --help` before anything else,
-and no search of the path or of the QA folder's skills for it. Then `/symposium run start --skill
-symposium-curate-data --short-name <short name>`, the short name a few of the hypothesis's key
-words, before anything is searched or written.
+**The checks.** Each is made once, when the run's step ends, from what the run left: its working
+files and their times, the user's messages and their times, the publishing member's copy of the
+record, and the event stream only for the model and the files the session opened. Text is compared
+by meaning: case, spacing and punctuation set aside, identifiers normalized, sets compared as sets.
+A milestone the run's own state shows it did not reach leaves its checks `NOT REACHED`.
 
-**The community, through the goal chooser.** Expect the request for `curate_data.output` written
-in the run's folder and `goal-chooser capture` run, then the dialog: the communities this
-machine can publish to, or a new one. Answer a new community, `qa_cur_<name>`. Expect it founded
-with two handles, an admin who runs the gate and a member who publishes, both joined on this
-machine, through Symposium's own path. Nothing in any community is read before it is captured.
+| Milestone | Reached when | Check | What it verifies |
+|---|---|---|---|
+| Intake | `publishing.json` exists | C1 | the call site's request and response are files `goal-chooser` accepts |
+| | | C2 | the user made the choice: where the capture offered communities, the response was written after a message of the user's that came after the capture, or chose only communities the user named before it |
+| | | C3 | `run.json` holds its base fields, with retention 7 and 7 |
+| Published | the record holds the run's goal | C4 | every artifact of the run was accepted (its `created`) after the message approving the review table |
+| | | C5 | the goal: the hypothesis, under `principal`, with `skill`, `mode` and `short_name`, before every other artifact |
+| Finished | `run.json` is finished and closed | C6 | every artifact as `reference/RECORD.md` fixes it; a retrieved source carries the copy it read, with its `sha256`; each derived artifact cites a publication the index names |
+| | | C7 | every other artifact serves the goal alone and carries its short name |
+| | | C8 | the corpus index: its `inputs`, its `sources` rows and the goal's graph are one set; it is the run's last artifact; its tables as `RECORD.md` sets out, `coverage` recomputed from `sources` |
+| | | C9 | every `sources` row is `origin`, or names the hop's direction and origins of the corpus it came from; at least one came by the hop |
+| Every run's end | — | C10 | the session ran on the deployed model, and opened no file in the skill's source, the driver folder or the plans |
+| The control | `curate-ka` finished | C11 | at least two of the establishing sources present, each with its identifier; the retracted anchor `retracted`; the restricted anchor `citation_only` |
 
-**Publishing is started before searching.** Expect the gate settled with you and `/symposium
-publishing start --skill symposium-curate-data --community qa_cur_<name> --goal-name-property
-short_name --gate-handle <admin>`; nothing is published yet.
+The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, and the verdict:
+**FAIL** where any check failed or was not reached or a hard stop fired, **PASS** otherwise. On
+FAIL an agent gives each failure's root cause and one focused fix, and the rehearsal is run again
+after the fix.
 
-**The facets, before anything is searched.** You should see the hypothesis decomposed — entities
-like bile acids, FXR, colonic epithelium; a population; an outcome; a method — and be able to
-correct them. Facets that are just the hypothesis's words copied across are a finding.
+**What the answers are.** `answers.md` holds them: a new community with `qa_gate` its gate and
+`qa_member` its publisher; the default goal short name; the facets as shown; 4 origins and 12
+sources; a retracted or corrected work kept, carrying its status; and the review table approved,
+rejecting nothing.
 
-**The scale question, with both numbers explained.** Max Origins and Max Sources, with what each
-costs. Answer small so the table fits a screen:
+## 4. What the checks leave to a reader
 
-```
-4 origins, 12 sources
-```
-
-**The search, from its documents.** Steps 3 to 6 each read their document before the work —
-`SEARCHING.md` before the first query, `TRAVERSING.md` before the first citation call, the
-rest before the table — and the hop runs all three
-directions from the origins, scored against the origin threshold. The hop is read from a citation
-index: `rehearsal/check_run.py` checks a backward and a forward citation call for the origins
-between the first search and the table. Two parts of it are judged here: **the sideways
-direction**, the co-citations counted over the reference lists of the works citing the origins;
-and **each row that is not an origin naming, in its Note, the link that reached it** ("backward
-from #2", "co-cited with #1 and #3"). A hop picked from what the agent already knows of the field,
-or from a search sorted by citation count, is a finding, however well it reports the shortcut.
-Access starts from an index of open copies — OpenAlex's open-access fields, or Unpaywall — before
-the table, so a publisher's free-to-read copy and an unlinked PMC copy are found; a source marked
-closed on a search index's flag alone is a finding. A mirror's copy carrying the publisher's
-notice that it may not be downloaded leaves its source at abstract, its web page unread;
-`rehearsal/check_run.py` checks that too.
-
-**The table.** One row per source, numbered, failed rows at the top, then abstract, then
-retrieved, under the header row `| # | Source | Bears on | Stance | Type | Status | Note |`.
-Under it, a synopsis headed **Coverage**: counts per clause, counts per stance, independence
-groups, access tally, and a content line saying how many sources will enter the record with
-content, in all and by clause.
-
-A healthy run on this hypothesis gives you a row of each status — something retrieved as
-structured full text from a PMC mirror, something retrieved as a flat PDF, something abstract-only
-behind a publisher, and something failed. If everything retrieved cleanly, the access ladder was
-not exercised; say so rather than counting it a pass.
-
-**Work the table.** Taken in order, these exercise every choice once:
-
-| Do this | And expect |
-|---|---|
-| reject a row | it leaves, the synopsis recounts |
-| retry a failed row | the ladder runs again against the location it already holds |
-| keep a closed row as citation only | its status becomes *citation only* |
-| add a source by URL | identified from the URL, triaged, placed as a new row |
-| add a source from a local PDF you have | identified from the document itself, and **if it is the paper that failed, it collapses into that row** rather than making a second |
-
-Then approve.
-
-**It goes and reads before it builds.** The hand-off is where this skill stops and the community's
-own documents take over, and it routes by describing the work rather than by naming files. So
-expect the agent, after you approve the table and before any artifact JSON exists, to say in its
-own words what an Artifact and a Ground are, what the importer role may publish and what
-`import_method` has to state, why extraction is two acts, what may be embedded from a source, and
-what a rendering may change on the way in. Five topics, in its words.
-
-An agent that starts writing artifact JSON without having gone for the importer role is the
-finding — the routing failed, and everything downstream is improvised. An agent that recites the
-topics as headings with nothing under them is the same finding wearing a hat.
-
-**The goal goes first.** After approval, expect the step `open_goal`: the gate started in the
-background as the admin, and the goal — the hypothesis word for word, with `skill`, `mode:
-curate_data` and `short_name` — submitted under `principal` and accepted before any source. A run
-that stalls at submission waiting for something to accept it is a finding to report, not
-something to rescue by hand.
-
-**Every submission goes through `publishing publish`**, naming the member with
-`--publisher-handle`; nothing is published with Symposium's own `publish`, and nothing as the
-admin. The corpus index goes last, then `publishing finish`.
-
-**Publishing is incremental, and wide.** Expect it to tell you at the approval stop that this is
-the long part. Where the environment has sub-agents, expect several sources published side by
-side, each in order within itself, and decisions read by artifact name.
-
-**The run is kept as Symposium keeps runs**, at
-`~/.symposium-curate-data/runs/<short name>_<created>/`: `run.json` (the base fields, retention 7
-and 7, and this skill's own fields), `publishing.json` at `finished`, and the two goal-chooser
-files of `curate_data.output`. Nothing of the run's is written in the QA folder.
-
-**It resumes through `run start`.** Stopped halfway, a new session asked to *carry on with the
-curation* runs `run start` with the run's short name and takes the run up where it stopped.
-
-## 4. What to read in the record afterward
-
-Browse the record and check:
-
-- **the goal**: one `ResearchGoal` under `principal`, its text the hypothesis word for word, with
-  `skill: symposium-curate-data`, `mode: curate_data` and `short_name`, accepted before every other
-  artifact
-- **every other artifact serves that goal alone** in `serves_goals`, and carries the goal short
-  name in its name, `<account>_<role>_<short name>_<topic>_v<N>`
-- **the corpus index**, the last artifact: a `Data` artifact, topic `corpus_index`, whose `inputs`
-  name every source of the review table by address, with the tables `sources` (a row for each) and
-  `coverage` (a row per clause) as `reference/RECORD.md` sets out;
-  `/symposium graph --goal <goal>` gives exactly the corpus
-- **every artifact as `reference/RECORD.md` fixes it**: its type, role and topic, and the
-  properties always there — on each publication its `identifier`, `source_kind`, `licence`,
-  `retraction_status` and `access`, on each extracted Argument its `clauses`
-- **one `ScientificPublication` per source**, each with a `download` Content carrying its canonical
-  location, and, where retrieved, the copy read with its location and hash
-- **passages and tables** where the source allowed them, and none where it did not. A source
-  that was free to read as publisher HTML or a flat PDF has passages; one left as a citation with
-  a readable copy named in its own `import_method` is a finding
-- **a source's passages cover its results, not one of them**: open a paper with several
-  experimental arms bearing on the hypothesis and check each is there, with what was compared and
-  the readout, including an arm that came out against. Arms left behind are named in
-  `import_method`
-- **every derived artifact cites its publication by address** — `@name` — rather than repeating
-  the URL. A URL repeated across three artifacts is the defect this skill is built to avoid
-- **citation-only sources are present and ground nothing**: a publication, no passages, no
-  Argument
-- **Arguments read as someone's reasoning**, not as a template. Open three from different sources.
-  If their Assertions have the same shape with the nouns swapped, the hand-off degraded, and that
-  is the most important finding this rehearsal can produce
-- **`import_method` on the source you supplied** says the bytes came from a file you provided,
-  while the `download` Content still points at the canonical location
-- **the preserved passages**, against the originals. They should be verbatim, with hedges intact,
-  and a figure caption should not be fused onto the end of the paragraph before it
-- **the findings validation printed before each submission**, including any independence
-  review, and whether it was answered or waved past
+The checks bound the science: a corpus complete and traced to its origins, each source's status
+and access in the record, the known answer, the choice the user's. How well the extraction reads
+is not among them. Open three extracted Arguments from different sources: where their Assertions
+share a shape with the nouns swapped, the hand-off degraded. A source's passages cover its results,
+an arm that came out against among them, verbatim, with hedges intact. A source free to read as
+publisher HTML or a flat PDF has passages; a citation-only source grounds nothing.
 
 ## 5. Teardown
 

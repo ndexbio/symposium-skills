@@ -17,6 +17,9 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
   carries the goal short name in its name.
 - **The corpus index.** Each run's last artifact names every source of the corpus by address,
   reused sources included, so the goal's graph is exactly the corpus.
+- **The corpus index records how each source was reached.** Its `sources` table's `reached_by`
+  holds `origin`, or the hop's direction and the origins it came from by address, as the review
+  table's Note names the link.
 - **`reference/RECORD.md`** fixes what a curation publishes: each artifact's type, role and
   topic, the properties each publication and Argument carries (identifier, kind, licence,
   retraction status, access, clauses), each publication's `download` Content and the copy read, each passages and
@@ -42,32 +45,27 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
   the file inside the command and never written anywhere, and says what to do once OpenAlex's
   shared keyless budget is spent. Where no index of open copies answers, nothing stands in for the
   lookup, and the review table says `Open-copy lookup not run: <why>` (`ACCESS.md`, `CURATING.md`).
-- **`check_run.py` reads a publisher's notice as the article it was fetched for**: where the
-  line just before the notice's document names one article the call fetched, the notice is that
-  article's, as in a loop printing each ID before its copy; otherwise it is the call's last-named
-  article's.
-- **`check_run.py` counts a document read whole by a `sed` or `head` range** reaching its last
-  line, beside `cat` and the Read tool, and its access row passes on `Open-copy lookup not run:`.
-- **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
-  arguments, runs the known-answer control and the rehearsal run on new throwaway communities on
-  the local data server, each name valid for Symposium (at most 20 characters), printing each prompt it sends; each stop is relayed from `answers.md` by
-  `answer.py`, a question it does not list marked `UNLISTED`, and each run is read with
-  `check_run.py`. It cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions
-  and their gates, and ends with a summary, PASSED or FAILED, and the judged rows to read. The
-  per-turn prompt files give way to the relay, and the QA folder is installed with
-  `make deploy-local`.
+- **The rehearsal runs from one unattended script, judged at the skill's milestones.**
+  `rehearsal/driver/rehearse.sh`, with no arguments, deletes every earlier rehearsal's run folders,
+  then runs the known-answer control and the rehearsal run, each to its end, on new throwaway
+  communities on the local data server, each name valid for Symposium (at most 20 characters),
+  printing each prompt it sends; each stop is relayed from `answers.md` by `answer.py`, a question
+  it does not list marked `UNLISTED`. Only four hard stops end it early (`rehearsal/watch.py`): the session's
+  memory, the spend ceiling, a write Symposium reports in a community other than the step's own,
+  and a turn hung with no result for 30 minutes. When each step ends, `check_run.py` judges what the
+  run produced, by meaning, at the skill's milestones; the summary lists every check, PASS, FAIL or
+  NOT REACHED, gives one verdict, and on FAIL an agent's root cause and focused fix for each
+  failure.
+  The QA folder is installed with `make deploy-local`.
 - **Step 4 reads `TRAVERSING.md` in full before the first citation call**, as step 6 reads
   `CURATING.md` before the review table; the line under step 4's link says what the hop is for,
-  and `TRAVERSING.md`, "Running the hop", says how it is read. `rehearsal/check_run.py` checks the
-  read before the first citation call.
+  and `TRAVERSING.md`, "Running the hop", says how it is read.
 - **The hop is read from a citation index, and a publisher's notice is respected.** "Running the
   hop" in `reference/TRAVERSING.md` reads each origin's references and citers from a citation index,
   and every review-table row beyond the origins names the link that reached it; a mirror's copy
   carrying the publisher's notice that it may not be downloaded leaves its source at abstract
-  (`reference/ACCESS.md`). `rehearsal/check_run.py` checks both: the backward and forward citation
-  calls, and each noticed source left at `citation_only` with its web page unread; the
-  known-answer control checks Taylor et al. 2002, whose publisher restricts machine download, at
-  `citation_only`.
+  (`reference/ACCESS.md`). The known-answer control checks Taylor et al. 2002, whose publisher
+  restricts machine download, at `citation_only`.
 - **A finished run is marked `closed`.** Once the closing report is given, `run.json`'s `status`
   is set to `closed`, then `/symposium run finish` marks the run finished.
 
@@ -76,7 +74,7 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
   passed to the user as a warning, and the run goes on.
 
 - **A run reads only its own community**, never another community's record: `SKILL.md` says so,
-  and `watch.py` stops a session that opens another community's member folder.
+  and the rehearsal stops a run that writes in another community.
 
 - **Runs are kept as Symposium keeps runs**, with `/symposium run start`, in
   `~/.symposium-curate-data/runs/<short name>_<created>/`.

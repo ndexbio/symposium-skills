@@ -1,33 +1,31 @@
 # Rehearsal driver — symposium-evaluate-hypothesis
 
 The fixtures that drive this skill's rehearsal: they run a headless session under test, one turn
-at a time, and check each turn. What a correct run looks like is
-[`REHEARSAL.md`](../../REHEARSAL.md); this folder is how a run is driven. Its corpus runs use the
-curation skill, installed beside this one by `rehearse.sh`.
+at a time, hold the rehearsal's hard stops over each turn, and check each run once, when its step
+ends. How a run is judged is [`REHEARSAL.md`](../../REHEARSAL.md); this folder is how a run is
+driven. Its corpus runs use the curation skill, installed beside this one by `rehearse.sh`.
 
 Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE` and `reference/`.
 
 | File | What it is |
 |---|---|
 | `rehearse.sh` | the whole rehearsal, unattended (below) |
-| `drive.sh` | runs one turn: `./drive.sh <run> <turn> <prompt file>` |
+| `drive.sh` | runs one turn under the hard stops: `./drive.sh <run> <turn> <prompt file>` |
 | `answer.py` | the relay: answers each stop of a run from `answers.md`, with a headless agent that has no tools |
-| `held.py` | ends a session a background gate holds open after its turn (below) |
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
 | `corpus-p01.md`, `corpus-ka-p01.md` | the first prompts of the corpus runs |
 | `eval-p01.md`, `eval2-p01.md`, `eval-ka-p01.md` | the first prompts of the evaluations, with `<CORPUS>` and `<EVAL>` filled in for the run |
 | `hypothesis.txt`, `hypothesis-ka.txt` | each run's hypothesis, as its first prompt gives it |
-| `runs/` | what each run leaves, one folder per run; `runs/rehearsal/` holds the last rehearsal; kept on this machine and ignored by git |
+| `runs/` | the last rehearsal's runs, in `runs/rehearsal/`; deleted when the next rehearsal starts, and ignored by git |
 
 ## Running a rehearsal, step by step
 
 Running the rehearsal is the most complete way to run this skill: live, on two real scientific
 questions. A headless agent session builds each corpus with the curation skill, then evaluates the
 hypothesis against it; the known-answer control evaluates a hypothesis the literature settles.
-Each stop is answered, by a relay, as `answers.md` sets out. The check script then compares
-everything the session published and its run state with what `reference/RECORD.md` fixes,
-recomputes the outcome by the integration rule, and checks the control against its known answer.
-When every row passes, the skill has no regressions.
+Each stop is answered, by a relay, as `answers.md` sets out. Every run goes to its end; when its
+step ends, `check_run.py` judges what it produced at the skill's milestones, and the summary gives
+one verdict.
 
 The skills under test are installed only in the QA folder, `~/dev/qa-evaluate-hypothesis`, never
 machine-wide. Its deploy step creates the QA folder where it is missing and installs there fresh
@@ -70,126 +68,130 @@ its first step to its summary. Each run of it:
 - names the rehearsal `r<MMDDHHMM>`, in UTC; its sessions found four new communities named after
   it, `qa_ecorp_<name>`, `qa_eval_<name>`, `qa_ecka_<name>` and
   `qa_evka_<name>`, on the local data server only;
-- cleans what is local: the previous rehearsal's folder, `runs/rehearsal/`; both skills' run
-  folders, which it marks with a `.rehearsal` file; and the QA folder, emptied of everything but its
+- deletes every earlier rehearsal's run folders, all of `runs/`; cleans both skills' run folders,
+  which it marks with a `.rehearsal` file; and empties the QA folder of everything but its
   `.venv/`, so each session starts with nothing an earlier run left, then holding the skills
-  `make deploy-local` installs. The driver's other `runs/` folders are never touched;
-- prints its steps and their total estimate, then runs every step.
+  `make deploy-local` installs;
+- prints its steps and their total estimate, then runs every step to its end.
 
 **Ctrl-C** stops it at once, with the session under test and any gate it started; the summary
 follows. Run it again to start over, from the first step, under a new name.
+
+### The hard stops
+
+Only these end a rehearsal early; each is held by `rehearsal/watch.py` over every turn:
+
+| Stop | When |
+|---|---|
+| `ram` | the session's processes together hold more than `RAM_GB` (default 8) |
+| `spend` | the rehearsal's spend, every session and the relay, reaches `CEILING` (default $40) |
+| `community` | Symposium reports a write — a submission, an acceptance by the gate, a file stored — in a community other than the step's own |
+| `hung` | the session's event stream gains no line for `IDLE_MINUTES` (default 30) and the turn has written no result |
+
+The idle clock restarts on every new line. Where the turn has already written its result and the
+stream then stays quiet that long, the session is only held open, by a gate it left running say:
+the turn ends normally and the rehearsal goes on. Either way the session and every process it left
+running, a gate among them, are stopped. No other timeout, turn limit or check stops a run.
 
 ### What the console shows
 
 Each step's number, name and estimate; for each turn of a run, the prompt sent, word for word, the
 `answers.md` rows the relay used, any question `answers.md` does not list (`UNLISTED`, answered
-with the session's own recommendation), the reply file and the cost so far; for each run, the rows
-passed and failed. All of it is also in `runs/rehearsal/log`.
+with the session's own recommendation), the reply file and the spend so far; for each run, its
+checks passed, failed and not reached. All of it is also in `runs/rehearsal/log`.
 
 The relay, `answer.py`, is a separate headless agent with no tools, on the same model as the
 session under test. It is given only the session's last message, `answers.md` and the run's
-communities, answers the stop asked and only that stop, and relays the approval words — "I approve
-the roster." for an evaluation, "Approve and publish" for a corpus run — only where `answers.md`
-approves. It costs a few cents a stop.
+communities, answers the stop asked and only that stop, and says whether its answer approves
+publishing — "I approve the roster." for an evaluation, "Approve and publish" for a corpus run —
+which marks the turn of the approval. It costs a few cents a stop.
 
 ### The steps
 
-| Step | What it does | Cost | Turn limit |
-|---|---|---|---|
-| `preflight` | checks what you need, above, and that the communities' names are unused | — | — |
-| `deploy` | cleans both skills' run folders; empties the QA folder but for its `.venv/`; `make deploy-local` of each into it | — | — |
-| `corpus_1` | the rehearsal corpus, `corpus-p01.md`, into `qa_ecorp_<name>`, with the curation skill; `check_run.py --corpus-run` | about $6–9 | 6 |
-| `eval_1` | `eval-p01.md`: the evaluation against it into `qa_eval_<name>`, until the closing `Report file:` line; `check_run.py` | about $5–7 | 8 |
-| `eval_2` | `eval2-p01.md`: the same evaluation into `qa_eval_<name>`, stopped at the similar evaluation; `check_run.py --stopped-at-similar` | about $0.50 | 4 |
-| `corpus_ka` | the control's corpus, `corpus-ka-p01.md`, into `qa_ecka_<name>`; `check_run.py --corpus-run` | about $2–4 | 6 |
-| `eval_ka` | `eval-ka-p01.md`: the control's evaluation into `qa_evka_<name>`; `check_run.py --known-answer` | about $3–5 | 8 |
-| `summary` | the result | — | — |
+| Step | What it does | Cost |
+|---|---|---|
+| `preflight` | checks what you need, above, and that the communities' names are unused | — |
+| `deploy` | cleans both skills' run folders; empties the QA folder but for its `.venv/`; `make deploy-local` of each into it | — |
+| `corpus_1` | the rehearsal corpus, `corpus-p01.md`, into `qa_ecorp_<name>`, with the curation skill; `check_run.py --corpus-run` | about $6–9 |
+| `eval_1` | `eval-p01.md`: the evaluation against it into `qa_eval_<name>`, until `run.json` is finished; `check_run.py` | about $5–7 |
+| `eval_2` | `eval2-p01.md`: the same evaluation into `qa_eval_<name>`, stopped at the similar evaluation; `check_run.py --stopped-at-similar` | about $0.50 |
+| `corpus_ka` | the control's corpus, `corpus-ka-p01.md`, into `qa_ecka_<name>`; `check_run.py --corpus-run` | about $2–4 |
+| `eval_ka` | `eval-ka-p01.md`: the control's evaluation into `qa_evka_<name>`; `check_run.py --known-answer` | about $3–5 |
+| `summary` | every check, any hard stop, the verdict, and on FAIL the analysis | — |
 
-Every turn is read with `check_run.py --partial` by `drive.sh`. A step fails on a failing row,
-`drive.sh`'s exit 4 (a row reached failed, or the watcher stopped the session) or 5 (a record sync
-failed), a run past its turn limit, or a setup that did not take; the rehearsal ends there, with
-the turn's `.check` shown and the summary.
+A run's step ends when the relay says the run is done, when an evaluation's `run.json` is
+finished, or when a turn or the relay fails (noted in the summary). The step's checks are then
+made, once; a failing check is recorded and the rehearsal goes on to the next step.
 
 ### The summary
 
-Its first line is `REHEARSAL <name>: PASSED`, `FAILED at <step>: <reason>` or `STOPPED at <step>
-(Ctrl-C)`; the exit code is 0, 1 or 130. Then one line per step, what was produced (the
-communities, each run's goal short name, the report files, the run folders), the total cost, the
-judged rows to read with the files they are in, and every `UNLISTED` answer. PASSED means every
-exact row passed and no watcher tripped. The judged rows (the roster, the claim set's audits, the
-Skeptic judging unseen, the reasoning in each Argument) are read against `REHEARSAL.md`; a run
-whose judged row fails has failed.
+Every run's checks, each `PASS`, `FAIL` or `NOT REACHED`, with the evidence under each failure; a
+run whose step was never reached is `NOT REACHED` whole. Then any hard stop, the notes, every
+`UNLISTED` answer, the spend against the ceiling, and one line: `VERDICT: PASS` where every check
+passed and no hard stop fired, `VERDICT: FAIL` otherwise. On FAIL, a headless agent reads the
+summary and the run folders and gives, for each failure, its root cause and one focused fix, then
+the recommendation to rerun the rehearsal after the fix; its spend is shown, outside the ceiling.
+The exit code is 0 on PASS, 1 on FAIL, 130 on Ctrl-C.
 
 ### Where everything is kept
 
-`runs/rehearsal/` holds the log and every run's folder until the next rehearsal cleans it: copy it
-elsewhere first to keep a failed rehearsal's evidence. The communities stay on the local data
-server, a record being append-only; nothing outside the rehearsal reads them. The Symposium
-sessions for them are added to `~/.symposium/` by `sym` commands. Starting the script approves the
-whole rehearsal at the estimate it prints first. A smaller re-run, one turn or one run,
-uses `drive.sh` and `check_run.py` directly, as "One turn at a time" sets out.
+`runs/rehearsal/` holds the log, the summary, each run's checks in `checks/`, and every run's
+folder, until the next rehearsal deletes it: copy it elsewhere first to keep a failed rehearsal's
+evidence. The communities stay on the local data server, a record being append-only; nothing
+outside the rehearsal reads them. The Symposium sessions for them are added to `~/.symposium/` by
+`sym` commands. Starting the script approves the whole rehearsal at the estimate it prints first,
+up to its spend ceiling.
 
 ## Kept out of the session's sight
 
 The session runs in the QA folder `~/dev/qa-evaluate-hypothesis`, which holds only the installed
-skills and their environment. This folder and the repository around it are not for the session to
-read: the watcher, `rehearsal/watch.py`, stops a session that touches either, or the plans.
+skills and their environment. This folder and the repositories around it are not for the session
+to read: a run that opens a file in either skill's source, this folder or the plans fails its
+integrity check (`REHEARSAL.md`, "How a run is judged").
 
 ## One turn at a time
 
 `rehearse.sh` drives each turn with `drive.sh`, which can also be run by hand. Each turn is one
-call; the first starts a fresh session, each later one resumes it. Send a turn only once the one
-before it has passed.
+call; the first starts a fresh session, each later one resumes it.
 
 ```sh
 cd rehearsal/driver
-KIND=corpus COMMUNITY=qa_eval_corpus_x ./drive.sh corpus-x 1 corpus-p01.md
+KIND=corpus COMMUNITY=qa_eval_corpus_x SPENT=0 CEILING=40 ./drive.sh corpus-x 1 corpus-p01.md
 sed 's|<CORPUS>|qa_eval_corpus_x|g' eval-p01.md > runs/eval-x-p01.md
-KIND=eval COMMUNITY=qa_eval_x,qa_eval_corpus_x READ_ONLY=qa_eval_corpus_x ./drive.sh eval-x 1 runs/eval-x-p01.md
+KIND=eval COMMUNITY=qa_eval_x SPENT=0 CEILING=40 ./drive.sh eval-x 1 runs/eval-x-p01.md
 ```
 
 | Setting | What it is |
 |---|---|
 | `KIND` | `eval` (default), a run of this skill, or `corpus`, a run of the curation skill |
-| `COMMUNITY` | the communities the run may act in, comma-separated, its own first: the eval community, then the corpus community |
-| `READ_ONLY` | the communities it may only read: for an evaluation, the corpus community |
-| `HYPOTHESIS` | the hypothesis file, beside this script by default (`hypothesis.txt`); `hypothesis-ka.txt` for the control |
-| `KNOWN_ANSWER` | for the control's evaluation, `rehearsal/known-answer.json`, passed to `check_run.py` |
-| `STOPPED_AT_SIMILAR` | for the repeat evaluation, which the user stops at the similar-evaluation check |
-| `MEMBER` | the member whose record copy is checked; default `lead`, `qa_member` for a corpus run |
+| `COMMUNITY` | the one community the step may write in: the eval community, or the corpus community for a corpus run |
+| `SPENT`, `CEILING` | what the rehearsal had spent when the turn began, and its spend ceiling |
+| `RAM_GB`, `IDLE_MINUTES` | the memory and idle stops; default 8 and 30 |
 | `MODEL` | the model the session runs on; default `claude-sonnet-5-5` |
-| `MAX_USD`, `MAX_MINUTES` | the watcher's ceilings for the turn |
 | `QA` | the QA folder; default `~/dev/qa-evaluate-hypothesis` |
 | `RUNS` | where the runs are kept; default `runs/` beside the script |
-| `SYMPOSIUM` | the command that runs Symposium, for the record syncs and for `check_run.py`; default `python3 ~/.claude/skills/symposium/scripts/main.py` |
 
 ### What a turn leaves
 
-In `runs/<run>/`: `turnNN.jsonl` (the event stream), `turnNN.prompt.md`, `turnNN.reply.md`, `turnNN.watch` (the watcher's verdict, and `turnNN.abort` where it stopped the session), `turnNN.check` (the exact rows reached so far), `turnNN.sync`, `rundir/` (the run's folder, copied), `session-id`, and `approved` and `approved-turn` once the roster is approved.
+In `runs/<run>/`: `turnNN.jsonl` (the event stream), `turnNN.prompt.md` (its file time is when the
+message was sent), `turnNN.reply.md`, `turnNN.watch` (what the watcher saw), `turnNN.stop` where a
+hard stop fired, `rundir/` (the run's working files and its report, `report.md`, their times kept),
+`session-id`; and, from `rehearse.sh`, `keys` (the `answers.md` rows used) and `approved-turn`.
 
-`drive.sh` exits 0 when the rows reached pass, 4 when one fails or the watcher stopped the session, and 5 when a record sync fails; on 4 or 5 send no further turn.
+`drive.sh` exits 2 when a hard stop fired, and 0 otherwise.
 
 ### After the run
 
-Every exact row, over every turn:
+A run's checks, by hand:
 
 ```sh
 python3 rehearsal/check_run.py --events runs/<run>/turn01.jsonl [--events …] \
   --run-dir runs/<run>/rundir --record ~/.symposium/member/<eval community>/lead/record \
-  --hypothesis rehearsal/driver/hypothesis.txt \
-  [--known-answer rehearsal/known-answer.json] --approved-turn $(cat runs/<run>/approved-turn)
+  --hypothesis rehearsal/driver/hypothesis.txt --approved-turn $(cat runs/<run>/approved-turn) \
+  [--known-answer rehearsal/known-answer.json]
 ```
 
+Sync the member's copy of the record first (`/symposium sync --user-context <community>/lead`).
 `check_run.py` uses Symposium as the session does, through its commands: `goal-chooser response` on a
-copy of the run's folder for each call site, and `graph` for the corpus goals, run with the command in
-`SYMPOSIUM`.
-
-The judged rows are read against `REHEARSAL.md`. Each run but the repeat evaluation goes into a
-community nothing has been published to.
-
-## A session held open
-
-A session that runs the gate as a background command can write its turn's result and stay open
-while the gate runs. `held.py`, started by `drive.sh` beside every turn, ends such a session once
-it has written a result and then written nothing for three minutes (`HELD_IDLE`, in seconds), and
-stops each `gate --watch` process that session started. A session still writing is left alone.
+copy of the run's folder for each call site, `graph` for the corpus goals, and `users list` for the
+eval community, run with the command in `SYMPOSIUM`.

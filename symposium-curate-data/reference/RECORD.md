@@ -76,6 +76,7 @@ own property where this run published it, and what curation found for a source i
 | `retraction_status` | as on the source |
 | `access` | as on the source |
 | `status` | its row's status in the approved review table |
+| `reached_by` | how curation reached it: `origin`, or the link its review-table row's Note names, as the hop's direction and the origins it came from by address, joined by `;`: `backward @<name>`, `forward @<name>`, `sideways @<name>;@<name>`; a hub, `backward` from each origin citing it |
 
 **Table `coverage`**, one row per clause (`cause`, `effect`, `rationale`):
 

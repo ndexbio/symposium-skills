@@ -32,15 +32,22 @@ any skill.
 - **The skill's tests, in `tests/test_skill.py`, read only the skill's own files; the rehearsal's
   checker uses Symposium through its `/symposium` commands** (`goal-chooser response`, `graph`),
   the command named by `SYMPOSIUM`.
-- **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
-  arguments, runs both corpus runs and the three evaluations on new throwaway communities on the
-  local data server, printing each prompt it sends; each stop is relayed from `answers.md` by
-  `answer.py`, a question it does not list marked `UNLISTED`, and each run is read with
-  `check_run.py`. It cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions
-  and their gates, and ends with a summary, PASSED or FAILED, and the judged rows to read. The
-  per-turn prompt files give way to the relay; the evaluations' first prompts take their
-  communities as placeholders. Both skills are installed in the QA folder with their
-  `make deploy-local`.
+- **The rehearsal runs from one unattended script, judged at the skill's milestones.**
+  `rehearsal/driver/rehearse.sh`, with no arguments, deletes every earlier rehearsal's run folders,
+  then runs both corpus runs and the three evaluations, each to its end, on new throwaway
+  communities on the local data server, printing each prompt it sends; each stop is relayed from
+  `answers.md` by `answer.py`, a question it does not list marked `UNLISTED`. Only four hard stops
+  end it early (`rehearsal/watch.py`): the session's
+  memory, the spend ceiling, a write Symposium reports in a community other than the step's own,
+  and a turn hung with no result for 30 minutes. When each step ends, `check_run.py` judges what the
+  run produced, by meaning, at the skill's milestones; the summary lists every check, PASS, FAIL or
+  NOT REACHED, gives one verdict, and on FAIL an agent's root cause and focused fix for each
+  failure.
+  The evaluations' first prompts take their communities as placeholders, and both skills are
+  installed in the QA folder with their `make deploy-local`.
+- **Every goal-chooser dialog waits on the user.** "Where this stops and asks" lets run through
+  only what lies past the inputs, so `hyp_eval.prior`'s dialog, like each call site's, waits for
+  the user's answer wherever its capture leaves a choice.
 - **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
   skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
   passed to the user as a warning, and the run goes on.
@@ -51,8 +58,8 @@ any skill.
   own address.
 
 - **A run reads only its own communities:** the corpus goals' graphs, the eval community and an
-  evaluation built on; never another community's record. `watch.py` stops a session that opens
-  another community's member folder, and `check_run.py` has a row for it.
+  evaluation built on; never another community's record. The rehearsal stops a run that writes
+  in another community.
 
 - **The corpus is research goals of any skill.** The run asks which skill made them —
   `symposium-curate-data` by default, or none to list every research goal — captures them with

@@ -8,8 +8,9 @@ The relay: a separate headless agent session, with no tools, reads the session's
 `answers.md` and writes what the user would say: the stop asked, and only that stop, answered by
 what it decides, matched by meaning. A question `answers.md` does not list is answered with the
 session's own recommendation and listed as unlisted. It never sees the skill, the record or the
-QA folder. Prints one JSON object: {"done": bool, "keys": [...], "answer": "...", "unlisted":
-[...], "cost_usd": n}; writes the answer to --out unless done.
+QA folder. Prints one JSON object: {"done": bool, "keys": [...], "answer": "...", "approved": bool,
+"unlisted": [...], "cost_usd": n}, where `approved` says the answer approves publishing; writes the
+answer to --out unless done.
 
 ANSWER_CMD names the agent command; it reads the prompt on stdin and prints one JSON object
 whose `result` is the agent's text and `total_cost_usd` its cost (default: `claude -p` on
@@ -52,7 +53,8 @@ Rules:
   Give the facts the answers file gives; never mention the answers file, a rehearsal or a script.
 - Approving publishing: only where the session asks for approval to publish (or to store or
   publish what leaves this machine) and the answers file's conditions for approving are met,
-  include the exact words "{approval}". Never write those words otherwise.
+  include the exact words "{approval}" and set "approved" to true. Never write those words, or
+  set "approved", otherwise.
 - "done" is true only when the session has finished and asks nothing: it has given its final
   answer or closing report, or it has stopped as the user asked. Then "answer" is empty.
 
@@ -62,7 +64,7 @@ Facts of this run:
 {context}
 
 Reply with one JSON object and nothing else:
-{{"done": false, "keys": ["<the answers-file row ids used, e.g. "The roster">"], "answer": "<the user's reply>", "unlisted": ["<each question not in the answers file, in a few words>"]}}
+{{"done": false, "keys": ["<the answers-file row ids used, e.g. "The roster">"], "answer": "<the user's reply>", "approved": false, "unlisted": ["<each question not in the answers file, in a few words>"]}}
 
 === The answers file ===
 {answers}
@@ -120,7 +122,8 @@ def main(argv=None):
     text, cost = ask(prompt)
     got = parse(text)
     result = {"done": bool(got.get("done")), "keys": got.get("keys") or [],
-              "answer": (got.get("answer") or "").strip(), "unlisted": [str(u) for u in got.get("unlisted") or []],
+              "answer": (got.get("answer") or "").strip(),
+              "approved": got.get("approved") is True, "unlisted": [str(u) for u in got.get("unlisted") or []],
               "cost_usd": cost}
     if not result["done"]:
         if not result["answer"]:

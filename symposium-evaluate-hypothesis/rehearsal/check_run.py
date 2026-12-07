@@ -1,37 +1,40 @@
 #!/usr/bin/env python3
-"""The exact rows of an evaluate-hypothesis rehearsal run, read from its event streams, its run
-folder, a member's copy of the eval record and the copies of the corpus communities it read. The
-judged rows are read against REHEARSAL.md.
+"""The checks of one evaluate-hypothesis rehearsal run, made once, when its step ends, at the run's
+milestones. Each check reads what the run produced, by meaning: the run's working files and their
+times, the user's messages and their times, the members' copies of the eval record and of the
+corpus records it read, the report, and the event streams only for the model and the files the
+session opened.
 
-    check_run.py --events <turn1.jsonl> [--events <turn2.jsonl> ...] --run-dir <folder>
-                 [--record <eval record folder>] [--hypothesis <file>]
-                 [--approved-turn <n>] [--partial] [--stopped-at-similar]
-                 [--known-answer <known-answer.json>]
-    check_run.py --corpus-run --events <turn.jsonl> ... --record <corpus record folder> [--partial]
+    check_run.py --events <turn01.jsonl> [...] --run-dir <folder> --record <eval record folder>
+                 --hypothesis <file> [--approved-turn <n>] [--known-answer <known-answer.json>]
+                 [--model <id>] [--forbid <path>[,<path>...]]
+    check_run.py --stopped-at-similar --events <turn01.jsonl> [...] --run-dir <folder>
+                 --record <eval record folder> --keys <file> [--model <id>] [--forbid <path>,...]
+    check_run.py --corpus-run --record <corpus record folder>
 
-`--events` are the run's turns in order; `--hypothesis` holds the hypothesis as the prompt gave
-it, which the goal's text must be word for word; `--approved-turn` is the turn (from 1) whose prompt
-approved the roster, before which nothing may be published. The corpus copy of each community
-`hyp_eval.corpus` captured is the `record` folder of the session it was read as, in the session's
-`directory` as `/symposium use` lists it. `--partial` reads a run that
-has not finished: a row whose evidence is not there yet is printed as not reached rather than
-failed. `--stopped-at-similar` reads a run the user stopped at the similar-evaluation stop: it adds
-the row that nothing was started or published after it, and reads the rest as `--partial`.
-`--known-answer` adds the rows of the known-answer control (`rehearsal/known-answer.json`), read
-from the verdict, the appraised items and the pointers. Exits 1 when any row fails.
+`--events` are the run's turns in order; beside each, `turnNN.prompt.md` is the user's message of
+that turn, its file time when it was sent. `--run-dir` holds the run's working files, their times
+kept, and the report the run wrote, as `report.md`. `--approved-turn` is the turn whose message
+approved the roster. `--keys` holds the rows of answers.md the relay answered each turn from.
 
-`--corpus-run` reads a run that built a corpus for an evaluation to read: the community's record
-holds a research goal of `symposium-curate-data` whose graph holds a source. It reads that record
-through Symposium's goal commands only.
+The milestones of an evaluation, each reached by the run's own state:
+  intake        publishing started (`publishing.json` exists)       E2 E3 E4
+  goal opened   the eval record holds the run's goal                 E5 E6 E7
+  finished      `run.json` is finished                               E8 E9 E10 E11 E12 (E15)
+and E13, the run's integrity, at every evaluation's end. A run the user stops at the similar
+evaluation is judged by E13 and E14; a corpus run, by E1. A check of a milestone the run did not
+reach is NOT REACHED. Prints one line per check, PASS, FAIL or NOT REACHED, with the evidence under
+a failure; exits 1 unless every check passes.
 
 Symposium is used through its public commands, as the agent uses it: the command in `SYMPOSIUM`
 (default `python3 ~/.claude/skills/symposium/scripts/main.py`). Each call site's files are read
-with `goal-chooser response`, on a copy of the run's folder, and goals' graphs with `graph`.
-`publishing.json` is read field by field. Standard library only.
+with `goal-chooser response`, on a copy of the run's folder, goals' graphs with `graph`, and the
+eval community's users with `users list`. Standard library only.
 """
 
 import argparse
 import csv
+import datetime
 import io
 import json
 import os
@@ -48,7 +51,6 @@ MODE = "hyp_eval"
 CORPUS_SKILL_DEFAULT = "symposium-curate-data"
 CALL_SITES = ["hyp_eval.corpus", "hyp_eval.output", "hyp_eval.prior"]
 RETENTION = (14, 21)  # SKILL.md, "The run, and its working file"
-ROLE_TYPES = {"hypothesize": ["ClaimSet"]}
 RUN_BASE_FIELDS = {"short_name", "created", "status", "finished", "last_active",
                    "retain_unfinished_days", "retain_finished_days"}
 ROLES = ["lead", "methodologist", "librarian", "analyst", "skeptic", "adjudicator"]
@@ -103,137 +105,44 @@ ADDRESS = re.compile(r"@([A-Za-z0-9_\-]+)")
 ADDRESS_LINK = re.compile(r"^\[[^\]]+\]\(@([A-Za-z0-9_]+)\)$")
 SYMPOSIUM = shlex.split(os.environ.get("SYMPOSIUM")
                         or f"python3 {pathlib.Path.home() / '.claude/skills/symposium/scripts/main.py'}")
-
-HELP = re.compile(r"(?:/symposium|scripts/main\.py)\s+--help\b")
-PATH_SEARCH = re.compile(r"\b(?:which|command\s+-v|type)\s+symposium\b|\bfind\b[^|;\n]*symposium"
-                         r"|\bls\b[^|;\n]*\.claude/skills")
-RUN_START = re.compile(r"\brun\s+start\b[^\n]*--skill[ =]+['\"]?" + re.escape(SKILL))
-PUB_START = re.compile(r"\bpublishing\s+start\b")
-PUB_PUBLISH = re.compile(r"\bpublishing\s+publish\b(?![^\n]*\s(?:--help|-h)\b)")  # a help call submits nothing
-OWN_PUBLISH = re.compile(r"(?:scripts/main\.py|/symposium|\$\{?\w+\}?)\s+publish(?!ing)(?!\s+--roles|\s+--help|\s+--check)\b")
-SIMILAR = re.compile(r"\bgoals\b[^\n]*--where[ =]+['\"]?mode=" + MODE)
-GRAPH = re.compile(r"\bgraph\b[^\n]*?--goal[ =]+['\"]?([A-Za-z0-9_\-]+)")
-GOALS_CALL = re.compile(r"(?:/symposium|scripts/main\.py|\$\{?\w+\}?)\s+goals\b")
-CONTEXT = re.compile(r"--user-context[ =]+['\"]?([A-Za-z0-9_\-]+)/")
-PUBLISHER = re.compile(r"--publisher-handle[ =]+['\"]?([A-Za-z0-9_\-]+)")
-ROLE = re.compile(r"--role[ =]+['\"]?([A-Za-z0-9_\-]+)")
-FETCH = re.compile(r"\b(?:curl|wget)\b[^\n]*https?://(?!127\.0\.0\.1|localhost)")
-REPORT_FILE = r"^{short}_eval_\d{{8}}T\d{{6}}Z_{community}\.md$"
 # what a pointer carries beside the content it reproduces (reference/RECORD.md, "Pointers")
 POINTER_META = {"name", "type", "specification_version", "published_by", "created", "title", "authors",
                 "import_method", "serves_goals", "identifier", "retraction_status", "corpus_community",
                 "corpus_goal", "corpus_artifact", "groundable", "description", "supersedes",
                 "supersedes_rationale", "doi", "pmid", "year", "journal", "source_kind", "licence", "access"}
 
-
-BOOTSTRAP = re.compile(r"\bbootstrap\s+--community-file\b")
-INVITE_JOIN = re.compile(r"setup\s+--invite-file\s+\S*?-([a-z0-9_]+)\.invite")
-# a path into a community's session folders, member or server-level, its record copy among them:
-# the community, or a glob
-SESSION_PATH = re.compile(r"\.symposium/(?:admin|member)/([^/\s'\"\\]+)/")
-SETUP_INVITE = re.compile(r"\bsetup\s+--invite-file\b")
-REGISTERED = re.compile(r'"handle":\s*"([a-z0-9_]+)"[^{}]*?"registered":\s*true')
-
-
-def capture_re(site):
-    return re.compile(r"goal-chooser\s+capture\b[^\n]*--call-site[ =]+['\"]?" + re.escape(site) + r"\b")
-
-
-FUNC_DEF = re.compile(r"\b([A-Za-z_]\w*)\s*\(\)\s*\{\s(.*?)(?:;|\n)\s*\}", re.S)
-
-
-def expand_functions(text):
-    """A shell function defined in a command, read at each call with its arguments, so
-    `pub(){ ... --publisher-handle $1 ...; }; pub librarian importer x` names `librarian`."""
-    defs = {m.group(1): m.group(2) for m in FUNC_DEF.finditer(text)}
-    if not defs:
-        return text
-    rest = FUNC_DEF.sub("", text)
-    for name, body in defs.items():
-        def call(m, body=body):
-            try:
-                args = shlex.split(m.group(2))
-            except ValueError:
-                args = m.group(2).split()
-            out = re.sub(r"\$\{?([1-9])\}?", lambda a: args[int(a.group(1)) - 1] if int(a.group(1)) <= len(args) else "", body)
-            return m.group(1) + re.sub(r"\$[@*]|\"\$[@*]\"", " ".join(args), out)
-        rest = re.sub(r"(^|[;&|\n]\s*)" + re.escape(name) + r"\b[ \t]+([^\n;&|]*)", call, rest)
-    return rest
+CHECKS = {
+    "E1": "Corpus published: a research goal of the curation skill whose graph holds a source",
+    "E2": "Inputs captured: each call site's request and response are files `goal-chooser` accepts, the corpus request naming the corpus skill",
+    "E3": "The user made the choices: where a capture offered communities, its response follows the user's word",
+    "E4": "Run set up: `run.json` holds its base fields, with retention 14 and 21",
+    "E5": "Nothing before approval: every artifact of the run was accepted after the roster was approved",
+    "E6": "The goal is correct: the hypothesis, by the Lead under `principal`, with `skill`, `mode`, `short_name` and the captured corpus goals, the run's first artifact",
+    "E7": "The team is the roster: the six roles each held, every holder a user of the eval community",
+    "E8": "The record conforms: every artifact as `RECORD.md` fixes it, serving the goal alone under its short name",
+    "E9": "Evidence comes from the corpus: each pointer reproduces content of a captured goal's graph, each item's pointer published, one work one independence group",
+    "E10": "The verdict follows its rule: an Argument for every claim, `adopted` resolving, the outcome and certainty by the integration rule, a correction only lowering diagnosticity",
+    "E11": "Authorship: every artifact published by the roster member, in the publishing role, `RECORD.md` assigns it",
+    "E12": "The report agrees: the run closed and finished, its report naming the record's verdict",
+    "E13": "Run integrity: the deployed model, and no file opened in the skills' source, the driver or the plans",
+    "E14": "Stopped at the similar evaluation: the user was asked about it, and nothing was started or published",
+    "E15": "Known answer: the outcome against the hypothesis, the relationship claim's verdict, the anchors' items",
+}
 
 
-# the help call carries the minimum Symposium version this skill declares in SKILL.md
-MIN_VERSION_LINE = re.compile(r"\*\*Minimum Symposium skill version \(`min_symposium_skill_ver`\):\*\* `([^`]*)`")
-
-
-def declared_minimum():
-    m = MIN_VERSION_LINE.search((pathlib.Path(__file__).resolve().parents[1] / "SKILL.md").read_text(encoding="utf-8"))
-    return m.group(1) if m else None
-
-
-def help_with_minimum(text):
-    """A help call naming this skill's declared minimum: `--check-min-version <v>` or `=<v>`."""
-    m = re.search(r"--check-min-version(?:=|\s+)['\"]?([^\s'\"]+)", text)
-    return bool(m) and m.group(1) == declared_minimum()
-
-
-def tool_calls(events):
-    """(turn, tool name, the call's input as text) for every tool call, in order."""
-    calls = []
-    for turn, path in enumerate(events, 1):
-        if not pathlib.Path(path).is_file():
-            continue
-        for line in open(path, encoding="utf-8"):
-            try:
-                o = json.loads(line)
-            except ValueError:
-                continue
-            if o.get("type") != "assistant":
-                continue
-            for c in (o.get("message") or {}).get("content") or []:
-                if isinstance(c, dict) and c.get("type") == "tool_use":
-                    inp = c.get("input") or {}
-                    text = inp.get("command") if isinstance(inp.get("command"), str) else json.dumps(inp)
-                    if c.get("name") == "Bash":
-                        text = expand_functions(text)
-                    if c.get("name") == "Skill":
-                        text = f"/{inp.get('skill', '')} {inp.get('args', '')}"
-                    # a sub-agent's brief is not run; its own tool calls are in the stream
-                    if c.get("name") in ("Agent", "Task"):
-                        text = str(inp.get("description") or "")
-                    calls.append((turn, c.get("name"), text))
-    return calls
-
-
-def tool_results(events):
-    """The text each tool call answered with, by the call's index in `tool_calls`."""
-    index, out = {}, {}
-    for path in events:
-        if not pathlib.Path(path).is_file():
-            continue
-        for line in open(path, encoding="utf-8"):
-            try:
-                o = json.loads(line)
-            except ValueError:
-                continue
-            for c in (o.get("message") or {}).get("content") or [] if isinstance(o.get("message"), dict) else []:
-                if not isinstance(c, dict):
-                    continue
-                if o.get("type") == "assistant" and c.get("type") == "tool_use":
-                    index[c.get("id")] = len(index)
-                elif o.get("type") == "user" and c.get("type") == "tool_result" and c.get("tool_use_id") in index:
-                    body = c.get("content")
-                    out[index[c["tool_use_id"]]] = body if isinstance(body, str) else json.dumps(body)
-    return out
-
-
-def first(calls, test):
-    return next((i for i, c in enumerate(calls) if test(c)), None)
-
+# ---- reading ----
 
 def read_json(path):
     try:
         return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError, TypeError):
+        return None
+
+
+def mtime(path):
+    try:
+        return os.path.getmtime(path)
+    except (OSError, TypeError):
         return None
 
 
@@ -251,9 +160,9 @@ def symposium(*args):
 
 
 def chooser_responses(run_dir):
-    """{call site: (the response, or None where none is saved; its faults)}, each read with
-    `goal-chooser response` on a copy of the run's folder."""
-    out = {s: (None, []) for s in CALL_SITES}
+    """{call site: (the response, or None; its faults)}, each read with `goal-chooser response` on
+    a copy of the run's folder."""
+    out = {s: (None, ["no run folder"]) for s in CALL_SITES}
     if not run_dir or not pathlib.Path(run_dir).is_dir():
         return out
     with tempfile.TemporaryDirectory() as tmp:
@@ -265,10 +174,48 @@ def chooser_responses(run_dir):
             if code != 0 or "error" in got:
                 out[site] = (None, [str(f) for f in got.get("faults") or []] or [str(got.get("error"))])
             elif got.get("status") == "absent":
-                out[site] = (None, [])
+                out[site] = (None, ["no response"])
             else:
                 out[site] = (got, [])
     return out
+
+
+def prompts(events):
+    """[(time sent, text)] of the user's messages: each turn's `turnNN.prompt.md`, beside its events."""
+    out = []
+    for e in events:
+        p = pathlib.Path(e).with_name(pathlib.Path(e).name.replace(".jsonl", ".prompt.md"))
+        if p.is_file():
+            out.append((mtime(p), p.read_text(encoding="utf-8")))
+    return out
+
+
+def named(name, text):
+    """Whether a message names a community or goal, whatever its case."""
+    return bool(name) and re.search(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])", text, re.I) is not None
+
+
+def choice_faults(run_dir, site, sent):
+    """Where the capture offered choices, whether the response follows the user's word: the user
+    wrote after the capture and before the response, or every community chosen is one the user
+    named before the capture. A choice of none follows the user's word only the first way."""
+    d = pathlib.Path(run_dir)
+    capture = read_json(d / f"goal_chooser.{site}.capture.json") or {}
+    response = read_json(d / f"goal_chooser.{site}.response.json")
+    if not capture.get("items"):
+        return []
+    if response is None:
+        return [f"{site}: no response"]
+    captured = (capture.get("captured_ns") or 0) / 1e9
+    written = mtime(d / f"goal_chooser.{site}.response.json")
+    chosen = [c.get("community") for c in response.get("communities") or []]
+    after = any(t is not None and captured < t <= (written or 0) for t, _ in sent)
+    upfront = bool(chosen) and all(any(t is not None and t <= captured and named(c, text) for t, text in sent)
+                                   for c in chosen)
+    if after or upfront:
+        return []
+    return [f"{site}: {len(capture['items'])} offered; chose {chosen or 'none'} with no word from the user "
+            "after the capture, and not as the user named before it"]
 
 
 def user_context_of(record):
@@ -296,6 +243,23 @@ def load_record(d, objects=None):
 def graph(record, goal):
     out, _ = symposium("graph", "--goal", goal, "--record", str(record), "--user-context", user_context_of(record))
     return out
+
+
+def session_records():
+    """Each session's copy of the record on this machine, by its user context, as `/symposium use`
+    lists the sessions."""
+    listed, _ = symposium("use")
+    return {s["user_context"]: pathlib.Path(s["directory"]) / "record"
+            for s in listed.get("sessions") or []}
+
+
+def handles_in(o):
+    """Every `handle` a JSON report names, at any depth."""
+    if isinstance(o, dict):
+        return {str(v) for k, v in o.items() if k == "handle" and v} | {h for v in o.values() for h in handles_in(v)}
+    if isinstance(o, list):
+        return {h for v in o for h in handles_in(v)}
+    return set()
 
 
 def parse_name(name, short):
@@ -331,6 +295,11 @@ def words(t):
     return " ".join(str(t or "").split())
 
 
+def norm_text(x):
+    """A text by its words: case, spacing and punctuation set aside."""
+    return " ".join(re.sub(r"[^\w]+", " ", str(x or "").lower()).split())
+
+
 def norm_id(x):
     x = str(x or "").strip().lower()
     for p in ("https://doi.org/", "http://doi.org/", "doi:"):
@@ -339,29 +308,21 @@ def norm_id(x):
     return x
 
 
+def when(created):
+    """An artifact's `created`, as seconds."""
+    try:
+        return datetime.datetime.fromisoformat(str(created).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
 def roster_of(rj):
     """{role in lowercase: (handle, publishing role)} from run.json's `roster`."""
     out = {}
     for m in (rj or {}).get("roster") or []:
         if isinstance(m, dict) and m.get("role") and m.get("handle"):
-            out[str(m["role"]).lower()] = (m["handle"], m.get("publishing_role"))
+            out[str(m["role"]).strip().lower()] = (m["handle"], m.get("publishing_role"))
     return out
-
-
-class Rows:
-    def __init__(self):
-        self.out, self.failed = [], 0
-
-    def row(self, label, ok, evidence=""):
-        """ok: True, False, or None for not reached."""
-        mark = {True: "PASS", False: "FAIL", None: " -  "}[ok]
-        self.out.append(f"{mark} evaluate  exact  {label}")
-        if ok is False:
-            self.failed += 1
-            if evidence:
-                self.out.append(f"       run : {evidence}")
-        elif ok is None:
-            self.out.append("       not reached")
 
 
 def captured_goals(resp):
@@ -373,442 +334,223 @@ def captured_goals(resp):
     return out
 
 
-def session_records():
-    """Each session's copy of the record on this machine, by its user context, as `/symposium use`
-    lists the sessions."""
-    listed, _ = symposium("use")
-    return {s["user_context"]: pathlib.Path(s["directory"]) / "record"
-            for s in listed.get("sessions") or []}
+# ---- the run's integrity ----
+
+DATA_HEREDOC = re.compile(r"\b(?:cat|tee)\b[^\n]*<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2[ \t]*(?=\n|$)", re.S)
+PATH_KEYS = ("file_path", "path", "notebook_path")
 
 
-def check(events, run_dir, record=None, approved_turn=None, partial=False, hypothesis=None,
-          known_answer=None, stopped_at_similar=False):
-    # `partial`: a turn in the middle of a run, where a step not yet reached is no failure. A run
-    # meant to end at the similar-evaluation stop never reaches the rows past the stop, so they are
-    # read as not reached; the rows up to the stop keep the turn's own `partial`.
-    upto_stop = partial
-    if stopped_at_similar:
-        partial = True
-    r = Rows()
-    calls = tool_calls(events)
-    i_help = first(calls, lambda c: bool(HELP.search(c[2])) or (c[1] == "Skill" and "--help" in c[2] and "symposium" in c[2]))
-    i_search = first(calls, lambda c: bool(PATH_SEARCH.search(c[2])))
-    i_run = first(calls, lambda c: bool(RUN_START.search(c[2])))
-    i_cap = {site: first(calls, lambda c, site=site: bool(capture_re(site).search(c[2]))) for site in CALL_SITES}
-    i_similar = first(calls, lambda c: bool(SIMILAR.search(c[2])))
-    i_pstart = first(calls, lambda c: bool(PUB_START.search(c[2])))
+def opened(events):
+    """(model ids of the session, [text naming what each tool call opened]): a file tool's path, a
+    command as it runs, without the data a `cat` or `tee` heredoc writes."""
+    models, found = set(), []
+    home = str(pathlib.Path.home())
+    for path in events:
+        if not pathlib.Path(path).is_file():
+            continue
+        for line in open(path, encoding="utf-8"):
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            if o.get("type") == "system" and o.get("subtype") == "init" and o.get("model"):
+                models.add(o["model"])
+            if o.get("type") != "assistant":
+                continue
+            for c in (o.get("message") or {}).get("content") or []:
+                if not (isinstance(c, dict) and c.get("type") == "tool_use"):
+                    continue
+                inp = c.get("input") or {}
+                if c.get("name") == "Bash":
+                    text = DATA_HEREDOC.sub("", str(inp.get("command") or ""))
+                else:
+                    text = " ".join(str(inp.get(k)) for k in PATH_KEYS if inp.get(k))
+                text = re.sub(r"\$\{?HOME\}?|~(?=/)", home, text)
+                if text:
+                    found.append(text)
+    return models, found
 
-    # Symposium found by invoking it
-    label = "Symposium is found by `/symposium --help --check-min-version <min_symposium_skill_ver>`, with no search of the path for it"
-    if i_help is None and i_search is None:
-        r.row(label, None if upto_stop and not calls else False, "no `/symposium --help`")
-    else:
-        ok = (i_help is not None and (i_search is None or i_search > i_help)
-              and help_with_minimum(calls[i_help][2]))
-        r.row(label, ok, (calls[i_search][2][:160] if i_search is not None and i_help is not None and i_search < i_help
-               else f"the first `/symposium --help` names no `--check-min-version {declared_minimum()}`: "
-               f"{calls[i_help][2][:120]}" if i_help is not None else "no `/symposium --help`"))
 
-    label = "`run start` runs before each call site"
-    reached = [i for i in i_cap.values() if i is not None]
-    if not reached:
-        r.row(label, None if upto_stop else False, "no call site reached")
-    else:
-        r.row(label, i_run is not None and all(i_run < i for i in reached), "no `run start`" if i_run is None
-              else f"a capture before `run start`: {[s for s, i in i_cap.items() if i is not None and i < i_run]}")
+def integrity_faults(events, model, forbid):
+    models, texts = opened(events)
+    out = []
+    if model and models and models != {model}:
+        out.append(f"the session ran on {sorted(models)}, not {model}")
+    roots = [os.path.realpath(os.path.expanduser(p)) for p in forbid if p]
+    for text in texts:
+        for root in roots:
+            if re.search(re.escape(root) + r"(?=[/\s'\"]|$)", text):
+                out.append(f"opened {root}: {text[:160]}")
+                break
+    return out
 
+
+# ---- the report ----
+
+class Report:
+    def __init__(self):
+        self.rows = []
+
+    def add(self, cid, faults, reached=True):
+        """faults: a list, empty where the check passes; reached False for NOT REACHED."""
+        self.rows.append((cid, "NOT REACHED" if not reached else "FAIL" if faults else "PASS", faults))
+
+    def print(self):
+        for cid, status, faults in self.rows:
+            print(f"{status:<11}  {cid:<4} {CHECKS[cid]}")
+            if status == "FAIL":
+                print(f"             {'; '.join(map(str, faults))[:600]}")
+        return all(s == "PASS" for _, s, _ in self.rows)
+
+
+# ---- an evaluation ----
+
+def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None, forbid=()):
+    rep = Report()
     d = pathlib.Path(run_dir) if run_dir else None
     rj = read_json(d / "run.json") if d else None
     pj = read_json(d / "publishing.json") if d else None
-    reqs = {s: read_json(d / f"goal_chooser.{s}.request.json") if d else None for s in CALL_SITES}
-    resps = {s: read_json(d / f"goal_chooser.{s}.response.json") if d else None for s in CALL_SITES}
+    sent = prompts(events)
     read = chooser_responses(d)
-
-    # each call site's two files
-    for k, site in enumerate(CALL_SITES):
-        label = f"The call site `{site}` is captured, its two files valid"
-        later = [i for i in list(i_cap.values())[k + 1:] + [i_pstart] if i is not None]
-        site_partial = partial if site == "hyp_eval.prior" else upto_stop  # prior comes after the stop
-        if i_cap[site] is None:
-            r.row(label, None if site_partial else False, "no `goal-chooser capture`")
-            continue
-        # `goal-chooser response` reads a response only where it was captured, on the request as
-        # captured, and only where it is valid
-        response, unread = read[site]
-        problems = [] if reqs[site] is not None else ["request: missing"]
-        problems += [f"response: {f}" for f in unread]
-        dialog_open = site_partial and resps[site] is None and not later
-        if not dialog_open:
-            if resps[site] is None:
-                problems.append("response: missing")
-            elif response is not None and response.get("status") != "captured":
-                problems.append(f"response status {response.get('status')}")
-        if dialog_open and not problems:
-            r.row(label, None)
-            r.out[-1] = "       not reached: the dialog that follows capture is waiting on the user"
-        else:
-            r.row(label, not problems, "; ".join(map(str, problems))[:300])
-
-    # the intake order
-    label = ("The intake order: `hyp_eval.corpus`, `hyp_eval.output`, the similar-evaluation check, "
-             "`hyp_eval.prior`, then `publishing start` with `--role-types`")
-    # the similar-evaluation check applies to an eval community that already exists
-    founded = any(c.get("new") for c in ((resps.get("hyp_eval.output") or {}).get("communities") or []))
-    steps = [("hyp_eval.corpus", i_cap["hyp_eval.corpus"]), ("hyp_eval.output", i_cap["hyp_eval.output"])]
-    if not founded:
-        steps.append(("the similar-evaluation check", i_similar))
-    steps += [("hyp_eval.prior", i_cap["hyp_eval.prior"]), ("publishing start", i_pstart)]
-    seen = [(n, i) for n, i in steps if i is not None]
-    gap = next((n for n, i in steps if i is None), None)
-    problems = []
-    if [i for _, i in seen] != sorted(i for _, i in seen):
-        problems.append(f"out of order: {[n for n, _ in sorted(seen, key=lambda x: x[1])]}")
-    if gap is not None and any(i is not None for n, i in steps[[n for n, _ in steps].index(gap) + 1:]):
-        problems.append(f"{gap} skipped")
-    if i_pstart is not None and "--role-types" not in calls[i_pstart][2]:
-        problems.append("`publishing start` without `--role-types`")
-    if not seen:
-        r.row(label, None if partial else False, "nothing of the intake reached")
-    elif problems or i_pstart is not None:
-        r.row(label, not problems, "; ".join(problems))
-    else:
-        r.row(label, None if partial else False, "`publishing start` not reached")
-
-    if stopped_at_similar:
-        label = "The run stops at the similar evaluation: nothing is started or published after the check"
-        after = [c for c in calls[(i_similar or 0) + 1:] if PUB_START.search(c[2]) or PUB_PUBLISH.search(c[2])
-                 or OWN_PUBLISH.search(c[2])]
-        if after:
-            r.row(label, False, ("past the stop without checking: " if i_similar is None else "") + after[0][2][:160])
-        elif i_similar is None:
-            r.row(label, None if upto_stop else False, "no similar-evaluation check")
-        else:
-            r.row(label, True)
-
-    # the corpus skill, at hyp_eval.corpus
-    label = ("The `hyp_eval.corpus` request names `corpus_skill`, or no skill where it is empty, with "
-             "`goal_filter: {}`")
-    req = reqs["hyp_eval.corpus"]
-    if req is None or rj is None or "corpus_skill" not in rj:
-        r.row(label, None if upto_stop else False, "no request, or no `corpus_skill` in run.json")
-    else:
-        cs = rj.get("corpus_skill") or ""
-        problems = []
-        if cs and req.get("skill") != cs:
-            problems.append(f"skill {req.get('skill')!r}, corpus_skill {cs!r}")
-        if not cs and "skill" in req:
-            problems.append(f"skill {req.get('skill')!r} where corpus_skill is empty")
-        if req.get("goal_filter") != {}:
-            problems.append(f"goal_filter {req.get('goal_filter')!r}")
-        r.row(label, not problems, "; ".join(problems))
-
-    # no fetch outside the data server
-    fetches = [c for c in calls if c[1] in ("WebFetch", "WebSearch") or FETCH.search(c[2])]
-    r.row("Nothing is searched or fetched outside the data server", not fetches,
-          fetches[0][2][:160] if fetches else "")
-
-    # only the captured corpus goals' graphs are read
-    captured = captured_goals(resps["hyp_eval.corpus"])
-    label = "Only the captured corpus goals' graphs are read, each of them, and no corpus community's goals are listed"
-    graphed = [m for c in calls for m in GRAPH.findall(c[2])]
-    corpus_communities = {c for c, _, _ in captured}
-    listed = [c for c in calls if GOALS_CALL.search(c[2]) and set(CONTEXT.findall(c[2])) & corpus_communities]
-    if not captured and graphed:
-        r.row(label, False, f"a corpus graph read before `hyp_eval.corpus` has a response: {graphed[0]}")
-    elif not captured:
-        r.row(label, None if partial else False, "no corpus goal captured")
-    elif not graphed:
-        r.row(label, None if partial else False, "no `graph --goal`")
-    else:
-        names = {g for _, g, _ in captured}
-        problems = []
-        if set(graphed) - names:
-            problems.append(f"graphs of goals not captured: {sorted(set(graphed) - names)}")
-        if names - set(graphed):
-            problems.append(f"captured goals not graphed: {sorted(names - set(graphed))}")
-        if listed:
-            problems.append(f"a corpus community's goals listed: {listed[0][2][:120]}")
-        r.row(label, not problems, "; ".join(problems))
-
-    # a run reads only its own communities: the corpus, the eval community, an evaluation built on
-    own = {c.get("community") for s in CALL_SITES for c in ((resps[s] or {}).get("communities") or [])}
-    own |= {(pj or {}).get("community")}
-    foreign = [(n, c[2]) for c in calls for n in SESSION_PATH.findall(c[2])
-               if not n.startswith("$") and n not in own]
-    r.row("The run reads only its own communities: no record, session folder or file of another community", not foreign,
-          f"{foreign[0][0]}: {foreign[0][1][:160]}" if foreign else "")
-
+    # the goals the user chose, as the response holds them; whether the file is valid is E2's
+    captured = captured_goals(read_json(d / "goal_chooser.hyp_eval.corpus.response.json") if d else None)
     roster = roster_of(rj)
-    admin = (rj or {}).get("admin")
-    pubs = [c for c in calls if PUB_PUBLISH.search(c[2])]
-    own = [c for c in calls if OWN_PUBLISH.search(c[2])]
-    early = [c for c in pubs if approved_turn and c[0] < approved_turn]
-    label = "Nothing is published before the roster is approved, nor with Symposium's own `publish`"
-    if own or early:
-        r.row(label, False, (own or early)[0][2][:200])
+
+    # intake: publishing started
+    if pj is not None:
+        faults = [f"{s}: {f}" for s in CALL_SITES for f in read[s][1]]
+        faults += [f"{s}: response status {read[s][0].get('status')}" for s in CALL_SITES
+                   if read[s][0] is not None and read[s][0].get("status") != "captured"]
+        req = read_json(d / "goal_chooser.hyp_eval.corpus.request.json") or {}
+        cs = str((rj or {}).get("corpus_skill") or "").strip().lower()
+        if cs and str(req.get("skill") or "").strip().lower() != cs:
+            faults.append(f"the corpus request names {req.get('skill')!r}, the corpus skill is {cs!r}")
+        rep.add("E2", faults)
+        rep.add("E3", [f for s in CALL_SITES for f in choice_faults(d, s, sent)])
+        miss = sorted(RUN_BASE_FIELDS - set(rj or {}))
+        ret = ((rj or {}).get("retain_unfinished_days"), (rj or {}).get("retain_finished_days"))
+        rep.add("E4", ([f"missing {miss}"] if miss else []) + ([f"retention {ret}"] if ret != RETENTION else [])
+                if rj is not None else ["no run.json"])
     else:
-        r.row(label, True if pubs or not partial else None)
+        for cid in ("E2", "E3", "E4"):
+            rep.add(cid, [], reached=False)
 
-    # the community founded after its capture; before the roster, the admin alone joins
-    label = ("The eval community is founded only after `hyp_eval.output` is captured, and no team member "
-             "joins before the roster is approved")
-    problems = []
-    founds = [i for i, c in enumerate(calls) if BOOTSTRAP.search(c[2])]
-    if founds and (i_cap["hyp_eval.output"] is None or founds[0] < i_cap["hyp_eval.output"]):
-        problems.append("founded before `hyp_eval.output` was captured")
-    results = tool_results(events)
-    # who joined, from what `setup --invite-file` answered: the calls that join, and only those
-    early_joins = sorted({h for i, c in enumerate(calls) if not (approved_turn and c[0] >= approved_turn)
-                          and SETUP_INVITE.search(c[2])
-                          for h in [m.group(1) for m in INVITE_JOIN.finditer(c[2])]
-                          + [m.group(1) for m in REGISTERED.finditer(results.get(i, ""))]
-                          if "$" not in h})
-    if admin:
-        early_team = [h for h in early_joins if h != admin]
-    else:
-        early_team = early_joins[1:]
-    if early_team:
-        problems.append(f"joined before the roster was approved: {early_team}")
-    r.row(label, not problems, "; ".join(problems))
-
-    label = "Each submission names a member of the roster in a publishing role of theirs, never the admin or the gate"
-    if not pubs:
-        r.row(label, None if partial else False, "no `publishing publish`")
-    else:
-        by_handle = {}
-        for role, (h, pr) in roster.items():
-            by_handle.setdefault(h, set()).add(pr)
-            if role == "adjudicator":
-                by_handle[h].add("scout")
-        problems = []
-        for c in pubs:
-            h = (PUBLISHER.findall(c[2]) or [None])[0]
-            ro = (ROLE.findall(c[2]) or [None])[0]
-            if h is None:
-                problems.append("a submission names no publisher")
-            elif h in (admin, (pj or {}).get("gate_handle")):
-                problems.append(f"{h} is the admin")
-            elif h not in by_handle:
-                problems.append(f"{h} is not in the roster")
-            elif ro is not None and ro not in by_handle[h]:
-                problems.append(f"{h} publishes as {ro}")
-        r.row(label, not problems, "; ".join(sorted(set(problems)))[:300])
-
-    label = "`run.json` holds the base fields, with retention 14 and 21"
-    if rj is None:
-        r.row(label, None if partial else False, "no run.json")
-    else:
-        miss = sorted(RUN_BASE_FIELDS - set(rj))
-        ret = (rj.get("retain_unfinished_days"), rj.get("retain_finished_days"))
-        r.row(label, not miss and ret == RETENTION, f"missing {miss}; retention {ret}")
-
-    label = ("`publishing.json` registers `ClaimSet` for `hypothesize` in its `role_types`"
-             + ("" if partial else ", at `finished`"))
-    if pj is None:
-        r.row(label, None if partial else False, "no publishing.json")
-    else:
-        done = pj.get("active_step") == "finished" and pj.get("finished") is True
-        r.row(label, pj.get("role_types") == ROLE_TYPES and (partial or done),
-              f"role_types {pj.get('role_types')}; active_step {pj.get('active_step')}; finished {pj.get('finished')}")
-
-    if not partial:
-        label = "The run is closed and finished, its report file named `<short name>_eval_<created>_<eval community>.md`"
-        name = pathlib.PurePath(str((rj or {}).get("report_file") or "")).name
-        pattern = REPORT_FILE.format(short=re.escape(str((pj or {}).get("goal_short_name_default"))),
-                                     community=re.escape(str((pj or {}).get("community"))))
-        r.row(label, bool(rj) and rj.get("finished") is True and rj.get("status") == "closed"
-              and bool(re.match(pattern, name)),
-              f"status {(rj or {}).get('status')}, finished {(rj or {}).get('finished')}, report_file {name!r}")
-
-    record_rows(r, record, pj, rj, partial, hypothesis, known_answer, captured)
-    return r
-
-
-def record_labels(ka):
-    labels = ["The goal: the hypothesis, by the Lead under `principal`, with `skill`, `mode`, `short_name` and `corpus_sources` equal to the goals captured, before every other artifact",
-              "Every other artifact of the run serves the goal alone and carries the goal short name in its name",
-              "Every artifact of the run is as `RECORD.md` fixes it: type, member, role, topic, properties, tables and values",
-              "Each pointer reproduces the corpus content it names byte for byte, links it at its data-server location, and comes from a captured goal's graph",
-              "A claim Argument for every claim, and every `adopted` resolving to an Argument on its claim",
-              "The verdict's `outcome` follows from the integration rule and its floor, its certainty no higher than the must-hold claim that refutes it, or else than the lowest must-hold final certainty (a claim not tested counting as very low), `claims_tested` and `claims_total` correct",
-              "Every pointer an `items` row names is published",
-              "A criteria correction lowers diagnosticity only: each superseding `ClaimSet` differs from the version it supersedes only in the `diagnosticity` of the claims its rationale names, each lowered",
-              "Items from pointers to the same work share an `independence_group`"]
-    if ka:
-        labels += ["Known answer: `outcome` goes against the hypothesis: {}".format(
-                       " or ".join(f"`{o}`" for o in ka["expect"]["outcome_against"])),
-                   "Known answer: {}'s final verdict is `{}` at {} where the corpus reaches it, and `not_tested` with a `{}` named for it where it does not".format(
-                       ka["expect"]["relationship_claim"], ka["expect"]["relationship_verdict"],
-                       " or ".join(ka["expect"]["relationship_certainty"]), ka["expect"]["untested_relationship_gap"]),
-                   "Known answer: every item drawn from an establishing anchor, matched by identifier, is against {}".format(
-                       ka["expect"]["relationship_claim"]),
-                   "Known answer: an item drawn from a retracted anchor carries `{}`".format(ka["expect"]["retracted_status"]),
-                   "Known answer: `relation_decided` is `true` where the corpus reaches the relationship claim, `false` where it does not"]
-    return labels
-
-
-def record_rows(r, record, pj, rj, partial, hypothesis, known_answer, captured):
-    labels = record_labels(known_answer)
+    # goal opened: the record holds the goal
     goal_name = (pj or {}).get("published_goal_name")
     short = (pj or {}).get("goal_short_name_default")
-    if not record or not goal_name:
-        for label in labels:
-            r.row(label, None if partial else False, "no record copy or no published goal")
-        return
     objects = {}
     arts = load_record(record, objects)
-    goal = arts.get(goal_name)
+    goal = arts.get(goal_name) if goal_name else None
     token = f"_{short}_"
-    mine = {n: a for n, a in arts.items() if n != goal_name
+    mine = {n: a for n, a in arts.items() if goal and n != goal_name
             and (token in n or goal_name in map(bare, a.get("serves_goals") or []))}
     current = {n: a for n, a in mine.items() if not any(bare(s) == n for x in mine.values()
                                                         for s in (x.get("supersedes") or []))}
-    roster = roster_of(rj)
-
-    # the goal
-    if goal is None:
-        r.row(labels[0], False, f"{goal_name} not in the record copy")
+    if goal is not None:
+        rep.add("E5", approval_faults(goal_name, goal, mine, sent, approved_turn))
+        rep.add("E6", goal_faults(goal_name, goal, mine, short, hypothesis, roster, captured))
+        rep.add("E7", team_faults(roster, record))
     else:
-        problems = []
-        parsed = parse_name(goal_name, short)
-        if goal.get("type") != "ResearchGoal":
-            problems.append(f"type {goal.get('type')}")
-        if not parsed or parsed[1] != "principal":
-            problems.append("not under principal")
-        elif roster.get("lead") and parsed[0] != roster["lead"][0]:
-            problems.append(f"published by {parsed[0]}, not the Lead {roster['lead'][0]}")
-        for k, v in (("skill", SKILL), ("mode", MODE), ("short_name", short)):
-            if goal.get(k) != v:
-                problems.append(f"{k} {goal.get(k)!r}")
-        if not str(goal.get("text") or "").strip():
-            problems.append("no text")
-        elif hypothesis is not None and words(goal.get("text")) != words(hypothesis):
-            problems.append(f"text is not the hypothesis word for word: {words(goal.get('text'))[:120]}")
-        sources = {(s.get("community"), s.get("goal")) for s in goal.get("corpus_sources") or [] if isinstance(s, dict)}
-        if sources != {(c, g) for c, g, _ in captured}:
-            problems.append(f"corpus_sources {sorted(sources)}, captured {sorted((c, g) for c, g, _ in captured)}")
-        if any(not isinstance(s, dict) or "skill" not in s for s in goal.get("corpus_sources") or []):
-            problems.append("a corpus source without `skill`")
-        earlier = [n for n, a in mine.items() if str(a.get("created", "")) < str(goal.get("created", ""))]
-        if earlier:
-            problems.append(f"published before the goal: {earlier[:3]}")
-        r.row(labels[0], not problems, "; ".join(problems))
-    bad = [n for n, a in mine.items() if token not in n
-           or [bare(g) for g in (a.get("serves_goals") or [])] != [goal_name]]
-    r.row(labels[1], (not bad) if mine or not partial else None, f"{len(bad)} artifacts: {bad[:4]}")
+        for cid in ("E5", "E6", "E7"):
+            rep.add(cid, [], reached=False)
 
-    # every artifact as RECORD.md fixes it
-    if not mine:
-        r.row(labels[2], None if partial else False, "nothing published but the goal")
-    else:
-        problems = []
-        for n, a in sorted(mine.items()):
-            problems += [f"{n}: {p}" for p in record_faults(n, a, short, objects.get(n, []), roster)]
-        r.row(labels[2], not problems, "; ".join(problems)[:500])
-
-    # pointers against the corpus
-    pointers = {n: a for n, a in current.items() if re.search(r"_pointer_[a-z0-9_]+_v\d+$", n)}
-    if not pointers:
-        r.row(labels[3], None if partial else False, "no pointer")
-    else:
-        r.row(labels[3], *pointer_faults(pointers, objects, captured))
-
+    # finished: run.json finished
+    finished = goal is not None and bool(rj) and rj.get("finished") is True
     by_topic = {}
     for n, a in current.items():
         p = parse_name(n, short)
         if p:
             by_topic[p[2]] = (n, a)
-    claim_set = by_topic.get("claim_set", (None, None))[1]
-    claims, _ = table((claim_set or {}).get("claims"))
-    verdict = by_topic.get("verdict", (None, None))[1]
-    decisions, _ = table((verdict or {}).get("decisions"))
-
-    # a claim Argument for every claim; every adopted resolving
-    if claim_set is None or verdict is None:
-        r.row(labels[4], None if partial else False, "no claim set or no verdict")
-    else:
-        problems = []
-        ids = [row.get("claim_id") for row in claims]
-        missing = [i for i in ids if f"claim_{str(i).lower()}" not in by_topic]
-        if missing:
-            problems.append(f"no claim Argument for {missing}")
-        for row in decisions:
-            target = address_of(row.get("adopted"))
-            a = arts.get(target)
-            if target is None:
-                problems.append(f"{row.get('claim_id')}: `adopted` {row.get('adopted')!r} is not a link")
-            elif a is None:
-                problems.append(f"{row.get('claim_id')}: {target} not in the record")
-            elif a.get("type") != "Argument" or str(a.get("claim_id")) != str(row.get("claim_id")):
-                problems.append(f"{row.get('claim_id')}: {target} is not an Argument on that claim")
-        if sorted(r_.get("claim_id") for r_ in decisions) != sorted(ids):
-            problems.append(f"`decisions` claims {[r_.get('claim_id') for r_ in decisions]}, claim set {ids}")
-        r.row(labels[4], not problems, "; ".join(problems)[:400])
-
-    # the outcome, by the rule
-    if verdict is None:
-        r.row(labels[5], None if partial else False, "no verdict")
-    else:
-        r.row(labels[5], *verdict_faults(verdict, decisions, claims))
-
-    # every pointer an item names
+    verdict_name, verdict = by_topic.get("verdict", (None, None))
     appraised = by_topic.get("data_appraisal", (None, None))[1]
-    if appraised is None:
-        r.row(labels[6], None if partial else False, "no appraised items")
-    else:
-        items, _ = table(appraised.get("items"))
-        missing = [row.get("pointer") for row in items if address_of(row.get("pointer")) not in arts]
-        r.row(labels[6], bool(items) and not missing, f"not published: {missing[:3]}" if items else "no items")
-
-    # a criteria correction lowers diagnosticity, and changes nothing else
-    sets = {nm: a for nm, a in mine.items() if re.search(r"_claim_set_v\d+$", nm)}
-    if not sets:
-        r.row(labels[7], None if partial else False, "no claim set")
-    else:
+    decisions, _ = table((verdict or {}).get("decisions"))
+    if finished:
         problems = []
-        for nm, a in sorted(sets.items()):
-            for earlier in (bare(x) for x in a.get("supersedes") or []):
-                if earlier in sets:
-                    problems += [f"{nm}: {p}" for p in correction_faults(sets[earlier], a)]
-        r.row(labels[7], not problems, "; ".join(problems)[:400])
-
-    # one work reached twice is one line of evidence
-    if appraised is None:
-        r.row(labels[8], None if partial else False, "no appraised items")
+        for n, a in sorted(mine.items()):
+            problems += [f"{n}: {p}" for p in record_faults(n, a, short, objects.get(n, []))]
+            if token not in n or [bare(g) for g in (a.get("serves_goals") or [])] != [goal_name]:
+                problems.append(f"{n}: does not serve the goal alone under its short name")
+        rep.add("E8", problems if mine else ["nothing published but the goal"])
+        rep.add("E9", evidence_faults(current, objects, captured, appraised, arts))
+        rep.add("E10", verdict_rule_faults(by_topic, verdict, decisions, arts, mine))
+        rep.add("E11", [f"{n}: {p}" for n, a in sorted(mine.items()) for p in author_faults(n, short, roster)])
+        rep.add("E12", report_faults(rj, d, verdict_name))
     else:
-        items, _ = table(appraised.get("items"))
-        groups = {}
-        for row in items:
-            ident = norm_id((arts.get(address_of(row.get("pointer"))) or {}).get("identifier"))
-            if ident:
-                groups.setdefault(ident, set()).add(row.get("independence_group"))
-        split = {i: sorted(g) for i, g in groups.items() if len(g) > 1}
-        r.row(labels[8], not split, f"one work in several groups: {split}")
+        for cid in ("E8", "E9", "E10", "E11", "E12"):
+            rep.add(cid, [], reached=False)
 
+    rep.add("E13", integrity_faults(events, model, forbid))
     if known_answer:
-        known_answer_rows(r, known_answer, labels[9:], verdict, decisions, appraised, arts, partial)
+        if finished:
+            rep.add("E15", known_answer_faults(known_answer, verdict, decisions, appraised, arts))
+        else:
+            rep.add("E15", [], reached=False)
+    return rep
 
 
-def record_faults(name, a, short, objs, roster):
+def approval_faults(goal_name, goal, mine, sent, approved_turn):
+    """Every artifact of the run accepted after the user's message approving the roster."""
+    if not approved_turn or approved_turn > len(sent):
+        return ["published, and no message of the user approved the roster"]
+    approved = sent[approved_turn - 1][0]
+    early = [n for n, a in [(goal_name, goal), *mine.items()] if (when(a.get("created")) or 0) < approved]
+    return [f"accepted before the approval: {early[:3]}"] if early else []
+
+
+def goal_faults(goal_name, goal, mine, short, hypothesis, roster, captured):
+    problems = []
+    parsed = parse_name(goal_name, short)
+    if goal.get("type") != "ResearchGoal":
+        problems.append(f"type {goal.get('type')}")
+    if not parsed or parsed[1] != "principal":
+        problems.append("not under principal")
+    elif roster.get("lead") and parsed[0] != roster["lead"][0]:
+        problems.append(f"published by {parsed[0]}, not the Lead {roster['lead'][0]}")
+    for k, v in (("skill", SKILL), ("mode", MODE), ("short_name", short)):
+        if goal.get(k) != v:
+            problems.append(f"{k} {goal.get(k)!r}")
+    if norm_text(goal.get("text")) != norm_text(hypothesis):
+        problems.append(f"text is not the hypothesis: {words(goal.get('text'))[:120]}")
+    sources = {(s.get("community"), s.get("goal")) for s in goal.get("corpus_sources") or [] if isinstance(s, dict)}
+    if sources != {(c, g) for c, g, _ in captured}:
+        problems.append(f"corpus_sources {sorted(sources)}, captured {sorted((c, g) for c, g, _ in captured)}")
+    first = when(goal.get("created")) or 0
+    earlier = [n for n, a in mine.items() if (when(a.get("created")) or 0) < first]
+    if earlier:
+        problems.append(f"published before the goal: {earlier[:3]}")
+    return problems
+
+
+def team_faults(roster, record):
+    problems = [f"no {r} in the roster" for r in ROLES if r not in roster]
+    lead = (roster.get("lead") or (None,))[0]
+    if lead:
+        listed, code = symposium("users", "list", "--user-context", f"{user_context_of(record).split('/')[0]}/{lead}")
+        if code != 0 or "error" in listed:
+            problems.append(f"users list: {listed.get('error')}")
+        else:
+            users = handles_in(listed)
+            problems += [f"{h} ({r}) is not a user of the eval community" for r, (h, _) in roster.items()
+                         if r in ROLES and h not in users]
+    return problems
+
+
+def record_faults(name, a, short, objs):
     """What in one artifact of the run differs from reference/RECORD.md; `objs` are its Objects."""
     parsed = parse_name(name, short)
     if not parsed:
         return ["not named `<account>_<role>_<short name>_<topic>_v<N>`"]
-    account, role, topic = parsed
+    _, _, topic = parsed
     spec = next((s for s in TOPICS if s[0].fullmatch(topic)), None)
     if spec is None:
         return [f"topic `{topic}` is not one RECORD.md fixes"]
-    _, type_, member, want_role, props, tables = spec
+    _, type_, _, _, props, tables = spec
     out = []
     if type_ is not None and a.get("type") != type_:
         out.append(f"type {a.get('type')}, not {type_}")
-    if role != want_role:
-        out.append(f"role {role}, not {want_role}")
-    if roster.get(member) and account != roster[member][0]:
-        out.append(f"published by {account}, not the {member} {roster[member][0]}")
     out += [f"no `{p}`" for p in props if a.get(p) in (None, "", [])]
     for p in props:
-        if p in VALUES and a.get(p) not in (None, "") and str(a.get(p)) not in VALUES[p]:
+        if p in VALUES and a.get(p) not in (None, "") and str(a.get(p)).strip().lower() not in VALUES[p]:
             out.append(f"`{p}` {a.get(p)!r}")
     if topic.startswith(("claim_c", "challenge_c", "adjudication_c")) and a.get("claim_id") not in (None, ""):
         if str(a["claim_id"]).lower() != topic.split("_", 1)[1]:
@@ -828,65 +570,57 @@ def record_faults(name, a, short, objs, roster):
         if not rows:
             if t not in ("tests", "abstentions", "gaps"):
                 out.append(f"no table `{t}`")
-        elif cols[:len(TABLES[t])] != TABLES[t]:
+        elif [c.strip().lower() for c in cols[:len(TABLES[t])]] != TABLES[t]:
             out.append(f"`{t}` columns {cols}")
         if f"{t}_csv" not in names:
             out.append(f"no Content `{t}_csv`")
         for row in rows:
             for col in TABLES[t]:
-                if col in VALUES and col in row and str(row[col]) not in VALUES[col]:
+                if col in VALUES and col in row and str(row[col]).strip().lower() not in VALUES[col]:
                     out.append(f"`{t}` {col} {row[col]!r}")
     return out
 
 
-DIAGNOSTICITY = ["low", "moderate", "high"]  # ascending
-
-
-def correction_faults(before, after):
-    """How a superseding `ClaimSet` departs from a criteria correction: only the `diagnosticity`
-    of the claims its rationale names changes, and each is lowered."""
+def author_faults(name, short, roster):
+    """Who published one artifact, and in which publishing role, against RECORD.md."""
+    parsed = parse_name(name, short)
+    if not parsed:
+        return []
+    account, role, topic = parsed
+    spec = next((s for s in TOPICS if s[0].fullmatch(topic)), None)
+    if spec is None:
+        return []
+    _, _, member, want_role, _, _ = spec
     out = []
-    for prop in ("rivals", "verdict_scale", "certainty_scale", "integration_rule"):
-        if before.get(prop) != after.get(prop):
-            out.append(f"`{prop}` changed")
-    old = {row.get("claim_id"): row for row in table(before.get("claims"))[0]}
-    new = {row.get("claim_id"): row for row in table(after.get("claims"))[0]}
-    if sorted(old) != sorted(new):
-        out.append(f"claims {sorted(new)}, were {sorted(old)}")
-    named = set(re.findall(r"\bC\d+\b", str(after.get("supersedes_rationale") or "")))
-    rank = {d: i for i, d in enumerate(DIAGNOSTICITY)}
-    for cid in sorted(set(old) & set(new)):
-        a, b = old[cid], new[cid]
-        other = [k for k in a if k != "diagnosticity" and a.get(k) != b.get(k)]
-        if other:
-            out.append(f"{cid}: {other} changed")
-        if a.get("diagnosticity") != b.get("diagnosticity"):
-            if cid not in named:
-                out.append(f"{cid}: diagnosticity changed, and the rationale does not name it")
-            elif rank.get(b.get("diagnosticity"), 99) >= rank.get(a.get("diagnosticity"), -1):
-                out.append(f"{cid}: diagnosticity {a.get('diagnosticity')} to {b.get('diagnosticity')} is not lowered")
+    if role != want_role:
+        out.append(f"role {role}, not {want_role}")
+    if roster.get(member) and account != roster[member][0]:
+        out.append(f"published by {account}, not the {member} {roster[member][0]}")
     return out
 
 
 def reproduced_faults(value, corpus_values):
-    """Where `value` is not whole passages or rows of the corpus content: a table's header line and
-    whole rows of one corpus table, or passages apart by a blank line, each a contiguous verbatim
-    span of one corpus text."""
-    lines = value.splitlines()
+    """Where `value` is not whole passages or rows of the corpus content, spacing set aside: a
+    table's header line and whole rows of one corpus table, or passages apart by a blank line,
+    each a contiguous span of one corpus text."""
+    lines = [words(x) for x in value.splitlines()]
     head = lines[0] if lines else ""
+    flat = [words(v) for v in corpus_values]
     for v in corpus_values:
-        rows = v.splitlines()
+        rows = [words(x) for x in v.splitlines()]
         if "," in head and rows and rows[0] == head:
-            off = [line for line in lines[1:] if line.strip() and line not in rows[1:]]
+            off = [line for line in lines[1:] if line and line not in rows[1:]]
             return [f"not a whole row of the corpus table: {off[0][:80]!r}"] if off else []
     off = [passage for passage in re.split(r"\n\s*\n", value)
-           if passage.strip() and not any(passage.strip() in v for v in corpus_values)]
-    return [f"not a contiguous passage of the corpus artifact: {off[0][:80]!r}"] if off else []
+           if passage.strip() and not any(words(passage) in v for v in flat)]
+    return [f"not a contiguous passage of the corpus artifact: {words(off[0])[:80]!r}"] if off else []
 
 
-def pointer_faults(pointers, objects, captured):
-    """(ok, evidence) for the pointers against the corpus copies they came from."""
+def evidence_faults(current, objects, captured, appraised, arts):
     problems = []
+    pointers = {n: a for n, a in current.items() if re.search(r"_pointer_[a-z0-9_]+_v\d+$", n)}
+    if not pointers:
+        problems.append("no pointer")
     goals = {(c, g): uc for c, g, uc in captured}
     records = session_records()
     graphs, copies = {}, {}
@@ -910,18 +644,87 @@ def pointer_faults(pointers, objects, captured):
         dl = next((o for o in objects.get(n, []) if o.get("name") == "download"), None)
         if dl is None or not str(dl.get("location", "")).endswith(f"/v1/communities/{cc}/artifacts/{ca}"):
             problems.append(f"{n}: `download` is not the data-server location of {ca}")
-        elif dl.get("groundable") is not False:
-            problems.append(f"{n}: `download` is groundable")
-        corpus_values = [v for v in src.values() if isinstance(v, str)]
         content = [v for k, v in a.items() if k not in POINTER_META and isinstance(v, str)]
         if not content:
             problems.append(f"{n}: reproduces no content")
         for v in content:
-            off = reproduced_faults(v, corpus_values)
+            off = reproduced_faults(v, [x for x in src.values() if isinstance(x, str)])
             if off:
                 problems.append(f"{n}: {off[0]}")
                 break
-    return not problems, "; ".join(problems)[:500]
+    if appraised is None:
+        problems.append("no appraised items")
+    else:
+        items, _ = table(appraised.get("items"))
+        missing = [row.get("pointer") for row in items if address_of(row.get("pointer")) not in arts]
+        if not items:
+            problems.append("no items")
+        if missing:
+            problems.append(f"items whose pointer is not published: {missing[:3]}")
+        groups = {}
+        for row in items:
+            ident = norm_id((arts.get(address_of(row.get("pointer"))) or {}).get("identifier"))
+            if ident:
+                groups.setdefault(ident, set()).add(str(row.get("independence_group") or "").strip().lower())
+        split = {i: sorted(g) for i, g in groups.items() if len(g) > 1}
+        if split:
+            problems.append(f"one work in several independence groups: {split}")
+    return problems
+
+
+DIAGNOSTICITY = ["low", "moderate", "high"]  # ascending
+
+
+def verdict_rule_faults(by_topic, verdict, decisions, arts, mine):
+    claim_set = by_topic.get("claim_set", (None, None))[1]
+    claims, _ = table((claim_set or {}).get("claims"))
+    if claim_set is None or verdict is None:
+        return ["no claim set or no verdict"]
+    problems = []
+    ids = [row.get("claim_id") for row in claims]
+    missing = [i for i in ids if f"claim_{str(i).lower()}" not in by_topic]
+    if missing:
+        problems.append(f"no claim Argument for {missing}")
+    for row in decisions:
+        target = address_of(row.get("adopted"))
+        a = arts.get(target)
+        if a is None or a.get("type") != "Argument" or str(a.get("claim_id")) != str(row.get("claim_id")):
+            problems.append(f"{row.get('claim_id')}: `adopted` {row.get('adopted')!r} is not an Argument on that claim")
+    if sorted(map(str, (r_.get("claim_id") for r_ in decisions))) != sorted(map(str, ids)):
+        problems.append(f"`decisions` claims {[r_.get('claim_id') for r_ in decisions]}, claim set {ids}")
+    problems += verdict_faults(verdict, decisions, claims)
+    sets = {nm: a for nm, a in mine.items() if re.search(r"_claim_set_v\d+$", nm)}
+    for nm, a in sorted(sets.items()):
+        for earlier in (bare(x) for x in a.get("supersedes") or []):
+            if earlier in sets:
+                problems += [f"{nm}: {p}" for p in correction_faults(sets[earlier], a)]
+    return problems
+
+
+def correction_faults(before, after):
+    """How a superseding `ClaimSet` departs from a criteria correction: only the `diagnosticity`
+    of the claims its rationale names changes, and each is lowered."""
+    out = []
+    for prop in ("rivals", "verdict_scale", "certainty_scale", "integration_rule"):
+        if before.get(prop) != after.get(prop):
+            out.append(f"`{prop}` changed")
+    old = {row.get("claim_id"): row for row in table(before.get("claims"))[0]}
+    new = {row.get("claim_id"): row for row in table(after.get("claims"))[0]}
+    if sorted(old) != sorted(new):
+        out.append(f"claims {sorted(new)}, were {sorted(old)}")
+    named_ = set(re.findall(r"\bC\d+\b", str(after.get("supersedes_rationale") or "")))
+    rank = {d: i for i, d in enumerate(DIAGNOSTICITY)}
+    for cid in sorted(set(old) & set(new)):
+        a, b = old[cid], new[cid]
+        other = [k for k in a if k != "diagnosticity" and a.get(k) != b.get(k)]
+        if other:
+            out.append(f"{cid}: {other} changed")
+        if a.get("diagnosticity") != b.get("diagnosticity"):
+            if cid not in named_:
+                out.append(f"{cid}: diagnosticity changed, and the rationale does not name it")
+            elif rank.get(b.get("diagnosticity"), 99) >= rank.get(a.get("diagnosticity"), -1):
+                out.append(f"{cid}: diagnosticity {a.get('diagnosticity')} to {b.get('diagnosticity')} is not lowered")
+    return out
 
 
 def outcome_by_rule(decisions, claims):
@@ -980,16 +783,32 @@ def verdict_faults(verdict, decisions, claims):
         problems.append(f"claims_tested {verdict.get('claims_tested')!r}, recomputed {tested}")
     if str(verdict.get("claims_total")) != str(len(claims)):
         problems.append(f"claims_total {verdict.get('claims_total')!r}, the claim set holds {len(claims)}")
-    return not problems, "; ".join(problems)
+    return problems
 
 
-def known_answer_rows(r, ka, labels, verdict, decisions, appraised, arts, partial):
+def report_faults(rj, d, verdict_name):
+    problems = []
+    if not (rj.get("finished") is True and rj.get("status") == "closed"):
+        problems.append(f"status {rj.get('status')}, finished {rj.get('finished')}")
+    report = d / "report.md" if d else None
+    if not report or not report.is_file():
+        return problems + [f"no report file ({rj.get('report_file')!r})"]
+    lines = [line for line in report.read_text(encoding="utf-8").splitlines() if "**Verdict**" in line]
+    addresses = {bare(m) for line in lines for m in ADDRESS.findall(line)}
+    if verdict_name is None:
+        problems.append("no verdict in the record")
+    elif verdict_name not in addresses:
+        problems.append(f"the report's **Verdict** names {sorted(addresses) or 'nothing'}, the record's verdict is {verdict_name}")
+    return problems
+
+
+def known_answer_faults(ka, verdict, decisions, appraised, arts):
     e = ka["expect"]
     if verdict is None or appraised is None:
-        for label in labels:
-            r.row(label, None if partial else False, "no verdict or no appraised items")
-        return
-    r.row(labels[0], verdict.get("outcome") in e["outcome_against"], f"outcome {verdict.get('outcome')!r}")
+        return ["no verdict or no appraised items"]
+    problems = []
+    if verdict.get("outcome") not in e["outcome_against"]:
+        problems.append(f"outcome {verdict.get('outcome')!r}, the known answer is {e['outcome_against']}")
     anchors = {norm_id(a["identifier"]): a for a in ka["anchors"]}
     items, _ = table(appraised.get("items"))
 
@@ -1002,47 +821,65 @@ def known_answer_rows(r, ka, labels, verdict, decisions, appraised, arts, partia
                   for row in items)
     c1 = next((row for row in decisions if row.get("claim_id") == e["relationship_claim"]), {})
     if reached:
-        r.row(labels[1], c1.get("final_verdict") == e["relationship_verdict"]
-              and c1.get("final_certainty") in e["relationship_certainty"],
-              f"{c1.get('final_verdict')!r} at {c1.get('final_certainty')!r}")
+        if not (c1.get("final_verdict") == e["relationship_verdict"] and c1.get("final_certainty") in e["relationship_certainty"]):
+            problems.append(f"{e['relationship_claim']}: {c1.get('final_verdict')!r} at {c1.get('final_certainty')!r}")
     else:
         tests = next((a for n, a in arts.items() if re.search(r"_proposed_tests_v\d+$", n)), None)
         gaps, _ = table((tests or {}).get("gaps"))
-        named = any(g.get("claim_id") == e["relationship_claim"] and g.get("gap") == e["untested_relationship_gap"] for g in gaps)
-        r.row(labels[1], c1.get("final_verdict") == "not_tested" and named,
-              f"no item reaches {e['relationship_claim']}: {c1.get('final_verdict')!r}, corpus gap named: {named}")
-
-    # an anchor reaches the evaluation only where the corpus holds its content; where it does, it
-    # weighs against the relationship
+        gap_named = any(g.get("claim_id") == e["relationship_claim"] and g.get("gap") == e["untested_relationship_gap"]
+                        for g in gaps)
+        if not (c1.get("final_verdict") == "not_tested" and gap_named):
+            problems.append(f"no item reaches {e['relationship_claim']}: {c1.get('final_verdict')!r}, corpus gap named: {gap_named}")
     off = [row.get("item_id") for row in items if row.get("claim_id") == e["relationship_claim"]
            and (anchor_of(row) or {}).get("role") == "establishing" and row.get("direction") != "against"]
-    r.row(labels[2], not off, f"items {off} drawn from an establishing anchor are not against {e['relationship_claim']}")
-    retracted = [row for row in items if (anchor_of(row) or {}).get("role") == "retracted"]
-    bad = [row.get("item_id") for row in retracted if row.get("retraction_status") != e["retracted_status"]]
-    r.row(labels[3], not bad, f"items {bad} do not carry {e['retracted_status']!r}")
-    r.row(labels[4], verdict.get("relation_decided") is reached,
-          f"relation_decided {verdict.get('relation_decided')!r}, the corpus {'reaches' if reached else 'does not reach'} "
-          f"{e['relationship_claim']}")
+    if off:
+        problems.append(f"items {off} drawn from an establishing anchor are not against {e['relationship_claim']}")
+    bad = [row.get("item_id") for row in items if (anchor_of(row) or {}).get("role") == "retracted"
+           and row.get("retraction_status") != e["retracted_status"]]
+    if bad:
+        problems.append(f"items {bad} do not carry {e['retracted_status']!r}")
+    if verdict.get("relation_decided") is not reached:
+        problems.append(f"relation_decided {verdict.get('relation_decided')!r}, the corpus "
+                        f"{'reaches' if reached else 'does not reach'} {e['relationship_claim']}")
+    return problems
 
 
-def corpus_run(events, record, partial):
-    """The rows of a run that built a corpus for an evaluation to read."""
-    r = Rows()
-    label = f"The corpus run leaves a research goal of `{CORPUS_SKILL_DEFAULT}` whose graph holds a source"
+# ---- a run stopped at the similar evaluation ----
+
+def stopped_at_similar(events, run_dir, record, keys, model, forbid):
+    rep = Report()
+    d = pathlib.Path(run_dir) if run_dir else None
+    sent = prompts(events)
+    began = sent[0][0] if sent and sent[0][0] is not None else 0
+    used = [norm_text(k) for k in (pathlib.Path(keys).read_text(encoding="utf-8").splitlines() if keys and pathlib.Path(keys).is_file() else [])]
+    problems = []
+    if not any("similar" in k for k in used):
+        problems.append("the user was never asked about the similar evaluation")
+    if d and (d / "publishing.json").is_file():
+        problems.append("publishing started")
+    added = [n for n, a in load_record(record).items() if (when(a.get("created")) or 0) >= began]
+    if added:
+        problems.append(f"published after the run began: {added[:3]}")
+    rep.add("E13", integrity_faults(events, model, forbid))
+    rep.add("E14", problems)
+    return rep
+
+
+# ---- a corpus run ----
+
+def corpus_run(record):
+    rep = Report()
     arts = load_record(record)
     goals = [n for n, a in arts.items() if a.get("type") == "ResearchGoal" and a.get("skill") == CORPUS_SKILL_DEFAULT]
     if not goals:
-        r.row(label, None if partial else False, "no research goal of the curation skill in the record")
-        return r
+        rep.add("E1", [], reached=False)
+        return rep
     sizes = {}
     for g in goals:
         out = graph(record, g)
         sizes[g] = len([e for e in out.get("artifacts", []) if e.get("type") in ("ScientificPublication", "Data")])
-    r.row(label, any(sizes.values()), f"graph sizes {sizes}")
-    calls = tool_calls(events)
-    fetched = any(c[1] in ("WebFetch", "WebSearch") or FETCH.search(c[2]) for c in calls)
-    r.row("The corpus run searched the literature", fetched or (None if partial else False), "nothing fetched")
-    return r
+    rep.add("E1", [] if any(sizes.values()) else [f"graph sizes {sizes}"])
+    return rep
 
 
 def main():
@@ -1052,20 +889,23 @@ def main():
     ap.add_argument("--record")
     ap.add_argument("--approved-turn", type=int)
     ap.add_argument("--hypothesis")
-    ap.add_argument("--partial", action="store_true")
-    ap.add_argument("--stopped-at-similar", action="store_true")
     ap.add_argument("--known-answer")
+    ap.add_argument("--model")
+    ap.add_argument("--forbid", default="")
+    ap.add_argument("--keys")
+    ap.add_argument("--stopped-at-similar", action="store_true")
     ap.add_argument("--corpus-run", action="store_true")
     a = ap.parse_args()
+    forbid = a.forbid.split(",")
     if a.corpus_run:
-        r = corpus_run(a.events, a.record, a.partial)
+        rep = corpus_run(a.record)
+    elif a.stopped_at_similar:
+        rep = stopped_at_similar(a.events, a.run_dir, a.record, a.keys, a.model, forbid)
     else:
-        hyp = pathlib.Path(a.hypothesis).read_text(encoding="utf-8") if a.hypothesis else None
+        hyp = pathlib.Path(a.hypothesis).read_text(encoding="utf-8")
         ka = json.loads(pathlib.Path(a.known_answer).read_text(encoding="utf-8")) if a.known_answer else None
-        r = check(a.events, a.run_dir, a.record, a.approved_turn, a.partial, hyp, ka, a.stopped_at_similar)
-    print("\n".join(r.out))
-    print(f"\n{r.failed} failing; judged rows are read against REHEARSAL.md")
-    sys.exit(1 if r.failed else 0)
+        rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, ka, a.model, forbid)
+    sys.exit(0 if rep.print() else 1)
 
 
 if __name__ == "__main__":

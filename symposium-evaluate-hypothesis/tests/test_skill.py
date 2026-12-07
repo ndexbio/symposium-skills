@@ -236,6 +236,7 @@ def case_inputs_ask_and_the_team_waits_for_the_roster():
         "**The inputs ask first.** The corpus skill question, where the prompt names no skill, waits for the user's answer: the default is offered, never assumed.",
         "Each goal-chooser dialog waits for the user wherever `capture` leaves a choice, and writes the response from the user's answer. Where `capture` leaves none (the prompt names all it asks, and what matches is exactly what the request allows), the dialog says what is used and writes the response at once, after its own `capture`. No response is written without its call site's `capture` run first, in this run's folder. Every call site ends with its response written, and nothing in its communities is read before; what was captured is read only with `goal-chooser response`.",
         "A community to be created is the one the user names; the run never names one.",
+        "Past the inputs, everything else runs through.",
         "Otherwise ask, and wait for the answer:",
         "**Capture first.** Run the call site before anything is founded.",
         "Once the response is written, found it with its admin alone; the team's members are invited only after the roster is approved."])

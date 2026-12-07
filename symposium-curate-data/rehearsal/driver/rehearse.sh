@@ -3,12 +3,18 @@
 #   rehearsal/driver/rehearse.sh          run it
 #   rehearsal/driver/rehearse.sh --help   this usage
 # Each invocation names itself r<MMDDHHMM> (UTC); its sessions found new communities on the local
-# data server (qa_cka_<name>, qa_cur_<name>). It cleans what is local (runs/rehearsal/,
-# the skill's run folders, the QA folder) and runs every step, printing each prompt it sends.
-# Ctrl-C stops it. It ends with a summary: PASSED (exit 0), FAILED (exit 1), or stopped (exit 130).
+# data server (qa_cka_<name>, qa_cur_<name>). It deletes every earlier rehearsal's run folders
+# (runs/), empties the QA folder, and runs every step to its end, printing each prompt it sends.
+# Each step's checks are made once, when the step ends; a check never stops the rehearsal. Only a
+# hard stop does (rehearsal/watch.py): the session's memory past RAM_GB (default 8), the rehearsal's
+# spend past CEILING (default $25), a write in a community other than the step's own, or a turn
+# hung for IDLE_MINUTES (default 30) with no result. Ctrl-C stops it too.
+# It ends with a summary: every check, PASS, FAIL or NOT REACHED; any hard stop; one verdict line,
+# PASS or FAIL; and, on FAIL, an agent's analysis of each failure, its root cause and one focused
+# fix. Exit 0 on PASS, 1 on FAIL, 130 on Ctrl-C.
 #
-# The settings drive.sh reads (MODEL, QA, MAX_USD, MAX_MINUTES) pass through. SYMPOSIUM names the
-# Symposium command; SERVER_HANDLE the server-level user (default qametabroot).
+# MODEL and QA pass through to drive.sh. SYMPOSIUM names the Symposium command; SERVER_HANDLE the
+# server-level user (default qametabroot).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 skill_repo=${SKILL_REPO:-$(cd "$here/../.." && pwd)}
@@ -20,7 +26,10 @@ server=http://127.0.0.1:8790
 member=qa_member; gate=qa_gate
 records=${RECORDS:-$HOME/.symposium/member}
 skill_home=$HOME/.symposium-curate-data
+model=${MODEL:-claude-sonnet-5-5}
+CEILING=${CEILING:-25}; export CEILING
 SYMPOSIUM=$sym; export SYMPOSIUM
+forbid="$skill_repo,$HOME/.claude/plans"
 
 case ${1:-} in
   "") ;;
@@ -35,25 +44,23 @@ R=$RUNS
 STEPS="preflight deploy curate_ka curate_1 summary"
 RUN_OF="curate_ka:curate-ka-$name curate_1:curate-1-$name"
 
-# the previous rehearsal's local files go; nothing else under runs/ is touched
-rm -rf "$R"; mkdir -p "$R"
+# every earlier rehearsal's run folders go
+rm -rf "$here/runs"; mkdir -p "$R/checks"
 
 say() { printf '%s\n' "$*" | tee -a "$R/log"; }
 rule() { say ""; say "== [$1/$2] $3: $(about "$3") =="; }
-result() { echo "$1|$2|$3" >> "$R/steps"; }  # step, PASS or FAIL, what it showed
 
-turn_of() { ls "$RUNS/$1"/turn*.reply.md 2>/dev/null | wc -l | tr -d ' '; }
 last_reply() { ls "$RUNS/$1"/turn*.reply.md 2>/dev/null | tail -1; }
 run_cost() {  # a session's cost is the total on its last turn
   local f; f=$(last_reply "$1"); [ -n "$f" ] || { echo 0; return; }
   sed -n 's/.*cost_usd: \([0-9.]*\).*/\1/p' "$f" | tail -1 | grep . || echo 0
 }
-total_cost() {
+total_cost() {  # every session, and the relay
   local p
   python3 -c 'import sys; print(round(sum(float(x) for x in sys.argv[1:] if x), 2))' \
     $(for p in $RUN_OF; do run_cost "${p#*:}"; done) $(cat "$R/answer-costs" 2>/dev/null)
 }
-pub() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")' "$RUNS/$1/rundir/publishing.json" "$2" 2>/dev/null; }
+over() { python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) >= float(sys.argv[2]) else 1)' "$1" "$2"; }
 record() { echo "$records/$1/$member/record"; }
 
 stop_sessions() {  # the sessions under test and the gates they started; a background process ignores Ctrl-C
@@ -63,26 +70,57 @@ stop_sessions() {  # the sessions under test and the gates they started; a backg
   return 0
 }
 
-summary() {  # outcome: PASSED, or what ended the rehearsal
-  local s c out
-  say ""; say "REHEARSAL $name: $1"
-  [ -f "$R/steps" ] && while IFS='|' read -r s c out; do say "  $c  $s  $out"; done < "$R/steps"
-  say "Produced:"
-  for c in "$ka" "$c1"; do [ -d "$(record "$c")" ] && say "  community $c, on the local data server"; done
-  for s in $RUN_OF; do
-    out=$(pub "${s#*:}" goal_short_name_default)
-    [ -n "$out" ] && say "  ${s#*:}: goal short name $out"
-  done
-  say "  run folders in $RUNS"
-  say "Total cost: \$$(total_cost)"
-  say "Judged rows to read, against REHEARSAL.md:"
-  [ -f "$R/judged" ] && sed 's/^/  /' "$R/judged" | tee -a "$R/log" || say "  none reached"
-  if [ -f "$R/unlisted" ]; then say "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted" | tee -a "$R/log"; fi
+analysis() {  # an agent's reading of the failures: root cause and one focused fix each
+  local out
+  out=$(cd "$skill_repo" && claude -p --model "$model" --output-format json --add-dir "$R" \
+    --allowedTools Read Grep Glob --permission-mode default 2>/dev/null <<EOF
+A rehearsal of the skill in this folder (SKILL.md, reference/) has ended with FAIL. Its summary is
+below; the run folders are in $R (each run's turnNN.prompt.md, turnNN.reply.md, turnNN.jsonl event
+stream, rundir/ working files) and its checks are explained in REHEARSAL.md.
+
+For each failed check, each check not reached, and any hard stop: find its root cause from the
+evidence (trace each fact to where the session got it before blaming the model; the answering
+relay, which writes the user's messages from rehearsal/driver/answers.md, is itself an agent and
+can be the cause), and give one focused fix, in one place. End with one line: "Recommendation:
+rerun the rehearsal after the fix." Be brief.
+
+$(cat "$R/summary")
+EOF
+)
+  python3 -c 'import json,sys; o=json.loads(sys.argv[1]); print(o.get("result") or ""); print(o.get("total_cost_usd") or 0, file=open(sys.argv[2],"w"))' \
+    "$out" "$R/analysis-cost" 2>/dev/null || echo "(the analysis agent gave no answer)"
 }
 
-end() { trap - INT TERM; stop_sessions; summary "$1"; exit "$2"; }
-fail() { result "$step" FAIL "$*"; end "FAILED at $step: $*" 1; }
-trap 'say ""; say "Stopped by Ctrl-C."; end "STOPPED at ${step:-start} (Ctrl-C)" 130' INT TERM
+summary() {  # the checks, any hard stop, the verdict, and on FAIL the analysis
+  local verdict=PASS f
+  : > "$R/summary"
+  {
+    echo "REHEARSAL $name of symposium-curate-data"
+    for f in "$R"/checks/*.txt; do
+      [ -f "$f" ] || continue
+      echo ""; echo "$(basename "$f" .txt):"; sed 's/^/  /' "$f"
+      grep -qE '^(FAIL|NOT REACHED)' "$f" && verdict=FAIL
+    done
+    for f in $RUN_OF; do
+      [ -f "$R/checks/${f#*:}.txt" ] || { echo ""; echo "${f#*:}: NOT REACHED"; verdict=FAIL; }
+    done
+    if [ -f "$R/hard-stop" ]; then echo ""; echo "HARD STOP: $(cat "$R/hard-stop")"; verdict=FAIL; fi
+    [ -f "$R/notes" ] && { echo ""; echo "Notes:"; sed 's/^/  /' "$R/notes"; }
+    [ -f "$R/unlisted" ] && { echo ""; echo "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted"; }
+    echo ""; echo "Spend: \$$(total_cost) of the \$$CEILING ceiling"
+    echo ""; echo "VERDICT: $verdict"
+  } >> "$R/summary"
+  say ""; cat "$R/summary" | tee -a "$R/log"
+  if [ "$verdict" = FAIL ]; then
+    say ""; say "Analysis:"; analysis | tee -a "$R/log"
+    say ""; say "Analysis spend: \$$(cat "$R/analysis-cost" 2>/dev/null || echo 0), outside the ceiling"
+    return 1
+  fi
+}
+
+end() { trap - INT TERM; stop_sessions; summary; exit $?; }
+trap 'say ""; say "Stopped by Ctrl-C."; trap - INT TERM; stop_sessions; summary; exit 130' INT TERM
+abort() { say "  $*"; exit 1; }  # a requirement before the rehearsal is missing
 
 context_for() {  # the facts the relay needs, for one run: its community
   echo "The community: a new community, $1, on the Symposium data server on this machine ($server;" \
@@ -90,50 +128,56 @@ context_for() {  # the facts the relay needs, for one run: its community
        "gate on this machine; its member handle is $member, who publishes."
 }
 
-# ---- one run: the first prompt, then each stop answered from answers.md ----
-drive_run() {  # run community first_prompt max_turns hypothesis [known_answer]
-  local run=$1 comm=$2 prompt=$3 max=$4 hyp=$5 known=${6:-} d=$RUNS/$1 n=1 reply out rc t
+# ---- one run: the first prompt, then each stop answered from answers.md, until the run is done ----
+drive_run() {  # run community first_prompt
+  local run=$1 comm=$2 prompt=$3 d=$RUNS/$1 n=1 out rc t spent
   while :; do
     t=$(printf %02d "$n")
+    spent=$(total_cost)
+    if over "$spent" "$CEILING"; then
+      echo "spend: the rehearsal's spend reached \$$spent, its ceiling is \$$CEILING" > "$R/hard-stop"; end
+    fi
     say "  turn $n of $run, the prompt sent:"; sed 's/^/    | /' "$prompt" | tee -a "$R/log"
-    COMMUNITY=$comm HYPOTHESIS=$hyp KNOWN_ANSWER=$known "$here/drive.sh" "$run" "$n" "$prompt" >> "$R/log" 2>&1; rc=$?
+    COMMUNITY=$comm SPENT=$spent "$here/drive.sh" "$run" "$n" "$prompt" >> "$R/log" 2>&1; rc=$?
     case $rc in
       0) ;;
-      4) [ -f "$d/turn$t.check" ] && grep -v '^PASS' "$d/turn$t.check" | head -20 | while read -r l; do say "    $l"; done
-         fail "turn $n of $run: a row failed or the watcher stopped the session ($d/turn$t.check, $d/turn$t.watch)" ;;
-      5) fail "turn $n of $run: the record sync failed ($d/turn$t.sync)" ;;
-      *) fail "drive.sh, turn $n of $run (exit $rc)" ;;
+      2) echo "$(cat "$d/turn$t.stop") ($run, turn $n)" > "$R/hard-stop"; say "  HARD STOP: $(cat "$R/hard-stop")"; end ;;
+      *) echo "$run: drive.sh ended turn $n with exit $rc; the step ends" >> "$R/notes"; return 0 ;;
     esac
-    reply=$d/turn$t.reply.md
-    say "  reply: $reply; session \$$(run_cost "$run"), rehearsal \$$(total_cost)"
-    [ "$n" -ge "$max" ] && fail "$run reached its turn limit, $max turns, without finishing"
-    prompt=$d/p$(printf %02d $((n + 1))).md
-    out=$(python3 "$here/answer.py" --reply "$reply" --kind curate --context "$(context_for "$comm")" --out "$prompt") \
-      || fail "answer.py, after turn $n of $run"
+    say "  reply: $d/turn$t.reply.md; session \$$(run_cost "$run"), rehearsal \$$(total_cost)"
+    if ! out=$(python3 "$here/answer.py" --reply "$d/turn$t.reply.md" --kind curate --context "$(context_for "$comm")" \
+        --out "$d/p$(printf %02d $((n + 1))).md"); then
+      echo "$run: the answering relay failed after turn $n; the step ends" >> "$R/notes"; return 0
+    fi
     python3 -c 'import json,sys; print(json.loads(sys.argv[1])["cost_usd"])' "$out" >> "$R/answer-costs"
     say "  answers.md rows used: $(python3 -c 'import json,sys; print(", ".join(json.loads(sys.argv[1])["keys"]) or "none")' "$out")"
     python3 -c 'import json,sys; [print(u) for u in json.loads(sys.argv[1])["unlisted"]]' "$out" | while IFS= read -r u; do
       say "  UNLISTED: $u"; echo "$run, after turn $n: $u" >> "$R/unlisted"
     done
     if python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["done"] else 1)' "$out"; then
-      say "  $run is finished"; return 0
+      say "  $run is done"; return 0
     fi
+    # the first message that approves publishing is the approval the checks time against
+    [ -f "$d/approved-turn" ] || ! python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["approved"] else 1)' "$out" \
+      || echo $((n + 1)) > "$d/approved-turn"
+    prompt=$d/p$(printf %02d $((n + 1))).md
     n=$((n + 1))
   done
 }
 
-final_check() {  # run community hypothesis [known_answer]: every exact row, over the whole run
-  local run=$1 comm=$2 hyp=$3 known=${4:-} d=$RUNS/$1 f rc
-  local ev=() ; for f in "$d"/turn*.jsonl; do ev+=(--events "$f"); done
-  $sym sync --user-context "$comm/$member" > /dev/null 2>&1 || fail "sync of $comm as $member"
+checks() {  # run community hypothesis [known_answer]: the run's checks, once, at the step's end
+  local run=$1 comm=$2 hyp=$3 known=${4:-} d=$RUNS/$1 f
+  local ev=(); for f in "$d"/turn*.jsonl; do ev+=(--events "$f"); done
+  [ -d "$records/$comm/$member" ] && { $sym sync --user-context "$comm/$member" > "$d/sync.log" 2>&1 \
+    || echo "$run: the record sync failed ($d/sync.log); the checks read the copy as it stands" >> "$R/notes"; }
   python3 -I "$reh/check_run.py" "${ev[@]}" --run-dir "$d/rundir" --record "$(record "$comm")" --hypothesis "$hyp" \
-    ${known:+--known-answer "$known"} $( [ -f "$d/approved-turn" ] && echo --approved-turn "$(cat "$d/approved-turn")" ) \
-    > "$d/check.txt" 2>&1; rc=$?
-  say "  $run: $(grep -c '^PASS' "$d/check.txt") rows pass, $(grep -c '^FAIL' "$d/check.txt") fail"
-  grep -A1 '^FAIL' "$d/check.txt" | head -20 | while read -r l; do say "    $l"; done
-  echo "$run: the facets, the scale asked, the traversal's three directions, each row's Note naming its link, the access ladder; read in $d/turn*.reply.md" >> "$R/judged"
-  [ $rc = 0 ] || fail "$run rows failed (above; $d/check.txt)"
-  result "$step" PASS "\$$(run_cost "$run"), $(turn_of "$run") turns, $(grep -c '^PASS' "$d/check.txt") rows pass"
+    --model "$model" --forbid "$forbid" ${known:+--known-answer "$known"} \
+    $( [ -f "$d/approved-turn" ] && echo --approved-turn "$(cat "$d/approved-turn")" ) > "$R/checks/$run.txt" 2>&1
+  if grep -q '^Traceback' "$R/checks/$run.txt" || ! grep -qE '^(PASS|FAIL|NOT REACHED)' "$R/checks/$run.txt"; then
+    echo "FAIL         check_run.py did not complete (above)" >> "$R/checks/$run.txt"
+  fi
+  say "  $run: $(grep -c '^PASS' "$R/checks/$run.txt") pass, $(grep -c '^FAIL' "$R/checks/$run.txt") fail," \
+      "$(grep -c '^NOT REACHED' "$R/checks/$run.txt") not reached ($R/checks/$run.txt)"
 }
 
 valid_names() {  # each community name as Symposium takes one: letters, digits and underscores, at most 20
@@ -159,12 +203,11 @@ step_preflight() {
   # optional: a run without it shares OpenAlex's small free daily budget (the driver README, "What you need")
   if [ -s "$HOME/.config/openalex/api_key" ]; then say "  ok    an OpenAlex API key in ~/.config/openalex/api_key"
   else say "  note  no OpenAlex API key in ~/.config/openalex/api_key; optional, the driver README says how to add one"; fi
-  [ $bad = 0 ] || fail "a requirement is missing (above); the driver README, \"What you need\", says how to put each in place"
-  result preflight PASS "every requirement in place"
+  [ $bad = 0 ] || abort "a requirement is missing (above); the driver README, \"What you need\", says how to put each in place"
 }
 
 empty_qa() {  # the QA folder, emptied but for its Python environment: nothing an earlier run left
-  case "$qa" in "$HOME"/dev/qa-?*) ;; *) fail "the QA folder $qa is not under $HOME/dev/qa-*; not emptying it" ;; esac
+  case "$qa" in "$HOME"/dev/qa-?*) ;; *) abort "the QA folder $qa is not under $HOME/dev/qa-*; not emptying it" ;; esac
   mkdir -p "$qa" && find "$qa" -mindepth 1 -maxdepth 1 ! -name .venv -exec rm -rf {} +
 }
 
@@ -173,30 +216,29 @@ step_deploy() {
   # only the skill under test, installed from a fresh build, as a user installs a release
   empty_qa
   make -C "$skill_repo" --no-print-directory deploy-local SKILLS="$qa/.claude/skills" >> "$R/log" 2>&1 \
-    || fail "make deploy-local into $qa"
+    || abort "make deploy-local into $qa failed ($R/log)"
   say "  the QA folder $qa holds a fresh build of the skill and its Python environment"
-  result deploy PASS "a fresh build in $qa"
 }
 
 step_curate_ka() {
-  drive_run "curate-ka-$name" "$ka" "$here/ka-p01.md" 6 "$here/hypothesis-ka.txt" "$reh/known-answer.json"
-  final_check "curate-ka-$name" "$ka" "$here/hypothesis-ka.txt" "$reh/known-answer.json"
+  drive_run "curate-ka-$name" "$ka" "$here/ka-p01.md"
+  checks "curate-ka-$name" "$ka" "$here/hypothesis-ka.txt" "$reh/known-answer.json"
 }
 
 step_curate_1() {
-  drive_run "curate-1-$name" "$c1" "$here/p01.md" 6 "$here/hypothesis.txt"
-  final_check "curate-1-$name" "$c1" "$here/hypothesis.txt"
+  drive_run "curate-1-$name" "$c1" "$here/p01.md"
+  checks "curate-1-$name" "$c1" "$here/hypothesis.txt"
 }
 
-step_summary() { :; }
+step_summary() { end; }
 
 about() {  # what each step does, with its estimate
   case $1 in
     preflight) echo "check what the rehearsal needs" ;;
     deploy) echo "clean the skill's run folders; empty the QA folder $qa but for its .venv; install a fresh build there with make deploy-local" ;;
-    curate_ka) echo "the known-answer control into a new community $ka, each stop answered, then every row (about \$2–4, at most 6 turns)" ;;
-    curate_1) echo "the rehearsal hypothesis into a new community $c1, each stop answered, then every row (about \$7–12, at most 6 turns)" ;;
-    summary) echo "the result" ;;
+    curate_ka) echo "the known-answer control into a new community $ka, each stop answered, then its checks (about \$2–4)" ;;
+    curate_1) echo "the rehearsal hypothesis into a new community $c1, each stop answered, then its checks (about \$7–12)" ;;
+    summary) echo "every check, any hard stop, the verdict, and on FAIL the analysis" ;;
   esac
 }
 
@@ -204,11 +246,10 @@ total=$(echo $STEPS | wc -w | tr -d ' ')
 say "Rehearsal $name of symposium-curate-data: communities $ka and $c1, founded by the sessions on $server."
 say "It runs unattended; Ctrl-C stops it. Its log and run folders are in $R."
 say "Steps: $STEPS"
-say "Estimate for the whole rehearsal: about \$10–16, 1–2 h."
+say "Estimate for the whole rehearsal: about \$10–16, 1–2 h; spend ceiling \$$CEILING."
 i=0
 for step in $STEPS; do
   i=$((i + 1))
   rule "$i" "$total" "$step"
   "step_$step"
 done
-end PASSED 0

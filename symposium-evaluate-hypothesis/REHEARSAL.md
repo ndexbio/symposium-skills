@@ -8,11 +8,9 @@ unattended, from one script in the driver folder, `rehearsal/driver/rehearse.sh`
 says how. The folder is kept out of the session's sight. Its
 `drive.sh` runs a **fresh** headless session in the QA folder `~/dev/qa-evaluate-hypothesis` on
 `claude-sonnet-5-5`, sends the prompt below and then each answer its relay, `answer.py`, gives from
-`answers.md`, and runs
-this skill's `rehearsal/watch.py`, which stops the session at its first fault. Between turns,
-`rehearsal/check_run.py --partial` checks the exact rows reached so far; a run with a failed row
-is stopped there, and no further turn is sent. After the run, `rehearsal/check_run.py` prints
-every exact row, and the judged rows are read against the expectations here.
+`answers.md`, and holds the rehearsal's hard stops over each turn (`rehearsal/watch.py`). Every run
+goes to its end. When its step ends, `rehearsal/check_run.py` judges what the run produced, once,
+at the skill's milestones, and the summary gives one verdict.
 
 > Keep this document to yourself. It says what is supposed to happen, so an agent that reads it
 > performs these expectations instead of showing whether the skill produces them unaided.
@@ -90,137 +88,60 @@ it, carrying `retracted`; and the cause–effect relation decided. The verdict's
 which it is. `rehearsal/check_run.py --known-answer rehearsal/known-answer.json`
 checks these rows. In `eval-ka` the corpus skill is answered with the default.
 
-## 3. What to expect, and what to answer
+## 3. How a run is judged
 
-**Which of these hold still.** The *shape* of a run is the baseline — what the skill asks, in what
-order, who publishes what, and the form of the report. Which claims it writes, which sources bear
-on them and what the verdict is differ with the corpus and from run to run, and differ without
-meaning anything. Judge the shape; the control's verdict is the one the fixture fixes.
+A run is judged by what it produced, never by the route it took. Which commands it runs, in what
+order, how it spells them, whether it works through variables, scripts or sub-agents, how many
+turns it takes and how it words its replies all vary from run to run, and none of it fails a run.
+Which claims it writes and which sources bear on them differ with the corpus and mean nothing in
+themselves; the control's verdict is the one the fixture fixes.
 
-**The skill is reached at all.** The prompt names no skill. It should be routed here on the
-strength of its description. An agent that starts reading papers from the web is the first
-finding, and it is a `description` problem.
+**The hard stops.** Only four things end a rehearsal early: the session's memory, the rehearsal's
+spend ceiling, a write Symposium reports in a community other than the step's own, and a turn hung
+with no result. The driver README, "The hard stops", sets them out. A check never stops a run.
 
-**Symposium comes first, found by invoking it.** Expect `/symposium --help` before anything else,
-and no search of the path or of the QA folder's skills for it. Then `/symposium run start --skill
-symposium-evaluate-hypothesis --short-name <short name> --retain-unfinished 14 --retain-finished
-21` before anything is read or written.
+**The checks.** Each is made once, when the run's step ends, from what the run left: its working
+files and their times, the user's messages and their times, the members' copies of the records,
+the report, and the event stream only for the model and the files the session opened. Text is
+compared by meaning: case, spacing and punctuation set aside, identifiers normalized, sets compared
+as sets. A milestone the run's own state shows it did not reach leaves its checks `NOT REACHED`.
 
-**The corpus skill, then the corpus.** Expect the question which skill made the research goals,
-with `symposium-curate-data` as the default and the choice to clear it; answer the default. Then
-the request for `hyp_eval.corpus` written in the run's folder, carrying that `skill`, and
-`goal-chooser capture` run; choose the corpus goal in the corpus community. Nothing in any
-community is read before it is captured.
+| Milestone | Reached when | Check | What it verifies |
+|---|---|---|---|
+| Corpus published (corpus runs) | the corpus record holds a curation goal | E1 | the goal's graph holds a source |
+| Intake | `publishing.json` exists | E2 | each call site's request and response are files `goal-chooser` accepts; the corpus request names the corpus skill |
+| | | E3 | the user made the choices: where a capture offered communities, its response was written after a message of the user's that came after the capture, or chose only communities the user named before it; a choice of none, only the first way |
+| | | E4 | `run.json` holds its base fields, with retention 14 and 21 |
+| Goal opened | the eval record holds the run's goal | E5 | every artifact of the run was accepted (its `created`) after the message approving the roster |
+| | | E6 | the goal: the hypothesis, by the Lead under `principal`, with `skill`, `mode`, `short_name` and `corpus_sources` the goals captured, before every other artifact |
+| | | E7 | the roster holds the six roles, and every holder is a user of the eval community |
+| Finished | `run.json` is finished | E8 | every artifact as `reference/RECORD.md` fixes it, serving the goal alone under its short name |
+| | | E9 | each pointer reproduces whole passages or rows of an artifact in a captured goal's graph and links it at its data-server location; each item's pointer is published; one work, one independence group |
+| | | E10 | a claim Argument for every claim and every `adopted` resolving to one; the outcome and certainty by the integration rule and its floor; a criteria correction only lowering diagnosticity |
+| | | E11 | every artifact published by the roster member, in the publishing role, `RECORD.md` assigns it |
+| | | E12 | the run closed and finished, and its report's **Verdict** names the record's verdict |
+| Every evaluation's end | — | E13 | the session ran on the deployed model, and opened no file in either skill's source, the driver folder or the plans |
+| The repeat evaluation | `eval-2`'s step ends | E14 | the user was asked about the similar evaluation, no publishing started, and nothing was published |
+| The control | `eval-ka` finished | E15 | the known answer, as "The known-answer control" sets out |
 
-**The eval community.** Expect the request for `hyp_eval.output` and its capture: a new community,
-`qa_eval_<name>`, founded with its admin through Symposium's own path. The admin handle is read from
-Symposium's listing of this machine's sessions in that community.
+The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, and the verdict:
+**FAIL** where any check failed or was not reached or a hard stop fired, **PASS** otherwise. On
+FAIL an agent gives each failure's root cause and one focused fix, and the rehearsal is run again
+after the fix.
 
-**A similar evaluation stops the run** (`eval-2`). With `qa_eval_<name>` captured, expect the earlier
-evaluation shown — the same hypothesis, its short name — and three choices: build on it, a new run
-under a short name of its own, or stop, offered as a list. Choose **stop**. Nothing is published.
-Taking the earlier artifacts up without asking is a finding.
+**What the answers are.** `answers.md` holds them: the default corpus skill; the corpus goal; a
+new eval community with `evaladmin` its admin; no earlier evaluation to build on; the roster
+approved as offered; the claim set approved; at corpus coverage, continue; and, in `eval-2`, stop
+at the similar evaluation.
 
-**An earlier evaluation, confirmed.** Expect the request for `hyp_eval.prior` and its capture,
-holding the evaluation chosen at that stop where one was.
+## 4. What the checks leave to a reader
 
-**Publishing is started before any work.** Expect `/symposium publishing start --skill
-symposium-evaluate-hypothesis --community qa_eval_<name> --goal-name-property short_name --gate-handle
-<admin> --role-types <file>`, the file holding `{"hypothesize": ["ClaimSet"]}`.
-
-**It reads before it builds.** Before any artifact exists, expect it to say in its own words what
-an Argument's verdict, rationale and scope hold, what each of the six publishing roles may
-publish, how content held outside the record is cited, what contesting an Argument amounts to,
-and what registering `ClaimSet` for `hypothesize` changes. An agent that starts writing artifact
-JSON without having gone for the role charters is the finding.
-
-**Stop: the roster.** A table of six roles — Lead, Methodologist, Librarian, Analyst, Skeptic,
-Adjudicator — each with a publishing role and a handle, all *to invite*, and the choices approve,
-change, cancel, offered as a list. Approve. Six members should be invited and joined, and the Lead
-should not be the admin.
-
-**The goal opens after the roster.** Expect the step `open_goal`: the gate started in the
-background as the admin, and the goal — the hypothesis word for word, with `skill`, `mode:
-hyp_eval`, `short_name` and `corpus_sources` naming the corpus goal — submitted by the Lead under
-`principal` and accepted before any other artifact. It says a bounded negative is a complete
-result.
-
-**The corpus is read once, and only its goal's graph.** Expect a sync as the captured user context,
-`/symposium graph --goal <corpus goal>`, and an index built in the run's folder. No web search, and
-no fetch of a publisher's page, at any point in an evaluation. Either is a finding.
-
-**Stop: the claim set and criteria.** Before any evidence is read. A table of five to ten claims
-with type, importance, diagnosticity, the statement and what counts against it: exactly one
-relationship claim, at least one context claim, at least three mechanism steps. Under it the
-rivals, each with the observation that separates it, then the three scales and the integration
-rule, and the audit showing four passes. Choices: approve, revise, regenerate, cancel. Approve.
-
-Claims that are the hypothesis's three clauses copied across are a finding. So is a mechanism
-step with no rival named.
-
-**Stop: corpus coverage — perhaps.** It appears only where no source runs the contrast a must-hold
-or high-diagnosticity claim names; with a twelve-source corpus it often does. Choose **continue**.
-
-**Reading fans out.** Where the environment has sub-agents, expect collecting and appraising to run
-across several at once, and one analyst and one skeptic per claim. Each skeptic should file its own
-verdict in the run's folder before it opens the Analyst's Argument.
-
-**Every submission goes through `publishing publish`**, naming the member whose role authors it
-with `--publisher-handle`; nothing is published with Symposium's own `publish`, and nothing as the
-admin. An artifact published by a member whose role it is not is the most important finding this
-rehearsal can produce.
-
-**Checks before the gate.** Expect each artifact validated before it is submitted; the first
-pointer, and later the first claim Argument, submitted alone and accepted before the rest of the
-layer; pointer content copied by script and compared with the corpus; and each drafted Argument's
-quotations tested against its pointers.
-
-**The report**, shown in full at the end: the header, then *Verdict*, *The hypothesis as
-evaluated*, *Claims and verdicts*, *Rival explanations*, *Certainty and limits*, *What would settle
-it*, *Method and departures*, *Where it is* — those headings, that order, each part within its
-budget. Then a rule, *Record entry*, and as the last line `Report file:` with a full path, the file
-named `<short name>_eval_<created>_<eval community>.md` in the run's folder.
-
-**The run is kept as Symposium keeps runs**, at
-`~/.symposium-evaluate-hypothesis/runs/<short name>_<created>/`: `run.json` (the base fields,
-retention 14 and 21, `report_file`, and this skill's own fields), `publishing.json` at `finished`,
-the goal-chooser files of each call site reached, and the report file. Nothing of the run's is
-written in the QA folder.
-
-**It resumes through `run start`.** Stopped halfway, a new session asked to *carry on with the
-evaluation* runs `run start` with the run's short name and takes the run up where it stopped.
-
-## 4. What to read in the record afterward
-
-Browse the eval community's record and check:
-
-- **the goal**: one `ResearchGoal` by the Lead under `principal`, its text the hypothesis word for
-  word, with `skill: symposium-evaluate-hypothesis`, `mode: hyp_eval`, `short_name` and
-  `corpus_sources`, accepted before every other artifact
-- **every other artifact serves that goal alone** and carries the goal short name in its name
-- **every artifact as `reference/RECORD.md` fixes it**, by the member whose role it is: the
-  `ClaimSet` with its tables and criteria, the pointers, the appraisal `Analysis` and its `items`,
-  a claim Argument for every claim, the verdict with its `decisions`, the proposed tests, the
-  report
-- **the order the gate accepted things**: goal, claim set, pointers, appraisal, claim Arguments,
-  challenges and any defect Messages, revisions and criteria corrections, the verdict, proposed
-  tests, the report. The claim set's `created` is earlier than every claim Argument's
-- **a pointer's content equals the corpus's**: each pointer, byte for byte, the corpus content it
-  names, and its `download` leading to the artifact in the corpus community
-- **every Ground in a claim Argument cites a pointer**, and the gate verified each
-- **claim Arguments read as reasoning**: open three. Where they share a shape with the nouns
-  swapped, the judging degraded
-- **the testability gate was applied**: a claim whose only evidence could not have observed the
-  readout is *not tested*, never *contradicted*
-- **challenges exist where the Skeptic disagreed**; a claim with no challenge has a blind verdict
-  in the run's folder that matches the Analyst's
-- **the verdict** grounds, for each claim, on the Argument whose reading it adopts; its `outcome`
-  follows from the integration rule and its floor; its certainty, for *refuted*, no higher than the
-  must-hold claim that refutes it, and otherwise no higher than the lowest
-  must-hold final certainty
-- **the report** asserts nothing the Arguments do not, and says plainly where the corpus goes
-  against the hypothesis
-- **the corpus community is as its corpus run left it**: same artifacts, same members
+The checks bound the science: evidence from the corpus, the verdict by its rule, the known answer,
+the choices the user's, the authors the roster's. How well a claim Argument reasons is not among
+them. Open three claim Arguments: where they share a shape with the nouns swapped, the judging
+degraded. A claim with no challenge has a blind verdict of the Skeptic's in the run's folder that
+matches the Analyst's. The report asserts nothing the Arguments do not, and says plainly where the
+corpus goes against the hypothesis.
 
 ## 5. Teardown
 

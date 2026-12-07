@@ -25,7 +25,7 @@ STEP_DOCS = ["SEARCHING.md", "TRAVERSING.md", "ACCESS.md", "CURATING.md"]
 REVIEW_HEADER = "| # | Source | Bears on | Stance | Type | Status | Note |"
 # reference/RECORD.md: the corpus index's columns, the clauses and the values
 INDEX_COLUMNS = ["address", "identifier", "title", "source_kind", "clauses", "independence_group",
-                 "retraction_status", "access", "status"]
+                 "retraction_status", "access", "status", "reached_by"]
 COVERAGE_COLUMNS = ["clause", "sources", "retrieved"]
 CLAUSES = ["cause", "effect", "rationale"]
 VALUES = {"source_kind": ["primary_research", "review", "preprint", "dataset"],
