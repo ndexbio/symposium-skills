@@ -7,7 +7,7 @@ Stops every process in process group --pgid, and every process whose command lin
 of the --match texts (the skill's run folders, the QA folder): SIGTERM, then SIGKILL five seconds
 later for any still running. That catches a script detached out of the session's group. It never
 stops itself or the processes it runs under. Prints `stopped leftover process <pid>: <command>`
-for each. macOS and Linux; standard library only. watch.py and held.py import sweep().
+for each. macOS and Linux; standard library only. watch.py imports sweep().
 """
 
 import argparse

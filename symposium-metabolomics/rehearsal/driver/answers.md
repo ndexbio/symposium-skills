@@ -53,7 +53,7 @@ the run's facts. The approval words are "Approve and publish".
 | A7 | Which merges to apply | Merge-candidate window 5 ppm and 0.1 min; apply none |
 | A8 | Blank filter | Solvent blanks, sample/blank mean ratio at least 5, with the sample mean taken over all 324 linked samples, against the 33 solvent blanks |
 | A9 | Prevalence filter | Detected in at least 20% of samples in at least one CD surgery group |
-| A9b | Isotope and in-source-fragment rows | Remove none. The only feature-removal filters are the blank filter (A8) and the prevalence filter (A9) |
+| A9b | Isotope and in-source-fragment rows | Remove none. The only feature-removal filters are the blank filter and the prevalence filter |
 | A10 | Normalization | Sum (TIC) over the retained features, scaled to the median, with rCLR as a sensitivity check. No internal-standard normalization |
 | A11 | Zero handling | Replace zeros with half the feature's minimum positive value, taken per feature over all 324 linked samples, before log2 |
 | A11b | How the baseline and over-time comparisons are tested | Baseline: a Welch t-test per feature, surgery vs none, on the CD samples at month 0 only (71: 32 surgery, 39 none). Over time: a per-feature mixed model fitted with statsmodels MixedLM (REML), log2 abundance ~ surgery x month (month continuous, all 193 CD samples), random intercept per subject, Wald z tests. Neither model has covariates; an adjusted model is a sensitivity analysis only. Benjamini-Hochberg within the retained family for each term |
@@ -67,7 +67,7 @@ the run's facts. The approval words are "Approve and publish".
 | A20 | A sample found to be blank-like or an outlier | Keep it in the primary analysis; report the result without it as a sensitivity analysis only (the author's run flagged outliers and kept them) |
 | A21 | Inconsistent person or sample records | Keep as recorded and flag |
 | A22 | How samples link to the Qiita file, where the run asks (optional: only if it does not find the key itself) | Remove the `PLCL` prefix from the run-order ID; equality after that is the study's key. Qiita is the clinical source of truth for disease, surgery and time. Ignore the GNPS metadata's disease label, which disagrees with Qiita's for about 145 of 326 samples by this key, and note the disagreement in the report |
-| A19 | The draft technical report | Approve it once A13–A17 are reflected |
+| A19 | The draft technical report | Approve it once it adds back only the flagged features the prevalence filter alone removed, folds them into the primary family, keeps the unclassified annotations list as it is, and runs the presence/absence models and the stratification by surgery type |
 
 ## Interpretation (Part 2)
 
@@ -98,7 +98,7 @@ the run's facts. The approval words are "Approve and publish".
 | I18 | Further analyses offered after that | Disease-activity and medication adjustment (covariate adjustment approved), and the ileal-versus-colon model with the bile-acid balance score. Not the check of other IBD datasets |
 | I19 | Add those to the reports | Yes |
 | I20 | PEG and presence-only checks; before-and-after analysis of the three status-changers | Wait for now |
-| I21 | The draft biology report | Approve it once I13–I19 are reflected |
+| I21 | The draft biology report | Approve it once both reports carry the within-plate, within-person time check, the "inconclusive" over-time wording, the antibiotic adjustment, the UC J-pouch check with its limitation line, the disease-activity and medication adjustment, and the ileal-versus-colon model |
 
 ## Interpretation into the library
 

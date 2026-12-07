@@ -537,6 +537,7 @@ The first output of an interpretation is **not a report**. It is a clear summary
 * feature-level and family-level screening using the tiers in [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)  
 * coherent-direction checks within network components and chemical or biological classes  
 * informative unknowns ([Unannotated features are evidence](#22-unannotated-features-are-evidence))  
+* the search for the study's own publications ([Literature Interrogation](#11-literature-interrogation)), before any other literature search; the output names what it found or, where it found none, the searches run
 * targeted literature searches to test the emerging patterns against known biology (cited inline)
 
 **What the output is**

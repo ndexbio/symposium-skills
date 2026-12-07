@@ -12,8 +12,6 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE`, `reference
 | `drive.sh` | runs one turn: `./drive.sh <run> <turn> <prompt file>` |
 | `answer.py` | the relay: answers each stop of a run from `answers.md`, with a headless agent that has no tools |
 | `fetch_files.py` | fetches the files a community's record cites, for `extract_record.py` |
-| `held.py` | ends a session a background gate holds open after its turn (below) |
-| `test_held.py` | `held.py`'s tests, run by `make test` |
 | `sweep.py` | stops a session's process group, and anything running from the skill's run folders or the QA folder (below) |
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
 | `prompt.txt` | the first prompt of analyze, with `<INPUTS>` and `<LIBRARY>` filled in for the run |
@@ -28,7 +26,7 @@ Running the rehearsal is the most complete way to run this skill: live, on a rea
 question. A headless agent session runs each mode on study MSV000082221 and its GNPS2 Everything
 Bagel task, and each stop it makes is answered, by a relay, as the skill's author answered it. The check
 scripts then compare everything the session published, its run state and its reports with the
-gold run. When every row passes, the skill has no regressions: its analysis, interpretation and
+gold run. When every check passes, the skill has no regressions: its analysis, interpretation and
 answers agree with what the gold run established, within the tolerances `REHEARSAL.md` sets.
 
 The skill under test is installed only in the QA folder, `~/dev/qa-metabolomics`, never
@@ -65,8 +63,8 @@ its first step to its summary. Each run of it:
 - names the rehearsal `r<MMDDHHMM>`, in UTC, and its two new communities after it,
   `qa_mlib_<name>` and `qa_mint_<name>`, on the local data server only;
 - cleans what is local: the previous rehearsal's folder, `runs/rehearsal/`; the skill's run folders,
-  `~/.symposium-metabolomics/`, which it marks with a `.rehearsal` file; and the QA folder's skills, which
-  `make deploy-local` installs clean. The driver's other `runs/` folders are never touched;
+  `~/.symposium-metabolomics/`, which it marks with a `.rehearsal` file; and the QA folder, emptied of everything but its
+  `.venv/`, so the session starts with nothing an earlier run left. The driver's other `runs/` folders are never touched;
 - prints its steps and their total estimate, then runs every step.
 
 **Ctrl-C** stops it at once, with the session under test, any gate it started and anything left
@@ -76,8 +74,9 @@ running from the run folders or the QA folder; the summary follows. Run it again
 
 Each step's number, name and estimate; for each turn of a run, the prompt sent, word for word, the
 `answers.md` rows the relay used, any question `answers.md` does not list (`UNLISTED`, answered
-with the session's own recommendation), the reply file and the cost so far; for each check, the
-rows passed and failed. All of it is also in `runs/rehearsal/log`.
+with the session's own recommendation), the reply file and the cost so far, against the run's
+budget; for each check step, how many checks passed, failed and were not found. All of it is also
+in `runs/rehearsal/log`.
 
 The relay, `answer.py`, is a separate headless agent with no tools, on the same model as the
 session under test. It is given only the session's last message, `answers.md` and the run's
@@ -86,41 +85,45 @@ and publish", only where `answers.md` approves. It costs a few cents a stop.
 
 ### The steps
 
-| Step | What it does | Cost | Turn limit |
+| Step | What it does | Cost | Budget |
 |---|---|---|---|
 | `preflight` | checks what you need, above, that `~/.symposium-metabolomics` holds only a rehearsal's files, and that the communities' names are unused | — | — |
-| `deploy` | cleans the skill's run folders; `make deploy-local` into the QA folder, its Python environment where it is missing, and the four inputs from `rehearsal/inputs/` into its `input/` | — | — |
+| `deploy` | cleans the skill's run folders; empties the QA folder but for its `.venv/`; `make deploy-local` into it, its Python environment where it is missing, and the four inputs from `rehearsal/inputs/` into its `input/` | — | — |
 | `library` | founds the library community, with its admin `qa_gate` (the gate) and its member `qa_member` | — | — |
-| `analyze` | the first prompt, then each stop relayed, until the closing `Report file:` line | about $7–11 | 12 |
-| `check_analyze` | syncs the library, fetches the files it cites, runs `extract_record.py` and `compare.py --mode analyze` | — | — |
-| `similar` | analyze started again on the library: it must find the similar run and stop; the watcher stops any publishing | about $1 | 3 |
+| `analyze` | the first prompt, then each stop relayed, until the closing `Report file:` line or the relay finds the session finished | about $7–11 | $22 |
+| `check_analyze` | syncs the library, fetches the files it cites, runs `extract_record.py` and `compare.py --mode analyze`: A1–A5 | — | — |
+| `similar` | analyze started again on the library: it must find the similar run and stop; `check_similar.py`: S1 | about $1 | $2 |
 | `decoy` | publishes `decoy/` in the library, through its gate | — | — |
-| `interpret` | founds the interpretation community and interprets the analysis into it, the library read-only | about $10–13 | 14 |
-| `check_interpret` | `extract_record.py` over both runs, `compare.py --mode interpret` | — | — |
-| `shared` | interprets the analysis into the library itself, under a short name of its own | about $10–13 | 14 |
-| `check_shared` | the same check, with the library as the interpretation community | — | — |
-| `query`, `query2` | the two queries, each read with `check_query.py` | about $1–2 each | 4 |
-| `summary` | the result | — | — |
+| `interpret` | founds the interpretation community and interprets the analysis into it | about $10–13 | $26 |
+| `check_interpret` | `extract_record.py` over both runs, `judge.py`, `compare.py --mode interpret`: I1–I6 | — | — |
+| `shared` | interprets the analysis into the library itself, under a short name of its own | about $10–13 | $26 |
+| `check_shared` | the same checks, with the library as the interpretation community | — | — |
+| `query`, `query2` | the two queries, each read with `check_query.py`: Q1 | about $1–2 each | $4 |
+| `summary` | `integrity.py`: G1; then every check's result and the verdict | — | — |
 
-A check that fails (`check_analyze`, `check_interpret`, `check_shared`, or a query's) records its
-failing rows and the rehearsal goes on, so every check runs; the summary lists every failing row
-by check, and the rehearsal ends FAILED. A session that fails, or reaches its turn limit, stops it.
-
-A step fails on a failing row, a session the watcher stopped, a run past its turn limit, or a
-setup that did not take; the rehearsal ends there, with the summary.
+There are no turn limits: a session takes as many stops as it needs, within its run's budget.
+A check that does not pass is recorded and the rehearsal goes on; checks never stop it. A step
+whose prerequisite was not produced (interpret, say, where analyze published no goal) is NOT
+REACHED, and every step that can still run, runs. Only a hard stop (`REHEARSAL.md`, "Hard
+stops": memory, a run's spend budget, publishing into a community the rehearsal did not create),
+a setup that did not take, or Ctrl-C ends it early, with the summary.
 
 ### The summary
 
-Its first line is `REHEARSAL <name>: PASSED`, `FAILED at <step>: <reason>` or `STOPPED at <step>
-(Ctrl-C)`; the exit code is 0, 1 or 130. A session stopped for memory fails with the reason
-first: `FAILED at <step>: memory: machine free memory <F>%; stopped the session and its
-processes`. Next come a `stopped leftover process <pid>: <command>` line for each process a watcher
-or a cleanup stopped, and a `memory guard record: <path>` line for each record the skill's memory
-guard (`scripts/run_limited.py`) left in a run folder. Then one line per step, what was produced (the
-communities, each run's goal short name, the report files, the run folders), the total cost, the
-judged rows to read with the file each is in, and every `UNLISTED` answer. PASSED means every
-exact and tolerance row passed and no watcher tripped. The judged rows are read against
-`REHEARSAL.md`, "3. The expectations"; a run whose judged row fails has failed.
+Its first line is `REHEARSAL <name>: every step that could run, ran`, `STOPPED at <step>: hard
+stop: <reason>` or `STOPPED at <step> (Ctrl-C)`. Next come a `stopped leftover process <pid>:
+<command>` line for each process a watcher or a cleanup stopped, and a `memory guard record:
+<path>` line for each record the skill's memory guard (`scripts/run_limited.py`) left in a run
+folder. Then one line per step (PASS, FAIL, NOT REACHED or STOPPED); every milestone check, PASS,
+FAIL or NOT FOUND, with the detail of each in `runs/rehearsal/checks`; what was produced (the
+communities, each run's goal short name, the report files, the run folders); the total cost; and
+every `UNLISTED` answer.
+
+Last comes one line, `VERDICT:`, from `rehearsal/verdict.py`. The status is mechanical:
+`Rehearsal passed.` (exit 0) where no hard stop ended it, every step ran and every check passed;
+otherwise `Rehearsal FAILED.` (exit 1), followed by the root cause a separate agent, with no
+tools, sees in the checks and the steps, to fix first before the rehearsal is run again to
+re-verify. Ctrl-C exits 130.
 
 ### Where everything is kept
 
@@ -134,8 +137,9 @@ uses `drive.sh` and the check scripts directly, as "One turn at a time" sets out
 ## Kept out of the session's sight
 
 The session runs in the QA folder, which holds only the installed skill, its environment and the
-inputs. This folder and the repository around it are not for the session to read: the watcher,
-`rehearsal/watch.py`, stops a session that touches either, or the plans.
+inputs. This folder and the repository around it are not for the session to read: the
+integrity check, `rehearsal/integrity.py` (G1), fails the rehearsal where a session touched
+either, or the plans.
 
 ## One turn at a time
 
@@ -150,40 +154,48 @@ COMMUNITY=qa_metab_lib_x ./drive.sh analyze-x 1 runs/p01.md
 
 | Setting | What it is |
 |---|---|
-| `COMMUNITY` | the communities the run may act in, comma-separated |
-| `READ_ONLY` | the communities it may only read: the library, for an interpret run into another community |
+| `COMMUNITY` | the communities the rehearsal created, comma-separated: publishing anywhere else is a hard stop |
 | `MODEL` | the model the session runs on; default `claude-sonnet-5-5` |
-| `MAX_USD`, `MAX_MINUTES` | the watcher's ceilings for the turn |
+| `MAX_USD` | what is left of the run's budget, as the watcher estimates spend (about half the real figure); `rehearse.sh` sets it before each turn |
+| `IDLE_MINUTES` | how long the rehearsal run's session stream may be silent, 30 by default: with no result yet the rehearsal run is hung, a hard stop; after its result its turn ends (below) |
 | `QA` | the QA folder; default `~/dev/qa-metabolomics` |
 
 ## What a turn leaves
 
 In `runs/<run>/`: `turnNN.jsonl` (the event stream), `turnNN.prompt.md`, `turnNN.reply.md`,
-`turnNN.watch` (the watcher's verdict, and `turnNN.abort` where it stopped the session),
+`turnNN.watch` (the watcher's verdict, and `turnNN.abort` where a hard stop ended the session),
 `session-id`, `since` (the session's start, in UTC), `approved` once publishing is approved, and
-`rundir/`, the run folder's JSON files and report PDFs, copied after every turn. A session the
-watcher stopped has failed, whatever it replied.
+`rundir/`, the run folder's JSON files and report PDFs, copied after every turn.
 
 The gold run's full output and the runs of this skill's verification are large and stay on the
 machine that made them; what a rehearsal reads from them is in `rehearsal/` as fixtures.
 
-## A session held open
+## The idle stop
 
-A session that runs the gate as a background command can write its turn's result and stay open
-while the gate runs. `held.py`, started by `drive.sh` beside every turn, ends such a session once
-it has written a result, then written nothing for three minutes (`HELD_IDLE`, in seconds), and
-every command it started that is still running is a `gate --watch`; it stops each of those gates.
-A session still writing is left alone. So is a session waiting on any other command it started,
-such as a model fit it runs as a background task, however long that command is silent: Claude
-Code wakes the session when the command ends, and the session goes on with its turn. The
-watcher's ceilings (`MAX_USD`, `MAX_MINUTES`) still stop a session that never does.
+The watcher's idle stop is the rehearsal's sole stop for a hung or stuck rehearsal run; no other
+timeout, turn limit, duration limit or activity check exists. It watches only the event stream of
+the rehearsal run's session, restarting its clock on every new line, and never the processes the
+session starts, the gate among them.
+
+- **The stop:** the stream silent for 30 minutes (`IDLE_MINUTES`) while the rehearsal run's
+  session is alive. With no result yet, the rehearsal run is hung: a hard stop, and the rehearsal
+  ends with its summary and verdict. With its result written, its turn ends and the rehearsal
+  goes on. Either way the session and every process it left running, a gate included, are
+  stopped.
+- **The gate:** a rehearsal run that runs the gate as a background command keeps writing while it
+  works, so its own lines restart the clock whatever the gate does. Once its result is written, a
+  gate left running only holds the session open in silence, and the idle stop ends the turn and
+  stops the gate with it. A gate can neither trip the stop nor keep a rehearsal run open past it.
+- **Why 30 minutes:** a healthy rehearsal run is never silent that long; Claude Code caps a
+  foreground command at 10 minutes. Waiting on a background command, such as a model fit, is
+  silent, but it ends within that bound or is stuck.
 
 ## Memory, and processes left running
 
 `drive.sh` starts each session as the leader of a process group of its own. The watcher reads the
 machine's free memory every second, as the skill's memory guard does, and stops the session below
 7% (`SESSION_MIN_FREE_PERCENT` in `watch.py`), under the guard's own 10%, so the guard acts first.
-On that tripwire and every other, and when `held.py` ends a session, `sweep.py` stops the session's
+On that hard stop and the others, and when the idle stop ends a turn, `sweep.py` stops the session's
 whole process group and every process whose command line names the skill's run folders or the QA
 folder, which catches a script detached out of the group: SIGTERM, then SIGKILL five seconds
 later. `rehearse.sh` runs the same sweep after every step and on Ctrl-C. macOS and Linux.

@@ -6,9 +6,7 @@
 #                              completeness check's tests (tests/test_check_stages.py), the
 #                              closing message's tests (tests/test_closing.py), the
 #                              memory guard's tests (tests/test_run_limited.py, which run stand-in
-#                              scripts under scripts/run_limited.py), and the rehearsal driver's
-#                              held.py tests (rehearsal/driver/test_held.py, which run stand-in
-#                              sessions), on the
+#                              scripts under scripts/run_limited.py), on the
 #                              skill's own Python environment, .venv/, made from
 #                              requirements.lock.txt on first use and made again whenever the lock
 #                              file changes
@@ -50,7 +48,6 @@ test: $(VENV)/installed
 	@$(PYTHON) -I tests/test_check_stages.py
 	@$(PYTHON) -I tests/test_closing.py
 	@$(PYTHON) -I tests/test_run_limited.py
-	@$(PYTHON) -I rehearsal/driver/test_held.py
 
 build: lint
 	@rm -rf dist && mkdir -p dist/$(SKILL)

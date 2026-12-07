@@ -160,13 +160,13 @@ It is published after the user has approved the draft and after everything it li
 
 ## 2.2 The order
 
-1. The user approves the draft. Write the time, in UTC, to `run.json` as `draft_approved_at` before anything else.
+1. The user approves the draft. Write the time, in UTC, to `run.json` as `draft_approved_at` before anything else. Changes and decisions the user gives with the approval go into the draft before step 2.
 2. **Confirm what leaves this machine**, as its own stop ([SKILL.md, "A mode works in its folder, and publishes on approval"](../SKILL.md#a-mode-works-in-its-folder-and-publishes-on-approval)): the question as it will be published, word for word, and each file the user supplied that will be stored with the community. Approving the draft is not approval to publish: publish only on the user's yes to this list, and show it again if the draft changed after it was last shown.
 3. Publish everything the report links to, and wait for each to be accepted.
 4. Replace each reference in the draft with the address it now has. A change to the approved text found while doing so is shown to the user, and approved, before the report is published. Publish the report, and wait for it to be accepted. For interpretation, then publish the main report, with each key finding's onward pointer naming its section of the accepted full report, and wait for it to be accepted.
 5. Sync, and read the accepted report from the record, and for interpretation the accepted main report. It carries the time it was accepted; the draft does not.
 6. Build the report file ([The report file](#23-the-report-file)), from the accepted report.
-7. Run `/symposium publishing finish --skill symposium-metabolomics --publisher-handle <handle>`, which checks the run's goal and closes its publishing; stop the gate if this run started it.
+7. Run `/symposium publishing finish --skill symposium-metabolomics --publisher-handle <handle>`, which checks the run's goal and closes its publishing; stop the gate if this run started it, and anything else the run started in the background.
 8. Record the file's full path in the working file as `report_pdf`, and for interpretation the full report file's as `full_report_pdf`, and only then mark the run finished, with `/symposium run finish --skill symposium-metabolomics`.
 9. Reduce the run's folder to what a later sitting needs: `run.json`, `publishing.json`, the goal-chooser files and the report file. Everything else in it — fetched inputs, working tables and figures, files staged for upload, drafts — is held by the record or at its source once the report is accepted. Remove it, and keep the amount freed for the closing message. Where anything the report links to is not yet accepted, remove nothing.
 10. Send the closing message ([The closing message](#24-the-closing-message)).

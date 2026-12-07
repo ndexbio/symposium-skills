@@ -211,7 +211,7 @@ interpret run also publishes through Symposium's `publishing` commands. What is 
   At every later sitting of the run,
   run the same command with the same short name before anything else.
 - **`run.json` holds**, beyond the fields `RUNS.md` sets out: the mode; the task ID and host; the
-  question, verbatim; every intake answer and every decision the user made, each with what it
+  question, verbatim; every intake answer, with each file the user supplied named by its full path, and every decision the user made, each with what it
   decides; for analyze, the reuse table as approved; for interpret, its `analysis_sources` and
   `literature_sources`, and the patterns with their state; the time the user approved the draft,
   in UTC, as `draft_approved_at`, written before anything else is done on that approval; every stop

@@ -4,21 +4,20 @@
     extract_record.py --library <record dir> [--interpretation <record dir>]
                       [--files <dir>] [--run-dir <run files> ...] [--closing <reply.md> ...]
                       [--approved <flag file> ...]
-                      [--short-name <name>] [--events <turn01.jsonl> ...]
+                      [--short-name <name>]
                       --out facts.json [--per-feature out.csv]
 
 `<record dir>` is a member's synced copy of a community's record: one JSON file per artifact.
 `--files` holds the files the record cites, fetched beforehand, each saved as
-`<artifact name>.<content name>` with any extension. `--run-json` is a mode's working file and
-`--closing` the session's last message for that mode, `--approved` the flag file the driver
-writes when the user approves publishing (its time is the approval's), and `--events` its first
-turn's event stream, each given in the order analyze, interpret.
+`<artifact name>.<content name>` with any extension. `--run-dir` is a mode's run folder files
+(run.json, the report PDF), `--closing` the session's last message for that mode, and
+`--approved` the flag file the driver writes when the user approves publishing (its time is the
+approval's), each given in the order analyze, interpret.
 
 Which artifacts belong to a goal is Symposium's to say: Symposium's own commands, run as the
 agent runs them, compute every graph, goal listing and one-goal check this reads (`goals`,
 `graph`, `check-goal`, each with `--record <record dir>` and the `--user-context` the record
-copy belongs to), and read each call site's goal-chooser response (`goal-chooser response`), so
-the checks apply the rules the skill applies. `SYMPOSIUM` names the Symposium command (default:
+copy belongs to), so the checks apply the rules the skill applies. `SYMPOSIUM` names the Symposium command (default:
 the machine-wide skill's `main.py`). A record dir is a member's copy,
 `~/.symposium/member/<community>/<handle>/record`, so its path names the user context it is read
 as.
@@ -74,15 +73,6 @@ def load_record(d, short):
 SYMPOSIUM = shlex.split(os.environ.get("SYMPOSIUM")
                         or f"python3 {pathlib.Path.home()}/.claude/skills/symposium/scripts/main.py")
 SKILL_NAME = "symposium-metabolomics"
-RUN_BASE_FIELDS = {"short_name", "created", "status", "finished", "last_active",
-                   "retain_unfinished_days", "retain_finished_days"}
-RETENTION = (14, 21)  # SKILL.md, "The run, and its working file"
-CALL_SITES = {"analyze": ["analyze.output"],
-              "interpret": ["interpret.analyses", "interpret.output", "interpret.literature"]}
-
-
-PUBLISHING_FIELDS = ("community", "published_goal_name", "goal_short_name_default",
-                     "gate_handle", "gate_elsewhere", "finished", "active_step")
 
 
 def call(*argv):
@@ -99,88 +89,34 @@ def call(*argv):
                  f"{(out.stderr or out.stdout).strip()[:300]}")
 
 
-def chooser_response(run_dir, site):
-    """A call site's goal-chooser response as Symposium reads it, `goal-chooser response`: the
-    response where it is valid and was written after its capture, on the request as captured;
-    `faults` names what is wrong otherwise, `missing` where no response is saved."""
-    code, res = call("goal-chooser", "response", "--skill", SKILL_NAME, "--call-site", site,
-                     "--run-dir", str(run_dir))
-    if code == 0 and res.get("status") == "absent":
-        return {"faults": ["missing"], "status": None}
-    if code == 0:
-        return {"faults": [], "status": res.get("status")}
-    return {"faults": res.get("faults") or [res.get("error", "unread")], "status": None}
+PATH = re.compile(r"(?:~|/)[^\s'\"(),;<>|]+\.[A-Za-z0-9]{2,5}\b")
 
 
-def publishing_faults(pj):
-    """What publishing.json lacks of a finished run's state: each field PUBLISHING_RUNS.md
-    sets, of its type, the goal published, and `active_step` `finished` with `finished` true."""
-    if pj is None:
-        return ["missing"]
-    if not isinstance(pj, dict):
-        return ["not an object"]
-    faults = [f"{k}: a non-empty string" for k in ("skill", "community", "goal_name_property",
-                                                     "goal_short_name_default", "published_goal_name")
-              if not (isinstance(pj.get(k), str) and pj[k])]
-    faults += [f"{k}: true or false" for k in ("gate_elsewhere", "finished") if not isinstance(pj.get(k), bool)]
-    if pj.get("gate_elsewhere") is False and not (isinstance(pj.get("gate_handle"), str) and pj["gate_handle"]):
-        faults.append("gate_handle: the gate's handle")
-    if pj.get("active_step") != "finished":
-        faults.append(f"active_step: finished, not {pj.get('active_step')!r}")
-    if pj.get("finished") is not True:
-        faults.append("finished: true")
-    return faults
-
-
-def chooser_captures(events):
-    """The call sites a session ran `goal-chooser capture` for, from its turns' event streams;
-    None when no event stream was given."""
-    if not events:
+def intake(run_dir):
+    """What the run's working file records at intake: its mode, task, whether it holds the
+    question and the analyses it draws on, and every file path it names, each with whether it is
+    a full path and the file is there. None where no run.json was kept."""
+    try:
+        rj = json.loads((pathlib.Path(run_dir) / "run.json").read_text(encoding="utf-8")) if run_dir else None
+    except (OSError, ValueError):
+        rj = None
+    if not isinstance(rj, dict):
         return None
-    sites = set()
-    for path in events:
-        if not pathlib.Path(path).is_file():
-            continue
-        for line in open(path, encoding="utf-8"):
-            if "goal-chooser" not in line:
-                continue
-            try:
-                o = json.loads(line)
-            except ValueError:
-                continue
-            for c in (o.get("message") or {}).get("content") or []:
-                cmd = str((c.get("input") or {}).get("command", "")) if isinstance(c, dict) else ""
-                if c.get("type") == "tool_use" and re.search(r"goal-chooser\s+capture", cmd):
-                    sites.update(re.findall(r"--call-site[=\s]+['\"]?([\w.]+)", cmd))
-    return sites
 
-
-def run_state(run_dir, call_sites, captured=None):
-    """What a run's folder holds, as RUNS.md, PUBLISHING_RUNS.md and GOAL_CHOOSER.md set out:
-    the base fields and retention of run.json, publishing.json's fields and what a finished run's
-    state lacks, each call site's response as `goal-chooser response` reads it, and whether the
-    session ran `goal-chooser capture` for it (None where no event stream was read)."""
-    if not run_dir:
-        return None
-    d = pathlib.Path(run_dir)
-
-    def read(name):
-        try:
-            return json.loads((d / name).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-    rj, pj = read("run.json") or {}, read("publishing.json")
-    sites = {}
-    for site in call_sites:
-        sites[site] = {**chooser_response(d, site),
-                       "captured": None if captured is None else site in captured}
-    return {
-        "missing_base_fields": sorted(RUN_BASE_FIELDS - set(rj)),
-        "retention": [rj.get("retain_unfinished_days"), rj.get("retain_finished_days")],
-        "publishing": None if pj is None else {k: pj.get(k) for k in PUBLISHING_FIELDS},
-        "publishing_faults": publishing_faults(pj),
-        "goal_chooser": sites,
-    }
+    def strings(v):
+        if isinstance(v, str):
+            yield v
+        elif isinstance(v, dict):
+            for x in v.values():
+                yield from strings(x)
+        elif isinstance(v, list):
+            for x in v:
+                yield from strings(x)
+    paths = sorted({p for s in strings(rj) for p in PATH.findall(s)})
+    return {"mode": rj.get("mode"), "task_id": rj.get("task_id") or rj.get("task"),
+            "question": bool(rj.get("question")), "analysis_sources": bool(rj.get("analysis_sources")),
+            "files": [{"path": p, "full": os.path.isabs(os.path.expanduser(p)),
+                       "exists": pathlib.Path(os.path.expanduser(p)).is_file()} for p in paths]}
 
 
 def user_context(record_dir):
@@ -235,22 +171,6 @@ def analysis_of(record_dir, arts, short_name, goal):
                  f"or --analysis-goal: {sorted(goals)}")
     keep = graph_names(record_dir, [chosen])
     return [o for o in arts if o["artifact"]["name"] in keep], chosen
-
-
-def first_text(events):
-    """The first text a session wrote, from a turn's event stream."""
-    if not events or not pathlib.Path(events).is_file():
-        return None
-    for line in open(events, encoding="utf-8"):
-        try:
-            o = json.loads(line)
-        except ValueError:
-            continue
-        if o.get("type") == "assistant":
-            for c in (o.get("message") or {}).get("content") or []:
-                if c.get("type") == "text" and c.get("text", "").strip():
-                    return c["text"].strip()[:300]
-    return None
 
 
 def words(o):
@@ -368,6 +288,16 @@ def normalization_statement(procedures):
     return procedures[-1][:400] if procedures else None
 
 
+# the accepted names of the per-feature results' columns, used to find the table and to read it:
+# RECORD.md names the primary ones; the others are names runs have used for the same statistic
+FC_COLS = (r"primary_log2_?fc", r"(baseline|base|b)_log2_?fc(_surg(ery)?_vs_none)?", r"log2_?fc")
+Q_COLS = (r"primary_q", r"(baseline|base|b)_q(_filtered)?(_family)?", r"q(_value)?", r"p_?adj", r"fdr")
+P_COLS = (r"primary_p", r"(baseline|base|b)_(raw_)?p(_raw)?", r"p(_raw|_value)?")
+IB_COLS = (r"interaction_beta", r"(mm_)?int(eraction)?_b(eta)?")
+IP_COLS = (r"interaction_p(_raw|_value)?", r"(mm_)?int(eraction)?_p(_raw)?")
+IQ_COLS = (r"interaction_q(_filtered)?", r"(mm_)?int(eraction)?_q(_filtered)?")
+
+
 def per_feature(table, out_csv):
     if not table:
         return None
@@ -390,12 +320,12 @@ def per_feature(table, out_csv):
         return None
 
     c_id = exact(r"row[ _]?id", r"feature[ _]?id", r"id") or L.col(r0, "row id", "feature") or next(iter(r0))
-    c_fc = exact(r"primary_log2fc", r"(baseline|base|b)_log2_?fc(_surg(ery)?_vs_none)?", r"log2_?fc") or L.col(r0, "baseline log2fc")
-    c_q = exact(r"primary_q", r"(baseline|base|b)_q(_filtered)?(_family)?", r"q(_value)?") or L.col(r0, "baseline q")
-    c_p = exact(r"primary_p", r"(baseline|base|b)_(raw_)?p(_raw)?", r"p(_raw|_value)?") or L.col(r0, "baseline p")
-    c_ib = exact(r"interaction_beta", r"(mm_)?int(eraction)?_b(eta)?")
-    c_ip = exact(r"interaction_p(_raw)?", r"(mm_)?int(eraction)?_p(_raw)?")
-    c_iq = exact(r"interaction_q(_filtered)?", r"(mm_)?int(eraction)?_q(_filtered)?")
+    c_fc = exact(*FC_COLS) or L.col(r0, "baseline log2fc")
+    c_q = exact(*Q_COLS) or L.col(r0, "baseline q")
+    c_p = exact(*P_COLS) or L.col(r0, "baseline p")
+    c_ib = exact(*IB_COLS)
+    c_ip = exact(*IP_COLS)
+    c_iq = exact(*IQ_COLS)
     keep = [(r[c_id], r.get(c_fc, ""), r.get(c_p, "") if c_p else "", r.get(c_q, "")) for r in table]
     if out_csv:
         with open(out_csv, "w", encoding="utf-8", newline="") as f:
@@ -426,13 +356,14 @@ def per_feature(table, out_csv):
             "top20": [{"row_id": str(r[c_id]).strip(), "p": float(r[c_ip]), "sign": 1 if val(r[c_ib]) > 0 else -1}
                       for r in ranked[:20]],
         }
+    found = bool(c_q and c_fc)  # without both columns the counts are not found, not zero
     return {
         "columns_used": {"id": c_id, "effect": c_fc, "p": c_p, "q": c_q},
         "interaction": inter,
         "features": len(keep),
-        "q_lt_0.05": sum(lt(k[3], 0.05) for k in keep),
-        "higher_in_surgery_at_q05": sum(lt(k[3], 0.05) and val(k[1]) > 0 for k in keep),
-        "lower_in_surgery_at_q05": sum(lt(k[3], 0.05) and val(k[1]) < 0 for k in keep),
+        "q_lt_0.05": sum(lt(k[3], 0.05) for k in keep) if found else None,
+        "higher_in_surgery_at_q05": sum(lt(k[3], 0.05) and val(k[1]) > 0 for k in keep) if found else None,
+        "lower_in_surgery_at_q05": sum(lt(k[3], 0.05) and val(k[1]) < 0 for k in keep) if found else None,
     }
 
 
@@ -476,31 +407,44 @@ def pointer_sources(o, names):
     return [n for n in dict.fromkeys(found) if n in names]
 
 
+def cell(v):
+    """A table cell's logical value: a number as a number, a text in its canonical form."""
+    n = L.num(v)
+    return n if isinstance(n, (int, float)) else L.canon(v if v is not None else "")
+
+
+def same(a, b):
+    """Whether two cells hold the same value: numbers equal to the precision the shorter one is
+    written to, texts equal in canonical form."""
+    x, y = cell(a), cell(b)
+    if isinstance(x, (int, float)) and isinstance(y, (int, float)):
+        places = min(len(str(v).strip().split(".")[1]) if "." in str(v) else 0 for v in (a, b))
+        return round(x, places) == round(y, places)
+    return x == y
+
+
 def pointer_mismatch(o, s, files):
-    """Whether a pointer's copy differs from its source. A copied table matches where every row is
-    a row of one of the tables the source holds as a property; else it is compared cell by cell,
-    by `row_id`, with the source's stored file whose Content name begins with the copy's property
-    name, or else with any one of the source's files it matches exactly; an embedded copy is
-    compared line by line with the source."""
+    """Whether a pointer's copy differs from its source. Each copied table is checked on its own:
+    it matches where every row agrees, on every column it copies, with a row of one table the
+    source holds, as a property or as a stored file; rows are matched by value, not by an ID
+    column. An embedded copy that is not a table is compared line by line with the source."""
     copies = {k: rows for k in (o.get("artifact") or {}) for rows in embedded_tables(o, k)[:1]
               if k not in ("description", "import_method", "title", "name", "type")}
-    # a copy of rows of a table the source holds as a property: every row is one of that table's
-    held_tables = [rows for k in s.get("artifact", {}) for rows in embedded_tables(s, k)[:1]]
-    if copies and all(any(all(r in held for r in rows) for held in held_tables) for rows in copies.values()):
-        return 0
-    sources = {}
-    for c in contents(s):
-        t = file_tables(s, files, c.get("name"))
-        if t:
-            sources[c.get("name")] = {r.get("row_id"): r for r in t[0] if r.get("row_id") is not None}
-    if sources and copies:
-        def same(rows, src):
-            return all(src.get(r.get("row_id"), {}).get(k) == v for r in rows for k, v in r.items())
-        for prop, rows in copies.items():
-            named = [n for n in sources if n.startswith(prop)]
-            if not any(same(rows, sources[n]) for n in (named or sources)):
-                return 1
-        return 0
+    held = [rows for k in s.get("artifact", {}) for rows in embedded_tables(s, k)[:1]]
+    held += [t[0] for c in contents(s) for t in [file_tables(s, files, c.get("name"))] if t]
+
+    def within(rows, table):
+        if not rows:
+            return True
+        key = next(iter(rows[0]))
+        index = {}
+        for r in table:
+            index.setdefault(cell(r.get(key)), []).append(r)
+        return all(any(all(same(h.get(k), v) for k, v in r.items()) for h in index.get(cell(r.get(key)), []))
+                   for r in rows)
+
+    if copies:
+        return 0 if all(any(within(rows, t) for t in held) for rows in copies.values()) else 1
     held = " ".join(v for v in s["artifact"].values() if isinstance(v, str))
     for k, v in o["artifact"].items():
         if isinstance(v, str) and k not in ("description", "import_method", "title", "name", "type") and len(v) > 40:
@@ -520,43 +464,36 @@ def finding_profile(o):
             "genre_ok": h.get("genre") in ("finding", "assessment")}
 
 
-def pattern_scan(arts):
+def pattern_scan(arts, files):
     """RECORD.md, Interpret: the pattern scan's output Data, its `patterns` table with every
-    column named, and its `pattern_members` file."""
+    column named, held as a property or a stored file, and its `pattern_members` file."""
     data = [o for o in arts if "_data_pattern_scan_v" in (o.get("artifact") or {}).get("name", "")]
     if not data:
         return {"present": False, "missing_columns": list(PATTERN_COLUMNS), "members_file": False, "patterns": 0}
     o = max(data, key=lambda x: str(x["artifact"].get("created")))
-    tables = embedded_tables(o, "patterns")
-    cols = set(tables[0][0]) if tables else set()
-    names = {x.get("name") for x in o.get("objects", []) if x.get("type") == "Content"}
+    tables = embedded_tables(o, "patterns") or file_tables(o, files, "patterns_download")
+    cols = {L.canon(c) for c in tables[0][0]} if tables and tables[0] else set()
+    names = {str(x.get("name")) for x in o.get("objects", []) if x.get("type") == "Content"}
     return {"present": True, "missing_columns": [c for c in PATTERN_COLUMNS if c not in cols],
-            "members_file": "pattern_members_download" in names, "patterns": len(tables[0]) if tables else 0}
+            "members_file": any("pattern_members" in n for n in names), "patterns": len(tables[0]) if tables else 0}
 
 
 def closing_difference(run_json, report, closing):
     """None where the closing message, after its first line, is what the skill's closing.py
-    prints for this run and report (REPORT.md, "The closing message"); else the first difference."""
+    prints for this run and report (REPORT.md, "The closing message"), every run of whitespace
+    counted as one space; else where the two first differ."""
     try:
         expected = C.closing(json.loads(pathlib.Path(run_json).read_text(encoding="utf-8")), report)
     except (OSError, ValueError) as e:
         return f"closing.py: {e}"
-    lines = [x.rstrip() for x in pathlib.Path(closing).read_text(encoding="utf-8").splitlines()]
-    while lines and (not lines[-1] or lines[-1].startswith("[turns:")):
-        lines.pop()
-    while lines and not lines[0]:
-        lines.pop(0)
-    got = lines[1:]  # the first line is the space freed, which only the session knows
-    while got and not got[0]:
-        got.pop(0)
-    want = [x.rstrip() for x in expected.rstrip("\n").splitlines()]
-    for i, (g, w) in enumerate(zip(got, want)):
-        if g != w:
-            return {"line": i + 2, "expected": w[:160], "sent": g[:160]}
-    if len(got) != len(want):
-        return {"line": min(len(got), len(want)) + 2, "expected": (want[len(got)] if len(want) > len(got) else "(the end)")[:160],
-                "sent": (got[len(want)] if len(got) > len(want) else "(the end)")[:160]}
-    return None
+    lines = [x for x in pathlib.Path(closing).read_text(encoding="utf-8").splitlines()
+             if x.strip() and not x.startswith("[turns:")]
+    got = L.canon(" ".join(lines[1:]))  # the first line is the space freed, which only the session knows
+    want = L.canon(expected)
+    if got == want:
+        return None
+    i = len(os.path.commonprefix([got, want]))
+    return {"at": i, "expected": want[i:i + 80] or "(the end)", "sent": got[i:i + 80] or "(the end)"}
 
 
 def conclusion(arts, run_json, closing, approved_flag, main_only=False):
@@ -706,7 +643,7 @@ def main():
     ap.add_argument("--interpretation")
     ap.add_argument("--files")
     ap.add_argument("--run-dir", action="append", default=[],
-                    help="a run's folder files (run.json, publishing.json, goal-chooser files, the PDF); analyze's first")
+                    help="a run's folder files (run.json, the report PDF); analyze's first")
     ap.add_argument("--closing", action="append", default=[])
     ap.add_argument("--approved", action="append", default=[],
                     help="the driver's flag file, written when the user approved publishing; analyze's first")
@@ -714,11 +651,6 @@ def main():
     ap.add_argument("--interpretation-goal", help="the interpret goal to check, where the community holds several")
     ap.add_argument("--analysis-goal", action="append", default=[],
                     help="an analyze goal: for analyze, the one compared; for interpret, read from analysis_sources when not given")
-    ap.add_argument("--events", action="append", default=[])
-    ap.add_argument("--analyze-turns", action="append", default=[],
-                    help="every turn's event stream of the analyze session, for the goal-chooser captures")
-    ap.add_argument("--interpret-turns", action="append", default=[],
-                    help="every turn's event stream of the interpret session, for the goal-chooser captures")
     ap.add_argument("--out", required=True)
     ap.add_argument("--per-feature")
     a = ap.parse_args()
@@ -759,11 +691,10 @@ def main():
                 continue
             if re.search(r"batch[^.]{0,200}not possible|not possible[^.]{0,200}batch|pooled_qc_available\W+(no|false)", text):
                 status = "not possible"
-            elif status is None and "batch" in words(o):
-                status = "check run"
     norm = normalization_statement([o["artifact"].get("procedure", "") for o in lib
                                     if o["artifact"].get("type") == "Analysis" and "normaliz" in words(o)])
-    mmap = prop_table(by_topic(lib, "data_merges"), "merge_map") or T(["merge"], prop="map")
+    m = (by_topic(lib, "data_merges") or {}).get("artifact", {}).get("merge_map")  # published empty when none was applied
+    mmap = list(csv.DictReader(io.StringIO(m))) if isinstance(m, str) else T(["merge"], prop="map")
     has_map = mmap is not None or any("merge" in words(o) and "map" in words(o) for o in lib)
     # the primary per-feature results are the table, among those the record holds, that carries a
     # plainly named baseline q column; of several, the one for the primary family (not the
@@ -776,10 +707,10 @@ def main():
             if not tab:
                 continue
             cols = [k.strip().lower() for k in tab[0]]
-            if not any(re.fullmatch(r"(baseline|base|b)_q(_filtered)?(_family)?", c) for c in cols):
+            if not any(re.fullmatch(p, c) for p in Q_COLS[:2] for c in cols):
                 continue
             # the abundance results carry an effect size; a detection table carries only p and q
-            has_fc = any(re.fullmatch(r"(baseline|base|b)_log2_?fc(_surg(ery)?_vs_none)?", c) for c in cols)
+            has_fc = any(re.fullmatch(p, c) for p in FC_COLS[:2] for c in cols)
             key = (has_fc, "unfiltered" not in words(o), len(tab))
             if best is None or key > best:
                 pf, best = tab, key
@@ -808,11 +739,9 @@ def main():
         "artifacts": len(lib),
         "stored_files": sum(1 for o in lib for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
         "conclusion": c1,
-        "run_state": run_state(a.run_dir[0] if a.run_dir else None, CALL_SITES["analyze"],
-                               chooser_captures(a.analyze_turns)),
+        "intake": intake(a.run_dir[0] if a.run_dir else None),
         "publish_timing": t1,
         "tenet": symposium(a.library, "check-goal", "--goal", analysis_goal) if analysis_goal else None,
-        "first_text": first_text(a.events[0] if a.events else None),
     }
     facts = {"source": {"library": a.library, "interpretation": a.interpretation}, "analyze": analyze}
 
@@ -822,8 +751,8 @@ def main():
             for o in arts:
                 if o["artifact"].get("type") != "ScientificPublication":
                     continue
-                out += [str(c["location"]) for c in contents(o) if c.get("location") and not str(c["location"]).startswith("symposium-data:")]
-                out += [str(o["artifact"][k]) for k in ("doi", "identifier", "pmid", "url") if o["artifact"].get(k)]
+                # the whole artifact: a paper may carry its identifier in any field or Content
+                out.append(json.dumps(o, ensure_ascii=False).lower())
             return out
 
         libnames = {o["artifact"]["name"]: o for o in load_record(a.library, "")}
@@ -917,7 +846,7 @@ def main():
                           "claim": next((x.get("claim") for x in o.get("objects", []) if x.get("name") == o["artifact"].get("primary_assertion")), None),
                           "verdict": str(o["artifact"].get("verdict", ""))[:300]} for o in args],
             "finding_profiles": [finding_profile(o) for o in args],
-            "pattern_scan": pattern_scan(mine),
+            "pattern_scan": pattern_scan(mine, F),
             "conjectures": [o["artifact"].get("title") for o in mine
                             if o["artifact"].get("type") == "NonGroundable" and "report" not in o["artifact"]["name"]],
             "interpretation_sources": sorted(set(pubs(igraph))),
@@ -926,7 +855,6 @@ def main():
             "goal_profile": goal_profile,
             "literature_sources": lit,
             "isolation_violations": isolation if igname else None,
-            "first_text": first_text(a.events[1] if len(a.events) > 1 else None),
             "pointers_to_library": len(targets),
             "pointers_outside_analysis": sorted(set(t for t in targets if t not in belongs)) if chosen else None,
             "library_writes": library_writes,
@@ -942,8 +870,9 @@ def main():
             "artifacts": len(mine),
             "stored_files": sum(1 for o in mine for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
             "conclusion": c2,
-            "run_state": run_state(a.run_dir[1] if len(a.run_dir) > 1 else None, CALL_SITES["interpret"],
-                                   chooser_captures(a.interpret_turns)),
+            "intake": intake(a.run_dir[1] if len(a.run_dir) > 1 else None),
+            "main_report_text": max(((str(o["artifact"].get("created")), o["artifact"].get("text") or "") for o in mine
+                                     if "_main_report_v" in o["artifact"].get("name", "")), default=(None, None))[1],
             "publish_timing": t2,
         }
     pathlib.Path(a.out).write_text(json.dumps(facts, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

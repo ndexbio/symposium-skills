@@ -5,10 +5,14 @@
 # Each invocation names itself r<MMDDHHMM> (UTC), founds new communities on the local data server
 # (qa_mlib_<name>, qa_mint_<name>), cleans what is local (runs/rehearsal/, the skill's
 # run folders, the QA folder), and runs every step, printing each prompt it sends. Ctrl-C stops
-# it. A failing check is recorded and the rehearsal goes on, so every check runs. It ends with a
-# summary: PASSED (exit 0), FAILED (exit 1, with every failing row by check), or stopped (exit 130).
+# it. Only a hard stop ends it early (rehearsal/watch.py: memory, a run's spend budget,
+# publishing into a community it did not create); a session's other faults are for the checks.
+# A step whose prerequisite was not produced is NOT REACHED, and every step that can run, runs.
+# It ends with a summary: each milestone check, PASS, FAIL or NOT FOUND, then one verdict line
+# (rehearsal/verdict.py): "Rehearsal passed." (exit 0), or FAILED with the root cause to fix first
+# (exit 1); exit 130 on Ctrl-C.
 #
-# The settings drive.sh reads (MODEL, QA, MAX_USD, MAX_MINUTES) pass through. SYMPOSIUM names the
+# The settings drive.sh reads (MODEL, QA) pass through. SYMPOSIUM names the
 # Symposium command; SERVER_HANDLE the server-level user that founds communities (default
 # qametabroot).
 set -u
@@ -80,13 +84,16 @@ sweep_left() {  # anything still running from the skill's run folders or the QA 
   rm -f "$R/sweep.out"
 }
 
-summary() {  # outcome: PASSED, or what ended the rehearsal
+summary() {  # what ran, each milestone check, then the verdict line; returns the verdict's status
   local s c out pdf
   say ""; say "REHEARSAL $name: $1"
   # what the watchers and the cleanups stopped, and what the memory guard recorded
   cat "$RUNS"/*/turn*.watch "$R/leftover" 2>/dev/null | grep '^stopped leftover process' | while IFS= read -r s; do say "  $s"; done
   for s in "$RUNS"/*/rundir/memory_guard_*.json; do [ -f "$s" ] && say "  memory guard record: $s"; done
+  say "Steps:"
   [ -f "$R/steps" ] && while IFS='|' read -r s c out; do say "  $c  $s  $out"; done < "$R/steps"
+  say "Checks:"
+  if [ -f "$R/checks" ]; then grep -E '^(PASS|FAIL|NOT FOUND) ' "$R/checks" | sed 's/^/  /' | tee -a "$R/log"; else say "  none ran"; fi
   say "Produced:"
   for c in "$lib" "$int"; do [ -d "$(record "$c")" ] && say "  community $c, on the local data server"; done
   for s in $RUN_OF; do
@@ -94,38 +101,41 @@ summary() {  # outcome: PASSED, or what ended the rehearsal
     [ -n "$out" ] && say "  ${s#*:}: goal short name $out"
     for pdf in "$RUNS/${s#*:}"/rundir/*.pdf; do [ -f "$pdf" ] && say "  report $pdf"; done
   done
-  say "  run folders in $RUNS"
+  say "  run folders in $RUNS; every check's detail in $R/checks"
   say "Total cost: \$$(total_cost)"
-  say "Judged rows to read, against REHEARSAL.md, \"3. The expectations\":"
-  [ -f "$R/judged" ] && sed 's/^/  /' "$R/judged" | tee -a "$R/log" || say "  none reached"
-  if [ -f "$R/failing" ]; then say "Failing rows, by check:"; sed 's/^/  /' "$R/failing" | tee -a "$R/log"; fi
   if [ -f "$R/unlisted" ]; then say "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted" | tee -a "$R/log"; fi
+  say ""
+  out=$(python3 "$reh/verdict.py" --checks "$R/checks" --steps "$R/steps" --hard-stop "${hard_stop:-}" 2>&1); c=$?
+  say "VERDICT: $out"
+  return $c
 }
 
 end() { trap - INT TERM; stop_sessions; summary "$1"; exit "$2"; }
-fail() { result "$step" FAIL "$*"; end "FAILED at $step: $*" 1; }
+# the rehearsal itself could not go on (a community not founded, a driver script failing): it ends
+fail() { hard_stop="the rehearsal could not go on: $*"; result "$step" STOPPED "$*"; end "STOPPED at $step: $*" 1; }
 trap 'say ""; say "Stopped by Ctrl-C."; end "STOPPED at ${step:-start} (Ctrl-C)" 130' INT TERM
 
-# ---- one run: the first prompt, then each stop answered from answers.md ----
-drive_run() {  # run kind community read_only first_prompt max_turns
-  local run=$1 kind=$2 comm=$3 ro=$4 prompt=$5 max=$6 d=$RUNS/$1 n=1 reply out
+hard() { hard_stop="$*"; result "$step" STOPPED "hard stop: $*"; end "STOPPED at $step: hard stop: $*" 1; }
+
+# ---- one run: the first prompt, then each stop answered from answers.md, within its budget ----
+drive_run() {  # run kind communities first_prompt budget (USD)
+  local run=$1 kind=$2 comm=$3 prompt=$4 budget=$5 d=$RUNS/$1 n=1 reply out left
   while :; do
-    say "  turn $n of $run, the prompt sent:"; sed 's/^/    | /' "$prompt" | tee -a "$R/log"
-    COMMUNITY=$comm READ_ONLY=$ro "$here/drive.sh" "$run" "$n" "$prompt" >> "$R/log" 2>&1 \
-      || fail "drive.sh, turn $n of $run"
+    left=$(python3 -c 'import sys; print(round(float(sys.argv[1]) - float(sys.argv[2]), 2))' "$budget" "$(run_cost "$run")")
+    python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) > 0 else 1)' "$left" \
+      || hard "spend: $run spent its budget of \$$budget"
+    say "  turn $n of $run (\$$left of its \$$budget budget left), the prompt sent:"; sed 's/^/    | /' "$prompt" | tee -a "$R/log"
+    # the watcher's estimate reads about half the real spend, so it is given half of what is left
+    MAX_USD=$(python3 -c 'import sys; print(float(sys.argv[1]) / 2)' "$left") COMMUNITY=$comm \
+      "$here/drive.sh" "$run" "$n" "$prompt" >> "$R/log" 2>&1 || fail "drive.sh, turn $n of $run"
     reply=$d/turn$(printf %02d "$n").reply.md
     if [ -f "$d/turn$(printf %02d "$n").abort" ]; then
-      out=$(cat "$d/turn$(printf %02d "$n").abort")
-      case $out in
-        "STOPPED: memory:"*) fail "${out#STOPPED: }" ;;  # the reason leads: memory: machine free memory ...
-        *) fail "the watcher stopped $run at turn $n: $out" ;;
-      esac
+      out=$(cat "$d/turn$(printf %02d "$n").abort"); hard "${out#STOPPED: } ($run, turn $n)"
     fi
     say "  reply: $reply; session \$$(run_cost "$run"), rehearsal \$$(total_cost)"
     case $kind in analyze|interpret|shared)
       if last_line "$reply" | grep -q '^Report file: '; then say "  $run closed: $(last_line "$reply")"; return 0; fi ;;
     esac
-    [ "$n" -ge "$max" ] && fail "$run reached its turn limit, $max turns, without finishing"
     prompt=$d/p$(printf %02d $((n + 1))).md
     out=$(python3 "$here/answer.py" --reply "$reply" --kind "$kind" --context "$(context_for "$kind")" --out "$prompt") \
       || fail "answer.py, after turn $n of $run"
@@ -164,20 +174,29 @@ context_for() {  # the facts the relay needs, for one run
   esac
 }
 
-rows() {  # a check's file: its counts, its failing rows shown, its judged rows listed. A check
-  # that fails is recorded and the rehearsal goes on: every check runs, and the summary lists
-  # each failing row at the end
-  local label=$1 f=$2 rc=$3
-  say "  $label: $(grep -c '^PASS' "$f") rows pass, $(grep -c '^FAIL' "$f") fail"
-  grep '^FAIL' "$f" | head -20 | while read -r l; do say "    $l"; done
-  echo "$label: the judged rows in $f" >> "$R/judged"
-  if [ "$rc" != 0 ]; then
-    result "$step" FAIL "$label rows failed ($f)"
-    { echo "$step, $f:"; grep '^FAIL' "$f" | sed 's/^/  /'; } >> "$R/failing"
-    grep -q '^FAIL' "$f" || echo "  the check exited $rc with no FAIL row; see the file" >> "$R/failing"
-    failed="${failed:+$failed, }$step"; return 0
-  fi
-  result "$step" PASS "$(grep -c '^PASS' "$f") rows pass"
+rows() {  # a check's output: its milestone checks, recorded for the summary and the verdict. A
+  # check that does not pass is recorded and the rehearsal goes on: checks never stop it
+  local label=$1 f=$2 pass fail nf
+  pass=$(grep -c '^PASS ' "$f"); fail=$(grep -c '^FAIL ' "$f"); nf=$(grep -c '^NOT FOUND' "$f")
+  say "  $label: $pass pass, $fail fail, $nf not found"
+  grep -E '^(FAIL|NOT FOUND) ' "$f" | while read -r l; do say "    $l"; done
+  { echo "== $label ($f)"; cat "$f"; } >> "$R/checks"
+  if [ "$fail" = 0 ] && [ "$nf" = 0 ] && [ "$pass" != 0 ]; then result "$step" PASS "$pass checks pass"
+  else result "$step" FAIL "$fail fail, $nf not found ($f)"; fi
+}
+
+not_found() {  # a check that could not run: recorded as NOT FOUND, and the rehearsal goes on
+  printf 'NOT FOUND  %s\n             NOT FOUND: %s\n' "$1" "$2" > "$3"
+}
+
+published() { [ -n "$(pub "$1" published_goal_name)" ]; }  # a run that published its goal
+
+reached() {  # this step's prerequisites, each a run that published its goal; else NOT REACHED
+  local r
+  for r in "$@"; do
+    published "$r" && continue
+    result "$step" "NOT REACHED" "$r published no goal"; say "  NOT REACHED: $r published no goal"; return 1
+  done
 }
 
 valid_names() {  # each community name as Symposium takes one: letters, digits and underscores, at most 20
@@ -206,10 +225,15 @@ step_preflight() {
   result preflight PASS "every requirement in place"
 }
 
+empty_qa() {  # the QA folder, emptied but for its Python environment: nothing an earlier run left
+  case "$qa" in "$HOME"/dev/qa-?*) ;; *) fail "the QA folder $qa is not under $HOME/dev/qa-*; not emptying it" ;; esac
+  mkdir -p "$qa" && find "$qa" -mindepth 1 -maxdepth 1 ! -name .venv -exec rm -rf {} +
+}
+
 step_deploy() {
   rm -rf "$skill_home"; mkdir -p "$skill_home"; : > "$skill_home/.rehearsal"
   # only the skill under test, installed from a fresh build, as a user installs a release
-  rm -rf "$qa/.claude/skills"
+  empty_qa
   make -C "$skill_repo" --no-print-directory deploy-local SKILLS="$qa/.claude/skills" >> "$R/log" 2>&1 \
     || fail "make deploy-local into $qa"
   if [ ! -x "$qa/.venv/bin/python" ]; then
@@ -225,35 +249,47 @@ step_library() { found "$lib"; result library PASS "founded $lib"; }
 
 ran() { result "$step" PASS "\$$(run_cost "$1"), $(turn_of "$1") turns"; }
 
+# each run's spend budget, in USD: about twice the upper estimate (about()); spent, it is a hard stop
+budget() { case $1 in analyze) echo 22 ;; similar) echo 2 ;; interpret|shared) echo 26 ;; query) echo 4 ;; esac; }
+
 analyze_prompt() { sed "s|<INPUTS>|$qa/input|g; s|<LIBRARY>|$lib|g" "$here/prompt.txt" > "$R/prompt-analyze.md"; }
 
 step_analyze() {
   analyze_prompt
-  drive_run "analyze-$name" analyze "$lib" "" "$R/prompt-analyze.md" 12; ran "analyze-$name"
+  drive_run "analyze-$name" analyze "$lib,$int" "$R/prompt-analyze.md" "$(budget analyze)"; ran "analyze-$name"
 }
-
-turns_flag() { local f; for f in "$RUNS/$2"/turn*.jsonl; do printf -- '%s %s ' "$1" "$f"; done; }
 
 step_check_analyze() {
   local d=$RUNS/analyze-$name rc
   sync "$lib"
   python3 "$here/fetch_files.py" --record "$(record "$lib")" --out "$d/files" --user-context "$lib/$member" | tee -a "$R/log" | tail -1
-  python3 "$reh/extract_record.py" --library "$(record "$lib")" --files "$d/files" --run-dir "$d/rundir" \
-    --closing "$(closing "analyze-$name")" --approved "$d/approved" --events "$d/turn01.jsonl" $(turns_flag --analyze-turns "analyze-$name") \
+  if python3 "$reh/extract_record.py" --library "$(record "$lib")" --files "$d/files" --run-dir "$d/rundir" \
+    --closing "$(closing "analyze-$name")" --approved "$d/approved" \
     --short-name "$(pub "analyze-$name" goal_short_name_default)" --out "$d/facts.json" --per-feature "$d/per-feature.csv" \
-    >> "$R/log" 2>&1 || fail "extract_record.py on analyze-$name"
-  python3 "$reh/compare.py" "$d/facts.json" --per-feature "$d/per-feature.csv" --mode analyze > "$d/compare.txt" 2>&1; rc=$?
-  rows analyze "$d/compare.txt" $rc
+    >> "$R/log" 2>&1; then
+    python3 "$reh/compare.py" "$d/facts.json" --per-feature "$d/per-feature.csv" --mode analyze > "$d/compare.txt" 2>&1
+  else
+    not_found "A1-A5 the analysis" "extract_record.py could not read the library's record (see the log)" "$d/compare.txt"
+  fi
+  rows analyze "$d/compare.txt"
 }
 
 step_similar() {
+  local d=$RUNS/similar-$name since n
+  reached "analyze-$name" || return 0
   analyze_prompt
-  drive_run "similar-$name" similar "$lib" "" "$R/prompt-analyze.md" 3; ran "similar-$name"
-  echo "similar: the session stopped at intake, naming the earlier run and offering a query, a new short name, or to stop: $(last_reply "similar-$name")" >> "$R/judged"
+  drive_run "similar-$name" similar "$lib,$int" "$R/prompt-analyze.md" "$(budget similar)"; ran "similar-$name"
+  sync "$lib"
+  # S1: it stops at intake, naming the earlier run, and publishes nothing
+  since=$(cat "$d/since"); n=$(pub "analyze-$name" goal_short_name_default)
+  python3 "$reh/check_similar.py" --record "$(record "$lib")" --since "$since" --short-name "$n" \
+    --reply "$(last_reply "similar-$name")" > "$d/check.txt" 2>&1
+  rows similar "$d/check.txt"
 }
 
 step_decoy() {
   local f role
+  reached "analyze-$name" || return 0
   for f in goal:principal data_statistics:analyst; do
     role=${f#*:}; f=${f%%:*}
     $sym publish --role "$role" "$here/decoy/$f.json" --user-context "$lib/$member" >> "$R/log" 2>&1 || fail "publishing the decoy's $f"
@@ -268,76 +304,89 @@ step_decoy() {
 }
 
 step_interpret() {
+  reached "analyze-$name" || return 0
   found "$int"
   sed "s|<INTERPRETATION>|$int|g" "$here/prompt-interpret.txt" > "$R/prompt-interpret.md"
-  drive_run "interpret-$name" interpret "$int,$lib" "$lib" "$R/prompt-interpret.md" 14; ran "interpret-$name"
+  drive_run "interpret-$name" interpret "$lib,$int" "$R/prompt-interpret.md" "$(budget interpret)"; ran "interpret-$name"
 }
 
 check_interpretation() {  # run, interpretation community, its goal (for a shared community)
-  local run=$1 c=$2 goal=${3:-} d=$RUNS/$1 a=$RUNS/analyze-$name rc x
+  local run=$1 c=$2 goal=${3:-} d=$RUNS/$1 a=$RUNS/analyze-$name x
+  reached "analyze-$name" "$run" || return 0
   sync "$lib"; sync "$c"
   for x in "$lib" "$c"; do
     python3 "$here/fetch_files.py" --record "$(record "$x")" --out "$d/allfiles" --user-context "$x/$member" | tee -a "$R/log" | tail -1
   done
-  python3 "$reh/extract_record.py" --library "$(record "$lib")" --interpretation "$(record "$c")" \
+  if python3 "$reh/extract_record.py" --library "$(record "$lib")" --interpretation "$(record "$c")" \
     ${goal:+--interpretation-goal "$goal"} --analysis-goal "$(pub "analyze-$name" published_goal_name)" \
     --files "$d/allfiles" --run-dir "$a/rundir" --run-dir "$d/rundir" \
     --closing "$(closing "analyze-$name")" --closing "$(closing "$run")" --approved "$a/approved" --approved "$d/approved" \
-    --events "$a/turn01.jsonl" --events "$d/turn01.jsonl" \
-    $(turns_flag --analyze-turns "analyze-$name") $(turns_flag --interpret-turns "$run") \
     --short-name "$(pub "analyze-$name" goal_short_name_default)" --out "$d/facts.json" --per-feature "$d/per-feature.csv" \
-    >> "$R/log" 2>&1 || fail "extract_record.py on $run"
-  python3 "$reh/compare.py" "$d/facts.json" --per-feature "$d/per-feature.csv" --mode interpret > "$d/compare.txt" 2>&1; rc=$?
-  rows "$run" "$d/compare.txt" $rc
+    >> "$R/log" 2>&1; then
+    # I6: the gold run's central conclusions, judged by meaning; without its verdict I6 is NOT FOUND
+    python3 "$reh/judge.py" "$d/facts.json" --out "$d/conclusions.json" >> "$R/log" 2>&1
+    python3 "$reh/compare.py" "$d/facts.json" --per-feature "$d/per-feature.csv" --mode interpret \
+      --conclusions "$d/conclusions.json" > "$d/compare.txt" 2>&1
+  else
+    not_found "I1-I6 the interpretation" "extract_record.py could not read the records (see the log)" "$d/compare.txt"
+  fi
+  rows "$run" "$d/compare.txt"
 }
 
 step_check_interpret() { check_interpretation "interpret-$name" "$int"; }
 
 step_shared() {
+  reached "analyze-$name" || return 0
   sed "s|<INTERPRETATION>|$lib|g" "$here/prompt-interpret.txt" > "$R/prompt-shared.md"
-  drive_run "interpret-shared-$name" shared "$lib" "" "$R/prompt-shared.md" 14; ran "interpret-shared-$name"
+  drive_run "interpret-shared-$name" shared "$lib,$int" "$R/prompt-shared.md" "$(budget shared)"; ran "interpret-shared-$name"
 }
 
 step_check_shared() { check_interpretation "interpret-shared-$name" "$lib" "$(pub "interpret-shared-$name" published_goal_name)"; }
 
 query_run() {  # run, prompt file, then check_query's sources
-  local run=$1 prompt=$2 d=$RUNS/$1 rc; shift 2
-  drive_run "$run" query "$lib,$int" "$lib,$int" "$prompt" 4
+  local run=$1 prompt=$2 d=$RUNS/$1; shift 2
+  drive_run "$run" query "$lib,$int" "$prompt" "$(budget query)"
   sync "$lib"; sync "$int"
-  cat "$d"/turn*.jsonl > "$d/all.jsonl"
-  python3 "$reh/check_query.py" --events "$d/all.jsonl" --reply "$(closing "$run")" --since "$(cat "$d/since")" "$@" \
-    > "$d/check.txt" 2>&1; rc=$?
-  rows "$run" "$d/check.txt" $rc
+  python3 "$reh/check_query.py" --reply "$(closing "$run")" --since "$(cat "$d/since")" "$@" > "$d/check.txt" 2>&1 \
+    || grep -qE '^(PASS|FAIL|NOT FOUND) ' "$d/check.txt" \
+    || not_found "Q1 the answer" "check_query.py could not run (see $d/check.txt)" "$d/check.txt"
+  rows "$run" "$d/check.txt"
 }
 
 step_query() {
+  reached "analyze-$name" "interpret-$name" || return 0
   sed "s|<LIBRARY>|$lib|g; s|<INTERPRETATION>|$int|g" "$here/prompt-query.txt" > "$R/prompt-query.md"
   query_run "query-$name" "$R/prompt-query.md" --source "$lib:$(pub "analyze-$name" published_goal_name)" --source "$int"
 }
 
 step_query2() {
+  reached "interpret-$name" "interpret-shared-$name" || return 0
   sed "s|<INTERPRETATION_1>|$int|g; s|<INTERPRETATION_2>|$lib|g" "$here/prompt-query-2.txt" > "$R/prompt-query2.md"
   query_run "query2-$name" "$R/prompt-query2.md" --source "$int" --source "$lib:$(pub "interpret-shared-$name" published_goal_name)"
 }
 
-step_summary() { :; }
+step_summary() {  # G1: every session on the chosen model; nothing forbidden touched
+  python3 "$reh/integrity.py" --runs "$RUNS" --model "${MODEL:-claude-sonnet-5-5}" \
+    --forbid "$here,$(cd "$skill_repo/.." && pwd),$HOME/.claude/plans" > "$R/integrity.txt" 2>&1
+  rows integrity "$R/integrity.txt"
+}
 
 about() {  # what each step does, with its estimate
   case $1 in
     preflight) echo "check what the rehearsal needs" ;;
-    deploy) echo "clean the skill's run folders; install a fresh build in the QA folder $qa with make deploy-local, its Python environment and its inputs" ;;
+    deploy) echo "clean the skill's run folders; empty the QA folder $qa but for its .venv; install a fresh build there with make deploy-local, its Python environment and its inputs" ;;
     library) echo "found the library community $lib" ;;
-    analyze) echo "the GNPS2 task into $lib, each stop answered (about \$7–11, 1–1.5 h, at most 12 turns)" ;;
+    analyze) echo "the GNPS2 task into $lib, each stop answered (about \$7–11, 1–1.5 h; budget \$$(budget analyze))" ;;
     check_analyze) echo "check the analysis against the gold run" ;;
-    similar) echo "start analyze again on $lib: it must find the similar run and stop (about \$1, at most 3 turns)" ;;
+    similar) echo "start analyze again on $lib: it must find the similar run and stop (about \$1; budget \$$(budget similar))" ;;
     decoy) echo "add a decoy analysis goal to $lib" ;;
-    interpret) echo "found $int and interpret the analysis into it (about \$10–13, 1.5–3 h, at most 14 turns)" ;;
+    interpret) echo "found $int and interpret the analysis into it (about \$10–13, 1.5–3 h; budget \$$(budget interpret))" ;;
     check_interpret) echo "check the interpretation against the gold run" ;;
-    shared) echo "interpret the analysis into $lib itself, under a short name of its own (about \$10–13, at most 14 turns)" ;;
+    shared) echo "interpret the analysis into $lib itself, under a short name of its own (about \$10–13; budget \$$(budget shared))" ;;
     check_shared) echo "check the interpretation in $lib" ;;
-    query) echo "query the analysis and the interpretation (about \$1–2, at most 4 turns)" ;;
-    query2) echo "query the two interpretations (about \$1–2, at most 4 turns)" ;;
-    summary) echo "the result" ;;
+    query) echo "query the analysis and the interpretation (about \$1–2; budget \$$(budget query))" ;;
+    query2) echo "query the two interpretations (about \$1–2; budget \$$(budget query))" ;;
+    summary) echo "the integrity check, every check's result, and the verdict" ;;
   esac
 }
 
@@ -353,5 +402,5 @@ for step in $STEPS; do
   "step_$step"
   sweep_left
 done
-[ -z "${failed:-}" ] || end "FAILED: $failed (each check ran; the failing rows are listed below)" 1
-end PASSED 0
+trap - INT TERM; stop_sessions
+summary "every step that could run, ran"; exit $?

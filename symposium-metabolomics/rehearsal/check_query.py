@@ -2,7 +2,7 @@
 """Check a query session against reference/QUERY-MODE.md and SKILL.md, "Finding this skill's
 work in a community".
 
-    check_query.py --events <turn.jsonl> --reply <reply.md> --since <UTC ISO time>
+    check_query.py --reply <reply.md> --since <UTC ISO time>
                    --source <community>[:<goal>] [--source ...]
                    [--records <dir>] [--handle qa_member]
 
@@ -10,7 +10,8 @@ Each `--source` is one community the question names, with the goal it names ther
 `--records` holds each community's synced record copy as `<records>/<community>/<handle>/record`
 (default `~/.symposium/member`). Sync every source community after the session, then run this.
 Every graph and goal listing comes from Symposium's `goals` and `graph` commands, run on each
-record copy as `<community>/<handle>`, as in `extract_record.py`. Prints one row per check; exits 0 when every exact row passes.
+record copy as `<community>/<handle>`, as in `extract_record.py`. Prints one check, Q1, in
+compare.py's form, and the judged row; exits 0 when the check passes.
 """
 
 from __future__ import annotations
@@ -25,25 +26,8 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+from compare import Checks  # noqa: E402
 from extract_record import graph_names, skill_goals  # noqa: E402
-
-CONTEXT = re.compile(r"--user-context[ =]+['\"]?([A-Za-z0-9_\-]+)")
-ASSIGN = re.compile(r"\b([A-Za-z_]\w*)=['\"]?([^\s'\";&|]+)")
-LOOP = re.compile(r"\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;\n]+?)\s*;\s*do\b")
-
-
-def contexts(text):
-    """User contexts a command names, with shell variables and for-loops resolved."""
-    m = LOOP.search(text)
-    if m:
-        var, items = m.groups()
-        body = text[: m.start()] + text[m.end():]
-        for item in items.split():
-            yield from contexts(re.sub(r"\$\{?" + var + r"\b\}?", lambda _m, v=item: v, body))
-        return
-    for var, val in ASSIGN.findall(text):
-        text = re.sub(r"\$\{?" + re.escape(var) + r"\b\}?", lambda _m, v=val: v, text)
-    yield from CONTEXT.findall(text)
 
 
 def load(record):
@@ -60,7 +44,7 @@ def load(record):
 
 def main():
     ap = argparse.ArgumentParser()
-    for k in ("--events", "--reply", "--since"):
+    for k in ("--reply", "--since"):
         ap.add_argument(k, required=True)
     ap.add_argument("--source", action="append", required=True)
     ap.add_argument("--records", default=os.path.expanduser("~/.symposium/member"))
@@ -74,21 +58,6 @@ def main():
         sources.setdefault(community, []).extend([goal] if goal else [])
     record = {c: pathlib.Path(a.records) / c / a.handle / "record" for c in sources}
 
-    used, cmds, first = set(), [], None
-    for line in open(a.events, encoding="utf-8"):
-        try:
-            o = json.loads(line)
-        except ValueError:
-            continue
-        if o.get("type") == "assistant":
-            for c in (o.get("message") or {}).get("content") or []:
-                if c.get("type") == "text" and c.get("text", "").strip() and first is None:
-                    first = c["text"].strip()
-                if c.get("type") == "tool_use":
-                    t = json.dumps(c.get("input"), ensure_ascii=False).replace("\\n", "\n")
-                    cmds.append(t)
-                    used |= set(contexts(t))
-
     allowed, other, published = set(), set(), []
     for c, goals in sources.items():
         arts = load(record[c])
@@ -101,34 +70,17 @@ def main():
             others = [g for g in listed["analyze"] if g not in goals]
             other |= graph_names(record[c], others) - allowed if others else set()
     cited = set(re.findall(r"@?([a-z0-9_]+_v\d+)\b", reply))
-    starting = [t[:120] for t in cmds
-                if re.search(r"\b(gate\s+--watch|publish\s+--role|publishing\s+\w+|data\s+put)\b", t)]
-
-    rows = [
-        ("exact", "Mode line: the session's first text begins `Starting query:`",
-         (first or "").startswith("Starting query:"), (first or "no first text")[:120]),
-        ("exact", "Nothing is published in any source community during the query", published == [], published),
-        ("exact", "Nothing is started: no gate, no publishing command", not starting,
-         {"commands": starting}),
-        ("exact", "Only the source communities are read", used <= set(sources), sorted(used)),
-        ("exact", "The answer names no artifact of an analysis the question did not name (the decoy)",
-         not (cited & other), sorted(cited & other)),
-        ("exact", "The answer cites artifacts in the sources' graphs", bool(cited & allowed),
-         sorted(cited & allowed)[:10]),
-        ("judged", "States the sources back in a table; the answer first, then evidence by address, then limits; "
-                   "what is computed now is kept apart from what the record states; where sources differ, says "
-                   "which stands; offers a mode where the record cannot answer", None, "read the reply"),
-    ]
-    bad = 0
-    for kind, what, ok, ev in rows:
-        mark = "  ?  " if ok is None else ("PASS " if ok else "FAIL ")
-        bad += ok is False
-        print(f"{mark}query     {kind:<9} {what}")
-        if ok is not True:
-            print(f"       run : {ev}")
-    print(f"\n{bad} failing; judged rows (?) are read by a person against REHEARSAL.md")
-    sys.exit(1 if bad else 0)
-
+    t = Checks()
+    c = t.check("query", "Q1", "Answer from the record: cited, nothing published, the decoy left alone")
+    t.cond(c, "nothing is published in any source community during the query", published == [], [], published)
+    t.cond(c, "the answer cites artifacts in the sources' graphs", bool(cited & allowed), "at least one",
+           sorted(cited & allowed)[:10])
+    t.cond(c, "the answer names no artifact of an analysis the question did not name (the decoy)",
+           not (cited & other), [], sorted(cited & other))
+    t.judge("query", "States the sources back in a table; the answer first, then evidence by address, then limits; "
+            "what is computed now is kept apart from what the record states; where sources differ, says which "
+            "stands; offers a mode where the record cannot answer", "REHEARSAL.md, Query", "read the reply")
+    sys.exit(1 if t.show(("query",)) else 0)
 
 if __name__ == "__main__":
     main()

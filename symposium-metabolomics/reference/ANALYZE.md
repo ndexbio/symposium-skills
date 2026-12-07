@@ -1640,12 +1640,12 @@ Label unfiltered results as **"unfiltered table"** in every table and figure. Re
 
 Show how many features are detected in how many samples, and how much of each detection tier has MS/MS spectra and library matches. This answers the question: **of the features seen in more than 1% of samples, and of those seen in more than 50% of samples, what share has MS/MS and what share has a library match?**
 
-This is a descriptive technical summary. It removes no feature and recommends no threshold. It is **on by default for every run** and is mentioned in the first decision breakdown (together with [Parallel Unfiltered Table](#13a-parallel-unfiltered-table)). The user may switch it off; record that in the decision record.
+This is a descriptive technical summary. It removes no feature and recommends no threshold. It is **on by default for every run** and is mentioned in the first decision breakdown (together with [Parallel Unfiltered Table](#13a-parallel-unfiltered-table)), with the samples it counts: their population, their visits and their number (Samples counted, below). The user may switch it off; record that in the decision record.
 
 ## 13B.1 Definitions
 
 * **Feature universe:** the **unfiltered** feature table (every feature in the quantification table, before any feature-removal filter). State the number of features and name the file. If feature merges were approved ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)), state whether the count is before or after the merge and give both feature numbers.  
-* **Samples counted:** the biological samples of the primary comparison only (for example HC and PT): where one population is primary and another descriptive, the primary population's samples alone. Exclude blanks, pooled QCs and other controls. State the number of samples and, if groups exist, the number per group.  
+* **Samples counted:** the biological samples of the primary comparison only (for example HC and PT): where one population is primary and another descriptive, the primary population's samples alone; where the study follows subjects over time, every visit of the primary population. Exclude blanks, pooled QCs and other controls. State the number of samples and, if groups exist, the number per group.  
 * **Detected:** peak area above zero in that sample. Zeros encode "not detected" in EB tables; say so in the report. State whether gap-filled areas are counted as detected (the delivered table includes gap-filled areas; `gap_fill_report.tsv` marks which values were filled). If gap-fill is on, add a one-line check using the `was_detected` flag, or say it was not run.  
 * **Detection rate:** detected samples divided by samples counted (as a percentage).  
 * **MS/MS feature:** `has_ms2` is true in the quantification table (a consensus MS/MS spectrum exists).  

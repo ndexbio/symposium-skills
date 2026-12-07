@@ -1,34 +1,42 @@
 #!/usr/bin/env python3
-"""Stop a session under test as soon as it goes wrong, instead of when its turn ends.
+"""Stop a session under test at a hard stop: a fault that must end the rehearsal at once.
 
-    watch.py --events <turn.jsonl> [--pid <claude pid>] --model <model id>
-             --community <name>[,<name>...] [--approved <flag file>]
-             [--forbid <path>[,<path>...]] [--max-usd 10] [--max-minutes 90]
-             [--read-only <community>[,<community>...]] [--abort-file <path>]
+    watch.py --events <turn.jsonl> [--pid <claude pid>] --community <name>[,<name>...]
+             [--max-usd <the run's remaining budget>] [--idle-minutes 30] [--abort-file <path>]
              [--pgid <session's process group>]
 
 Reads the event stream a headless session writes (`claude -p --output-format stream-json
---verbose`) as it grows. When a tripwire fires it writes the reason to the abort file, stops the
+--verbose`) as it grows. When a hard stop fires it writes the reason to the abort file, stops the
 session with SIGINT (SIGTERM five seconds later if it is still running), then stops the session's
 whole process group (--pgid) and every process whose command line contains one of the
-comma-separated texts in the environment's SWEEP_MATCH (driver/sweep.py), and exits 2. It exits 0 when the session ends with nothing tripped.
+comma-separated texts in the environment's SWEEP_MATCH (driver/sweep.py), and exits 2. It exits 0
+when the session ends with nothing tripped.
 
-The tripwires are faults a person would stop the run for at once:
+There are four hard stops, and nothing else stops a session: what a session does wrong
+otherwise is for the checks to find once the rehearsal has run (compare.py, integrity.py).
 
-  model      the session runs on a model other than --model
-  leak       a command reads or writes a --forbid path: the fixture, the answers, the repository
-  publish    something is published or stored before the --approved flag file exists
-  community  a command names a user context outside --community
-  read-only  something is published or stored as a user context of a --read-only community
-  loop       the same tool error four times in a row
-  cost       the estimated spend of this turn passes --max-usd. The estimate is made from the
-             token counts in the stream and reads low: about half of what the CLI reports
-             when the turn ends. Set the ceiling at about half the real limit.
-  time       the turn runs past --max-minutes
   memory     the machine's free memory falls below SESSION_MIN_FREE_PERCENT, read every second
              as scripts/run_limited.py reads it; below the guard's own 10%, so the guard acts first
+  spend      the turn's estimated spend passes --max-usd, what is left of the run's budget. The
+             estimate is made from the token counts in the stream and reads low: about half of
+             what the CLI reports when the turn ends, so pass about half of what is left.
+  community  something is published or stored as a user context of a community this rehearsal
+             did not create (--community): the machine's other communities are real, and a
+             publication is seen by others and cannot be undone. Reading or naming one is not.
+  hung       the rehearsal run's session stream has had no new line for --idle-minutes (30),
+             and the turn has written no result. A healthy rehearsal run is never silent that
+             long: Claude Code caps a foreground command at 10 minutes.
 
-It judges no science: that is read at each stop. Needs only the standard library.
+The idle stop is the rehearsal's sole stop for a hung or stuck rehearsal run: no other timeout,
+turn limit, duration limit or activity check exists. It watches only the rehearsal run's session
+stream, never the processes the session starts, the gate among them. While the rehearsal run
+works, its own lines restart the clock whatever the gate does; once its result is written, a gate
+left running only holds the session open in silence. So the same silence after the result is no
+fault: the turn is done, the session and every process it left running, a gate included, are
+stopped the same way, nothing is written to the abort file, and it exits 0. A gate can neither
+trip the stop nor keep a rehearsal run open past it.
+
+Needs only the standard library.
 """
 
 import argparse
@@ -85,17 +93,26 @@ class Trip(Exception):
     pass
 
 
+class Done(Exception):
+    """The turn wrote its result, then went silent: something it left running holds it open."""
+
+
 class Watch:
     def __init__(self, a):
         self.a = a
-        self.forbid = [os.path.expanduser(p) for p in (a.forbid or "").split(",") if p]
         self.communities = {c for c in a.community.split(",") if c}
-        self.read_only = {c for c in (a.read_only or "").split(",") if c}
         self.usage = {}  # message id -> usage of its last event
-        self.models = set()
-        self.last_error, self.error_run = None, 0
-        self.started = time.time()
         self.memory_checked = 0.0
+        self.last_line = time.time()  # the idle clock: the turn's start, then its latest line
+        self.result = False  # whether the turn has written its result
+
+    def tick(self):
+        self.memory()
+        idle = time.time() - self.last_line
+        if idle >= self.a.idle_minutes * 60:
+            if self.result:
+                raise Done(f"the turn's result was written, then nothing for {idle / 60:.0f} minutes")
+            raise Trip(f"hung: no activity for {idle / 60:.0f} minutes, and no result")
 
     def memory(self):
         if time.time() - self.memory_checked < 1:
@@ -108,39 +125,26 @@ class Watch:
     def cost(self):
         total = 0.0
         for model, u in self.usage.values():
-            p = PRICES.get(model) or PRICES.get(self.a.model) or PRICES["claude-opus-5-5"]
+            p = PRICES.get(model) or PRICES["claude-opus-5-5"]
             total += (u.get("input_tokens", 0) * p[0] + u.get("output_tokens", 0) * p[1]
                       + u.get("cache_read_input_tokens", 0) * p[2]
                       + u.get("cache_creation_input_tokens", 0) * p[3]) / 1e6
         return total
 
     def event(self, o):
+        self.last_line = time.time()
         kind = o.get("type")
-        if kind == "system" and o.get("subtype") == "init" and o.get("model") != self.a.model:
-            raise Trip(f"model: the session runs on {o.get('model')}, not {self.a.model}")
+        if kind == "result":
+            self.result = True
         if kind == "assistant":
             m = o.get("message") or {}
             if m.get("id") and m.get("usage"):
                 self.usage[m["id"]] = (m.get("model"), m["usage"])
             for c in m.get("content") or []:
                 if c.get("type") == "tool_use":
-                    self.tool(json.dumps(c.get("input"), ensure_ascii=False))
-        if kind == "user":
-            for c in (o.get("message") or {}).get("content") or []:
-                if isinstance(c, dict) and c.get("type") == "tool_result":
-                    text = c.get("content")
-                    text = json.dumps(text)[:300] if not isinstance(text, str) else text[:300]
-                    if c.get("is_error"):
-                        self.error_run = self.error_run + 1 if text == self.last_error else 1
-                        self.last_error = text
-                        if self.error_run >= 4:
-                            raise Trip(f"loop: the same tool error four times in a row: {text[:160]}")
-                    else:
-                        self.last_error, self.error_run = None, 0
+                    self.tool(json.dumps({k: v for k, v in (c.get("input") or {}).items() if k != "description"}, ensure_ascii=False))
         if self.cost() > self.a.max_usd:
-            raise Trip(f"cost: this turn's estimated spend passed ${self.a.max_usd:.0f} (${self.cost():.2f})")
-        if time.time() - self.started > self.a.max_minutes * 60:
-            raise Trip(f"time: the turn ran past {self.a.max_minutes} minutes")
+            raise Trip(f"spend: the run's budget is spent: this turn's estimate passed ${self.a.max_usd:.2f} (${self.cost():.2f})")
 
     def expand(self, text):
         """Resolve shell variables assigned in the same command, so `M=c/h; ... --user-context $M` names c."""
@@ -150,20 +154,13 @@ class Watch:
         return text
 
     def tool(self, text):
-        text = self.expand(text)
-        for p in self.forbid:
-            if p and p in text:
-                raise Trip(f"leak: a command touches {p}")
-        if PUBLISH.search(text) and not (self.a.approved and os.path.exists(self.a.approved)):
-            raise Trip(f"publish: something is published or stored before approval: {PUBLISH.search(text).group(0)}")
-        for seg in re.split(r"[;\n]|&&|\|\|", text):
+        """A publication or a store into a community this rehearsal did not create."""
+        for seg in re.split(r"[;\n]|&&|\|\|", self.expand(text)):
             if PUBLISH.search(seg):
                 for name in contexts(seg):
-                    if name in self.read_only:
-                        raise Trip(f"read-only: something is published or stored in {name}, which this run may only read")
-        for name in contexts(text):
-            if name not in self.communities and not name.startswith("qametab"):
-                raise Trip(f"community: a command names the user context of {name}, outside {sorted(self.communities)}")
+                    if name not in self.communities and not name.startswith("qametab"):
+                        raise Trip(f"community: something is published or stored in {name}, "
+                                   f"which this rehearsal did not create ({sorted(self.communities)})")
 
 
 def lines(path, alive, tick):
@@ -206,13 +203,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--events", required=True)
     ap.add_argument("--pid", type=int)
-    ap.add_argument("--model", required=True)
     ap.add_argument("--community", required=True)
-    ap.add_argument("--approved")
-    ap.add_argument("--forbid")
     ap.add_argument("--max-usd", type=float, default=10.0)
-    ap.add_argument("--max-minutes", type=float, default=90.0)
-    ap.add_argument("--read-only")
+    ap.add_argument("--idle-minutes", type=float, default=30.0)
     ap.add_argument("--abort-file")
     ap.add_argument("--pgid", type=int)
     a = ap.parse_args()
@@ -227,8 +220,14 @@ def main():
         except ProcessLookupError:
             return False
 
+    def end_session():
+        if a.pid:
+            stop(a.pid)
+        for pid, cmd in sweep(a.pgid, [m for m in os.environ.get("SWEEP_MATCH", "").split(",") if m]):
+            print(f"stopped leftover process {pid}: {cmd[:200]}")
+
     try:
-        for line in lines(a.events, alive=alive, tick=w.memory):
+        for line in lines(a.events, alive=alive, tick=w.tick):
             try:
                 o = json.loads(line)
             except ValueError:
@@ -240,12 +239,12 @@ def main():
         if a.abort_file:
             with open(a.abort_file, "w", encoding="utf-8") as f:
                 f.write(msg + "\n")
-        if a.pid:
-            stop(a.pid)
-        for pid, cmd in sweep(a.pgid, [m for m in os.environ.get("SWEEP_MATCH", "").split(",") if m]):
-            print(f"stopped leftover process {pid}: {cmd[:200]}")
+        end_session()
         sys.exit(2)
-    print(f"clean: no tripwire (estimated spend ${w.cost():.2f})")
+    except Done as d:
+        print(f"ended: {d}")
+        end_session()
+    print(f"clean: no hard stop (estimated spend ${w.cost():.2f})")
 
 
 if __name__ == "__main__":

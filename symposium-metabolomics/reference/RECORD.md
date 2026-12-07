@@ -136,7 +136,7 @@ A finding carries one hypothesis of the run's hypothesis record ([INTERPRET.md, 
 |---|---|
 | the hypothesis, with its scope | the primary Assertion's `claim` and `scope` |
 | its evidence state (PROPOSED, SUPPORTED_STATISTICALLY, UNTESTED, CONTRADICTED), evidence tier and tag | the properties `evidence_state`, `evidence_tier` and `tag` |
-| the patterns it draws on | the property `patterns`: their `pattern_id`s in `data_pattern_scan` |
+| the patterns it draws on | the property `patterns`: their `pattern_id`s in `data_pattern_scan`, at least one; an assessment names each pattern it checks |
 | each piece of evidence, supporting or contradicting | a Ground citing the table, pointer or source that holds it, its rationale saying what it shows and which way |
 | a literature source | a Ground citing the ScientificPublication, its rationale saying whether it supports or contradicts and whether full text or a summary was read |
 | each alternative explanation | an Assumption that it does not explain the pattern, its rationale saying how far the data rule it out |

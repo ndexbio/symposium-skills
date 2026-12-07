@@ -55,21 +55,46 @@ frontmatter, as `metadata.version`. The repository's
   item. `make test` runs its tests (`tests/test_closing.py`).
 - **The rehearsal checks against what the user did, not what the session recorded.** Publish timing
   compares the record with the time the user first said "Approve and publish", which `drive.sh`
-  records once; the closing message is compared line for line with `closing.py`'s output.
+  records once.
   `answers.md` states the baseline as the month-0 samples, no covariates in either model, no
   isotope or in-source-fragment filter, and the add-back as the flagged features the prevalence
-  filter alone removed; each answer makes sense without its row's label. It confirms that the
-  paper this cohort was published in is the study's own publication. The literature row requires
-  that paper; whether the BilR paper is cited is judged. A pointer's source is read from its link
-  back, and a copy of rows of a table the source holds as a property matches. The query prompts
-  name their communities as Symposium communities.
-- **A failed check no longer stops the rehearsal.** `check_analyze`, `check_interpret`,
-  `check_shared` and the two queries' checks each record their failing rows, and the steps after
-  them run; the summary lists every failing row by check, and the rehearsal ends FAILED. A session
-  that fails, or reaches its turn limit, still stops it.
-- **The rehearsal ends a session held open only by a `gate --watch`.** `rehearsal/driver/held.py`
-  leaves alone a session waiting on any other command it started, such as a long model fit, and
-  `make test` runs its tests (`rehearsal/driver/test_held.py`).
+  filter alone removed; each answer makes sense without its row's label and names no other row's. It confirms that the
+  paper this cohort was published in is the study's own publication. A pointer's source is read
+  from its link back. The query prompts name their communities as Symposium communities.
+- **The detection-rate table states the samples it counts.** The first decision breakdown names
+  their population, visits and number; a study followed over time counts every visit of the
+  primary population (ANALYZE.md, "Detection-Rate Bins and MS/MS Match Rate").
+- **Interpret searches for the study's own publications first.** The Phase 1 scan does it before
+  any other literature search, and its output names what was found or the searches run.
+- **Every finding names at least one pattern.** An assessment names each pattern it checks
+  (RECORD.md, "A finding").
+- **`run.json` names each file the user supplied by its full path**, so a later step reads it
+  from there, whatever folder it runs in.
+- **Approving the draft takes in what the user says with the approval.** Changes and decisions
+  given with it go into the draft before anything leaves the machine (REPORT.md, "The order").
+- **The closing message is the run's last.** Before it, the run stops the gate and anything else
+  it started in the background (REPORT.md, "The order").
+- **The rehearsal checks what each mode produces at its milestones, and lets a session reach it
+  its own way.** About forty literal rows are now a few milestone checks (REHEARSAL.md, "3. The
+  expectations"): A1–A5 for analyze, S1 for analyze started again, I1–I6 for each interpretation,
+  Q1 for each query and G1 for the whole rehearsal, each PASS, FAIL or NOT FOUND. Every comparison
+  is logical: texts in canonical form, numbers as numbers, tables found by their columns wherever
+  they are stored, detection bins by their bounds; a value the extractor cannot find is NOT FOUND,
+  never zero. I6 asks a separate agent, by meaning, whether the gold run's six central
+  conclusions are reached (`rehearsal/judge.py`). The mode lines, run-state and goal-chooser rows
+  are gone, as are the turn limits.
+- **Only a hard stop ends a rehearsal early.** `rehearsal/watch.py` stops a session for low
+  memory, for a run that has spent its budget (about twice its estimate), for publishing into
+  a community the rehearsal did not create, or for a rehearsal run hung: its session's stream
+  silent for 30 minutes with no result. That idle stop is the sole stop for a hung or stuck
+  rehearsal run, and watches the session's stream only, never the gate it runs; silent that long
+  after its result, the turn just ends, and what it left running, a gate included, is stopped;
+  whether a session touched the repository or ran on
+  another model is the integrity check, G1 (`rehearsal/integrity.py`). Checks never stop the
+  rehearsal; a step whose prerequisite was not produced is NOT REACHED, and every other step runs.
+  It ends with every check's result and one verdict line (`rehearsal/verdict.py`): passed only
+  where every check passed, or failed with the root cause a separate agent sees, to fix first
+  before running it again.
 - **`make test` makes its own Python environment.** It builds `.venv/` from
   `requirements.lock.txt` on first use, builds it again whenever the lock file changes, and runs
   every test on it; nothing is installed by hand first.
@@ -83,7 +108,7 @@ frontmatter, as `metadata.version`. The repository's
   throwaway communities on the local data server, printing each prompt it sends; each stop is
   relayed from `answers.md` by `answer.py`, a question it does not list marked `UNLISTED`. It
   cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions and their gates,
-  and ends with a summary, PASSED or FAILED, and the judged rows to read. It installs the QA folder
+  and ends with a summary of every check and the verdict. It installs the QA folder
   with `make deploy-local`. `drive.sh` copies the run folder after every turn; `fetch_files.py`
   fetches the files a record cites; the query prompts take their communities as placeholders.
 - **The skill's tests, in `tests/test_skill.py`, read only the skill's own files**, `SKILL.md` and
