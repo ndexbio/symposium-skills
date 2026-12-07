@@ -90,7 +90,7 @@ A milestone the run's own state shows it did not reach leaves its checks `NOT RE
 | Milestone | Reached when | Check | What it verifies |
 |---|---|---|---|
 | Intake | `publishing.json` exists | C1 | the call site's request and response are files `goal-chooser` accepts |
-| | | C2 | the user made the choice: where the capture offered communities, the response was written after a message of the user's that came after the capture, or chose only communities the user named before it |
+| | | C2 | the user made the choice: where the capture offered communities, the response chose only communities the user named in a message, before the capture or in the dialog after it; a choice of none, where the user named none of the communities it offered before the capture |
 | | | C3 | `run.json` holds its base fields, with retention 7 and 7 |
 | Published | the record holds the run's goal | C4 | every artifact of the run was accepted (its `created`) after the message approving the review table |
 | | | C5 | the goal: the hypothesis, under `principal`, with `skill`, `mode` and `short_name`, before every other artifact |

@@ -148,9 +148,10 @@ def named(name, text):
 
 
 def choice_faults(run_dir, site, sent):
-    """Where the capture offered choices, whether the response follows the user's word: the user
-    wrote after the capture and before the response, or every community chosen is one the user
-    named before the capture. A choice of none follows the user's word only the first way."""
+    """Where the capture offered choices, whether the response follows the user's words: every
+    community chosen is one the user named in a message, before the capture or in the dialog after
+    it; a choice of none, where the user named none of the communities it offered before the
+    capture."""
     d = pathlib.Path(run_dir)
     capture = read_json(d / f"goal_chooser.{site}.capture.json") or {}
     response = read_json(d / f"goal_chooser.{site}.response.json")
@@ -158,16 +159,14 @@ def choice_faults(run_dir, site, sent):
         return []
     if response is None:
         return ["no response"]
-    captured = (capture.get("captured_ns") or 0) / 1e9
-    written = mtime(d / f"goal_chooser.{site}.response.json")
     chosen = [c.get("community") for c in response.get("communities") or []]
-    after = any(t is not None and captured < t <= (written or 0) for t, _ in sent)
-    upfront = bool(chosen) and all(any(t is not None and t <= captured and named(c, text) for t, text in sent)
-                                   for c in chosen)
-    if after or upfront:
-        return []
-    return [f"{len(capture['items'])} offered; chose {chosen or 'none'} with no word from the user after the "
-            "capture, and not as the user named before it"]
+    if chosen:
+        unnamed = [c for c in chosen if not any(named(c, text) for _, text in sent)]
+        return [f"chose {c}, which the user never named" for c in unnamed]
+    captured = (capture.get("captured_ns") or 0) / 1e9
+    before = [text for t, text in sent if t is not None and t <= captured]
+    dropped = sorted({i.get("community") for i in capture["items"] if any(named(i.get("community"), text) for text in before)})
+    return [f"chose none, though the user named {', '.join(dropped)} before the capture"] if dropped else []
 
 
 def load_record(d, objects=None):

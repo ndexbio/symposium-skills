@@ -110,7 +110,7 @@ as sets. A milestone the run's own state shows it did not reach leaves its check
 |---|---|---|---|
 | Corpus published (corpus runs) | the corpus record holds a curation goal | E1 | the goal's graph holds a source |
 | Intake | `publishing.json` exists | E2 | each call site's request and response are files `goal-chooser` accepts; the corpus request names the corpus skill |
-| | | E3 | the user made the choices: where a capture offered communities, its response was written after a message of the user's that came after the capture, or chose only communities the user named before it; a choice of none, only the first way |
+| | | E3 | the user made the choices: where a capture offered communities, its response chose only communities the user named in a message, before the capture or in the dialog after it; a choice of none, where the user named none of the communities it offered before the capture |
 | | | E4 | `run.json` holds its base fields, with retention 14 and 21 |
 | Goal opened | the eval record holds the run's goal | E5 | every artifact of the run was accepted (its `created`) after the message approving the roster |
 | | | E6 | the goal: the hypothesis, by the Lead under `principal`, with `skill`, `mode`, `short_name` and `corpus_sources` the goals captured, before every other artifact |
