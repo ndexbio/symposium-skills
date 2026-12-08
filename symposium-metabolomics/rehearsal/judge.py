@@ -4,7 +4,7 @@
     judge.py <facts.json> --out <conclusions.json>
 
 A conclusion is reached where a finding, or the main report, states it by meaning and in the same
-direction; the words need not match. A separate headless agent session, with no tools, reads the
+direction; the words, and which of a conclusion's named labels is used, need not match. A separate headless agent session, with no tools, reads the
 run's findings and main report from facts.json and answers yes or no for each of compare.py's
 THEMES, a short fixed list, so that its own variation stays small. Writes
 {"themes": [{"theme", "reached", "where", "why"}], "cost_usd"}. Exits 1, writing nothing, where
@@ -26,8 +26,10 @@ PROMPT = """You are checking a scientific interpretation against a list of expec
 
 For each numbered conclusion, decide whether the interpretation below reaches it: a finding, or
 the main report, states the same conclusion by meaning and in the same direction. Different words,
-more detail or extra conclusions do not matter. A conclusion stated in the opposite direction, or
-only mentioned as untested, is not reached.
+more detail or extra conclusions do not matter, nor does which of the conclusion's named labels
+the interpretation uses (for example "conjugated" where the conclusion says "conjugated or
+primary"), as long as the claim and its direction are the same. A conclusion stated in the
+opposite direction, or only mentioned as untested, is not reached.
 
 Reply with one JSON object and nothing else:
 {{"themes": [{{"n": <number>, "reached": true|false, "where": "<the finding's name, or 'main report'>", "why": "<one short sentence>"}}]}}

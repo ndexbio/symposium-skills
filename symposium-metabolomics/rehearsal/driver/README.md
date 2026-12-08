@@ -40,8 +40,16 @@ machine-wide, as every skill built on it expects.
 
 ### What you need
 
-- an agent CLI that runs a skill headless and records its events; this driver supports Claude
-  Code (`claude`), whose event stream the watcher and the check scripts read;
+- Claude Code (`claude`), the only agent the rehearsal supports. Every session, the relay
+  (`answer.py`) and the judge (`judge.py`) run as `claude -p`, and everything that reads a run
+  reads Claude Code's headless event stream (`--output-format stream-json --verbose`): the
+  watcher's hard stops and its idle check, which relies on the stream's background-command events
+  (`background_tasks_changed`, `task_started`, `task_notification`), the integrity check and the
+  replies. The rehearsal needs that stream as it is: a Claude Code update that changes it can
+  break the rehearsal, and is fixed in the rehearsal's scripts;
+- the gate run with Symposium's standard command, `gate --watch` (`/symposium gate --watch`, the
+  skill's `main.py gate --watch`, or `gate.py --watch`): the idle check recognises a gate
+  watcher by that command only;
 - no run of your own in `~/.symposium-metabolomics`: the rehearsal cleans that folder;
 - the Symposium skill installed machine-wide (`make deploy-local` in the Symposium repository);
 - `symposium-metabolomics` **not** installed machine-wide;
@@ -157,7 +165,7 @@ COMMUNITY=qa_metab_lib_x ./drive.sh analyze-x 1 runs/p01.md
 | `COMMUNITY` | the communities the rehearsal created, comma-separated: publishing anywhere else is a hard stop |
 | `MODEL` | the model the session runs on; default `claude-sonnet-5-5` |
 | `MAX_USD` | what is left of the run's budget, as the watcher estimates spend (about half the real figure); `rehearse.sh` sets it before each turn |
-| `IDLE_MINUTES` | how long the rehearsal run's session stream may be silent, 30 by default: with no result yet the rehearsal run is hung, a hard stop; after its result its turn ends (below) |
+| `IDLE_MINUTES` | how long the rehearsal run's session may show no work while nothing could wake it, 30 by default: the rehearsal run is then hung, a hard stop (below) |
 | `QA` | the QA folder; default `~/dev/qa-metabolomics` |
 
 ## What a turn leaves
@@ -172,26 +180,38 @@ machine that made them; what a rehearsal reads from them is in `rehearsal/` as f
 
 ## The idle stop
 
-The watcher's idle stop is the rehearsal's sole stop for a hung or stuck rehearsal run; no other
-timeout, turn limit, duration limit or activity check exists. It watches only the event stream of
-the rehearsal run's session, restarting its clock on every line of the session's work, and never
-the processes the session starts, the gate among them. Work is any line but Claude Code's own
-notices (type `system`: its start, retries of a stalled API call, background-task notices), so a
-turn whose API calls keep stalling and retrying is hung too. The minutes are counted while the
-machine is awake, so a machine that sleeps never stops a session.
+The watcher's idle check is the rehearsal's sole stop for a hung or stuck rehearsal run; no other
+timeout, turn limit, duration limit or activity check exists. It decides from facts in the
+rehearsal run's session stream, not from a guess about silence:
 
-- **The stop:** the stream silent for 30 minutes (`IDLE_MINUTES`) while the rehearsal run's
-  session is alive. With no result yet, the rehearsal run is hung: a hard stop, and the rehearsal
-  ends with its summary and verdict. With its result written, its turn ends and the rehearsal
-  goes on. Either way the session and every process it left running, a gate included, are
-  stopped.
-- **The gate:** a rehearsal run that runs the gate as a background command keeps writing while it
-  works, so its own lines restart the clock whatever the gate does. Once its result is written, a
-  gate left running only holds the session open in silence, and the idle stop ends the turn and
-  stops the gate with it. A gate can neither trip the stop nor keep a rehearsal run open past it.
-- **Why 30 minutes:** a healthy rehearsal run is never silent that long; Claude Code caps a
-  foreground command at 10 minutes. Waiting on a background command, such as a model fit, is
-  silent, but it ends within that bound or is stuck.
+- **What wakes a session:** only one of its own background commands ending or being stopped.
+  Claude Code then writes a `task_notification`, and the session works again. Each background
+  command ends at the time limit the session set when it started it, or earlier; a foreground
+  command that outlasts Claude Code's foreground limit is moved into the background and counts
+  the same.
+- **What the watcher keeps:** the background commands still running (the latest
+  `background_tasks_changed`); each one's command text (`task_started`, its `tool_use_id`, that
+  tool call's `command`); which of them are gate watchers (Symposium's standard `gate --watch`,
+  never judged by the description the session wrote); whether the session is **waiting** (a
+  running command is not a gate watcher); and whether a **wake-up is pending** (a notice has
+  arrived since the session's latest work).
+- **Work** is any line but Claude Code's own notices (type `system`: its start, retries of a
+  stalled API call, background-task notices), so a turn whose API calls keep stalling and
+  retrying is hung too. The minutes are counted while the machine is awake, so a machine that
+  sleeps never stops a session.
+- **A. After the reply, the turn is done** where the session's latest work is its result, it
+  is not waiting, and no wake-up is pending. The session has 60 awake-seconds to exit by itself,
+  as it does within a second when nothing is running; after that the session and every process it
+  left running, a gate included, are stopped. Nothing is written to the abort file, and the
+  rehearsal goes on. The
+  pending wake-up covers the second or two between a background job finishing and the session
+  waking to use its result.
+- **B. Hung only when nothing can wake the session:** while it is waiting or a wake-up is
+  pending, the clock is held at zero, since the command's own time limit bounds the wait and its
+  notice wakes the session. Otherwise 30 minutes with no work (`IDLE_MINUTES`) while the session
+  is alive is hung: a hard stop, and the rehearsal ends with its summary and verdict.
+- **The gate** is never watched, only recognised: a gate left running after the reply holds the
+  session open but cannot wake it, so it never keeps a turn open, and never trips the stop.
 
 ## Memory, and processes left running
 

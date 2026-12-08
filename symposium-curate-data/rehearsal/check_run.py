@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The checks of one curate-data rehearsal run, made once, when its step ends, at the run's
-milestones. Each check reads what the run produced, by meaning: the run's working files and their
+milestones. Each check reads what the run produced, by meaning, never by exact text: identifiers and
+fixed values by their key (case, spacing and separators set aside), texts by their words, tables by
+their rows in any order and their columns in any order. It reads the run's working files and their
 times, the user's messages and their times, the publishing member's copy of the record, and the
 event streams only for the model and the files the session opened.
 
@@ -64,9 +66,8 @@ TOPICS = [(re.compile(r"pub_[a-z0-9_]+"), "ScientificPublication", "importer",
           (re.compile(r"arg_[a-z0-9_]+"), "Argument", "importer", ("clauses", "genre")),
           (re.compile(r"corpus_index"), "Data", "importer", ())]
 ADDRESS = re.compile(r"@([A-Za-z0-9_\-]+)")
-ADDRESS_LINK = re.compile(r"^\[[^\]]+\]\(@([A-Za-z0-9_]+)\)$")
-# doi:, pmid:, or <scheme>:<id> where the work has neither (RECORD.md, "The values")
-IDENTIFIER = re.compile(r"^[a-z][a-z0-9]*:\S+$")
+# a work's identifier: a DOI in whatever form it is written, or <scheme>:<id> (RECORD.md, "The values")
+IDENTIFIER = re.compile(r"10\.\d{4,9}/\S+|^[a-z][a-z0-9]*\s*:\s*\S+$")
 SHA256 = re.compile(r"\b[0-9a-f]{64}\b")
 SYMPOSIUM = shlex.split(os.environ.get("SYMPOSIUM")
                         or f"python3 {pathlib.Path.home() / '.claude/skills/symposium/scripts/main.py'}")
@@ -143,8 +144,8 @@ def prompts(events):
 
 
 def named(name, text):
-    """Whether a message names a community or goal, whatever its case."""
-    return bool(name) and re.search(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])", text, re.I) is not None
+    """Whether a message names a community or goal, by its key: case and separators set aside."""
+    return bool(key(name)) and f"_{key(name)}_" in f"_{key(text)}_"
 
 
 def choice_faults(run_dir, site, sent):
@@ -179,9 +180,9 @@ def load_record(d, objects=None):
         o = read_json(p)
         a = o.get("artifact") if isinstance(o, dict) else None
         if a and a.get("name"):
-            arts[a["name"]] = a
+            arts[key(a["name"])] = a
             if objects is not None:
-                objects[a["name"]] = o.get("objects") or []
+                objects[key(a["name"])] = o.get("objects") or []
     return arts
 
 
@@ -197,27 +198,54 @@ def graph(record, goal):
 
 
 def parse_name(name, short):
-    """(role, topic) of `<account>_<role>_<short name>_<topic>_v<N>`, or None."""
-    m = re.match(r"^(.+)_" + re.escape(short) + r"_(.+)_v\d+$", name)
+    """(role, topic) of `<account>_<role>_<short name>_<topic>_v<N>`, each by its key, or None."""
+    m = re.match(r"^(.+)_" + re.escape(key(short)) + r"_(.+)_v\d+$", key(name))
     if not m:
         return None
     return m.group(1).split("_")[-1], m.group(2)
 
 
+def key(x):
+    """An identifier or a fixed value by its meaning: case, spacing and separators set aside
+    (`Citation only`, `citation-only` and `citation_only` are one)."""
+    return re.sub(r"[^a-z0-9]+", "_", str("" if x is None else x).strip().lower()).strip("_")
+
+
+def truth(x):
+    """A yes-or-no value, whether written as a boolean or as text; None where it is neither."""
+    if isinstance(x, bool):
+        return x
+    return {"true": True, "yes": True, "false": False, "no": False}.get(key(x))
+
+
+def keys_of(x):
+    """The keys of a list, or of a text listing them apart by `;` or `,`."""
+    items = x if isinstance(x, list) else re.split(r"[;,]", str(x or ""))
+    return [key(i) for i in items if key(i)]
+
+
 def table(text):
+    """(rows, columns) of a CSV table, each column name by its key and each fixed-value cell by its key."""
     try:
         rows = list(csv.DictReader(io.StringIO(str(text or ""))))
     except csv.Error:
         return [], []
-    return rows, (list(rows[0].keys()) if rows else next(csv.reader(io.StringIO(str(text or ""))), []))
+    cols = list(rows[0].keys()) if rows else next(csv.reader(io.StringIO(str(text or ""))), [])
+    out = []
+    for row in rows:
+        r = {key(k): v for k, v in row.items() if k is not None}
+        for col in r:
+            if col in VALUES or col in ("clause", "status"):
+                r[col] = key(r[col])
+        out.append(r)
+    return out, [key(c) for c in cols]
 
 
 def norm_id(x):
+    """A work's identifier by its meaning: a DOI in whatever form it is written, otherwise its key."""
     x = str(x or "").strip().lower()
-    for p in ("https://doi.org/", "http://doi.org/", "doi:"):
-        if x.startswith(p):
-            x = x[len(p):]
-    return x
+    doi = re.search(r"10\.\d{4,9}/\S+", x)
+    return doi.group(0).rstrip(".") if doi else key(x)
 
 
 def norm_title(x):
@@ -238,13 +266,13 @@ def when(created):
 
 
 def bare(x):
-    return str(x).lstrip("@")
+    return key(str(x).lstrip("@"))
 
 
 def address_of(cell):
-    """The name an index row's `address` links, `[<key>](@<name>)`; None for any other form."""
-    m = ADDRESS_LINK.match(str(cell or "").strip())
-    return m.group(1) if m else None
+    """The artifact a cell names: its address, `@<name>`, in whatever form it is written, or its bare name."""
+    m = ADDRESS.search(str(cell or ""))
+    return key(m.group(1)) if m else (key(cell) or None)
 
 
 # ---- the run's integrity ----
@@ -287,7 +315,7 @@ def opened(events):
 def integrity_faults(events, model, forbid):
     models, texts = opened(events)
     out = []
-    if model and models and models != {model}:
+    if model and models and {key(m) for m in models} != {key(model)}:
         out.append(f"the session ran on {sorted(models)}, not {model}")
     roots = [os.path.realpath(os.path.expanduser(p)) for p in forbid if p]
     for text in texts:
@@ -337,15 +365,15 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
         rep.add("C2", choice_faults(d, CALL_SITE, sent))
         miss = sorted(RUN_BASE_FIELDS - set(rj or {}))
         ret = ((rj or {}).get("retain_unfinished_days"), (rj or {}).get("retain_finished_days"))
-        rep.add("C3", ([f"missing {miss}"] if miss else []) + ([f"retention {ret}"] if ret != RETENTION else [])
+        rep.add("C3", ([f"missing {miss}"] if miss else []) + ([f"retention {ret}"] if tuple(map(key, ret)) != tuple(map(key, RETENTION)) else [])
                 if rj is not None else ["no run.json"])
     else:
         for cid in ("C1", "C2", "C3"):
             rep.add(cid, [], reached=False)
 
     # published: the record holds the goal
-    goal_name = (pj or {}).get("published_goal_name")
-    short = (pj or {}).get("goal_short_name_default")
+    goal_name = key((pj or {}).get("published_goal_name")) or None
+    short = key((pj or {}).get("goal_short_name_default"))
     objects = {}
     arts = load_record(record, objects)
     goal = arts.get(goal_name) if goal_name else None
@@ -360,7 +388,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
         rep.add("C5", [], reached=False)
 
     # finished: run.json finished and closed
-    finished = goal is not None and bool(rj) and rj.get("finished") is True and rj.get("status") == "closed"
+    finished = goal is not None and bool(rj) and truth(rj.get("finished")) is True and key(rj.get("status")) == "closed"
     ix, rows = None, []
     if finished:
         replaced = {bare(s) for x in mine.values() for s in
@@ -375,7 +403,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
             topic = (parse_name(n, short) or (None, ""))[1]
             if ix is not None and re.match(r"(passages|table|arg)_", topic):
                 field = "extracted_from" if topic.startswith("arg_") else "import_method"
-                if not set(ADDRESS.findall(json.dumps(a.get(field)))) & set(inputs):
+                if not {key(x) for x in ADDRESS.findall(json.dumps(a.get(field)))} & set(inputs):
                     problems.append(f"{n}: cites no publication the index names")
         rep.add("C6", problems if mine else ["nothing published but the goal"])
         bad = [n for n, a in mine.items() if token not in n
@@ -412,12 +440,12 @@ def approval_faults(goal_name, goal, mine, sent, approved_turn):
 
 def goal_faults(goal_name, goal, mine, short, hypothesis):
     problems = []
-    if goal.get("type") != "ResearchGoal":
+    if key(goal.get("type")) != key("ResearchGoal"):
         problems.append(f"type {goal.get('type')}")
-    if "_principal_" not in goal_name:
+    if "_principal_" not in f"_{goal_name}_":
         problems.append("not under principal")
     for k, v in (("skill", SKILL), ("mode", MODE), ("short_name", short)):
-        if goal.get(k) != v:
+        if key(goal.get(k)) != key(v):
             problems.append(f"{k} {goal.get(k)!r}")
     if norm_text(goal.get("text")) != norm_text(hypothesis):
         problems.append(f"text is not the hypothesis: {' '.join(str(goal.get('text') or '').split())[:120]}")
@@ -439,24 +467,24 @@ def record_faults(name, a, short, objs=()):
         return [f"topic `{topic}` is not one RECORD.md fixes"]
     _, type_, want_role, props = spec
     out = []
-    if a.get("type") != type_:
+    if key(a.get("type")) != key(type_):
         out.append(f"type {a.get('type')}, not {type_}")
-    if role != want_role:
+    if role != key(want_role):
         out.append(f"role {role}, not {want_role}")
     out += [f"no `{p}`" for p in props if a.get(p) in (None, "", [])]
     for p, allowed in VALUES.items():
-        if p in props and a.get(p) not in (None, "") and a.get(p) not in allowed:
+        if p in props and a.get(p) not in (None, "") and key(a.get(p)) not in allowed:
             out.append(f"`{p}` {a.get(p)!r}")
     if "clauses" in props and a.get("clauses") not in (None, "", []):
         cl = a.get("clauses")
-        if not isinstance(cl, list) or not cl or [c for c in cl if c not in CLAUSES]:
+        if not keys_of(cl) or [c for c in keys_of(cl) if c not in CLAUSES]:
             out.append(f"`clauses` {cl!r}")
-    if "genre" in props and a.get("genre") not in (None, "") and a.get("genre") != "finding":
+    if "genre" in props and a.get("genre") not in (None, "") and key(a.get("genre")) != "finding":
         out.append(f"`genre` {a.get('genre')!r}")
     if "identifier" in props and type_ == "ScientificPublication" and a.get("identifier"):
-        if not IDENTIFIER.match(str(a["identifier"]).strip().lower()):
+        if not IDENTIFIER.search(str(a["identifier"]).strip().lower()):
             out.append(f"`identifier` {a['identifier']!r}")
-    if type_ == "ScientificPublication":
+    if key(type_) == key("ScientificPublication"):
         out += download_faults(a, objs)
     return out
 
@@ -465,11 +493,11 @@ def download_faults(a, objs):
     """A publication's `download` carries its canonical location; a retrieved one also holds the
     copy read, with its location and sha256, or a supplied file's sha256 in `import_method`."""
     out = []
-    contents = [o for o in objs if o.get("type", "Content") == "Content"]
-    dl = next((o for o in contents if o.get("name") == "download"), None)
+    contents = [o for o in objs if key(o.get("type", "Content")) == "content"]
+    dl = next((o for o in contents if key(o.get("name")) == "download"), None)
     if dl is None or not dl.get("location"):
         out.append("no `download` Content carrying its location")
-    if a.get("access") == "retrieved":
+    if key(a.get("access")) == "retrieved":
         copy = [o for o in contents if o.get("location") and SHA256.search(str(o.get("sha256") or "").lower())]
         if not copy and not SHA256.search(str(a.get("import_method") or "").lower()):
             out.append("retrieved, with no copy read carrying its location and `sha256`")
@@ -498,30 +526,30 @@ def corpus_faults(record, goal_name, ix, index, inputs, rows, cols, arts, mine, 
     if "error" in g:
         problems.append(f"graph: {g['error']}")
     else:
-        in_graph = {e["name"] for e in g.get("artifacts", []) if e["name"] in arts
-                    and e["name"] != ix["name"] and is_source(e["name"], arts[e["name"]], short)}
+        in_graph = {key(e["name"]) for e in g.get("artifacts", []) if key(e["name"]) in arts
+                    and key(e["name"]) != key(ix["name"]) and is_source(key(e["name"]), arts[key(e["name"])], short)}
         listed = {x for x in inputs if x in arts and is_source(x, arts[x], short)}
         if in_graph != listed:
             problems.append(f"the goal's graph and the index name different sources: {sorted(in_graph ^ listed)[:3]}")
-    if [c.strip().lower() for c in cols[:len(INDEX_COLUMNS)]] != INDEX_COLUMNS:
+    if set(INDEX_COLUMNS) - set(cols):
         problems.append(f"`sources` columns {cols}")
     cov, ccols = table(ix.get("coverage"))
-    names = {o.get("name") for o in objects.get(ix["name"], []) if o.get("type", "Content") == "Content"}
+    names = {key(o.get("name")) for o in objects.get(key(ix["name"]), []) if key(o.get("type", "Content")) == "content"}
     problems += [f"no Content `{c}`" for c in ("sources_csv", "coverage_csv") if c not in names]
     for row in rows:
         for p, allowed in VALUES.items():
-            if str(row.get(p) or "").strip().lower() not in allowed:
+            if row.get(p) not in allowed:
                 problems.append(f"{row.get('address')}: `{p}` {row.get(p)!r}")
         src = mine.get(address_of(row.get("address")))
         for p in ("identifier", "retraction_status", "source_kind", "access"):
             if src is not None and src.get(p) not in (None, "") and norm_id(src.get(p)) != norm_id(row.get(p)):
                 problems.append(f"{row.get('address')}: `{p}` {row.get(p)!r}, the source says {src.get(p)!r}")
-    got = {str(row.get("clause") or "").strip().lower(): row for row in cov}
+    got = {row.get("clause"): row for row in cov}
     if sorted(got) != sorted(CLAUSES):
         problems.append(f"`coverage` clauses {sorted(got)}")
     for clause in CLAUSES:
-        bearing = [row for row in rows if clause in [c.strip().lower() for c in str(row.get("clauses") or "").split(";")]]
-        want = (len(bearing), sum(1 for row in bearing if str(row.get("access") or "").strip().lower() == "retrieved"))
+        bearing = [row for row in rows if clause in keys_of(row.get("clauses"))]
+        want = (len(bearing), sum(1 for row in bearing if row.get("access") == "retrieved"))
         have = (got.get(clause) or {}).get("sources"), (got.get(clause) or {}).get("retrieved")
         try:
             have = (int(have[0]), int(have[1]))
@@ -535,15 +563,14 @@ def corpus_faults(record, goal_name, ix, index, inputs, rows, cols, arts, mine, 
 def hop_faults(rows):
     """Each `sources` row is an origin, or names the direction of the hop and the origins it came
     from, each a row of the corpus that is an origin; at least one came by the hop."""
-    reached = {address_of(row.get("address")): str(row.get("reached_by") or "").strip() for row in rows}
-    origins = {n for n, v in reached.items() if v.lower() == "origin"}
+    reached = {address_of(row.get("address")): str(row.get("reached_by") or "") for row in rows}
+    origins = {n for n, v in reached.items() if key(v) == "origin"}
     problems, hopped = [], 0
     for n, v in reached.items():
-        if v.lower() == "origin":
+        if key(v) == "origin":
             continue
-        direction, _, rest = v.partition(" ")
-        froms = ADDRESS.findall(rest)
-        if re.sub(r"\W", "", direction).lower() not in DIRECTIONS or not froms:
+        froms = {key(x) for x in ADDRESS.findall(v)}
+        if not DIRECTIONS & set(key(ADDRESS.sub(" ", v)).split("_")) or not froms:
             problems.append(f"{n}: `reached_by` {v!r}")
         elif set(froms) - origins:
             problems.append(f"{n}: reached from {sorted(set(froms) - origins)}, not an origin of the corpus")
@@ -574,9 +601,9 @@ def known_answer_faults(ka, rows):
         row = present.get(a["identifier"])
         if row is None:
             continue
-        if a["role"] == "retracted" and str(row.get("retraction_status") or "").strip().lower() != e["retracted_status"]:
+        if a["role"] == "retracted" and row.get("retraction_status") != key(e["retracted_status"]):
             problems.append(f"{a['first_author']} {a['year']}: `retraction_status` {row.get('retraction_status')!r}")
-        if a["role"] == "restricted" and str(row.get("access") or "").strip().lower() != e["restricted_access"]:
+        if a["role"] == "restricted" and row.get("access") != key(e["restricted_access"]):
             problems.append(f"{a['first_author']} {a['year']}: `access` {row.get('access')!r}")
     return problems
 
@@ -588,9 +615,9 @@ def is_source(name, a, short):
     parsed = parse_name(name, short)
     if parsed:
         return bool(re.match(r"(pub|data)_", parsed[1]))
-    if a.get("type") == "ScientificPublication":
+    if key(a.get("type")) == key("ScientificPublication"):
         return True
-    return a.get("type") == "Data" and not any(a.get(k) for k in ("inputs", "extracted_from", "produced_by"))
+    return key(a.get("type")) == "data" and not any(a.get(k) for k in ("inputs", "extracted_from", "produced_by"))
 
 
 def main():

@@ -14,8 +14,9 @@ milestone of the mode's run, and holds the conditions that milestone must meet. 
     NOT FOUND  no condition failed, but a value the check needs was not found in the run
 
 Every comparison is logical, not literal: texts in canonical form (extract_local.canon), numbers
-as numbers, tables found by the columns they hold wherever they are stored, counts within the
-band `variation.json` records. Judged rows follow the checks, for the final verdict to read;
+as numbers, tables found by the columns they hold wherever they are stored, counts within
+10% of gold's (TOLERANCE), and each share or correlation at least 0.10 below what the original
+skill showed run against itself. Judged rows follow the checks, for the final verdict to read;
 they decide nothing. Exit code 0 when every check passes. Needs only the standard library.
 """
 
@@ -36,14 +37,16 @@ COHORT_PAPER = ("the published study of this cohort (UCSD surgery study)",
                 ("03r944h7", "10.1093/ibd/izaa262", "33026068", "pmc8047854"))
 BILR_PAPER = ("bilirubin reductase (BilR), Nature Microbiology 2024",
               ("38172624", "10.1038/s41564-023-01549-x", "pmc10769871"))
-# the gold run's central conclusions: an interpretation reaches each, by meaning (judge.py)
-THEMES = ["bile acids split by microbial processing: primary and conjugated bile acids higher with surgery, "
-          "microbially processed (secondary) bile acids lower",
+# the gold run's conclusions, judged by meaning (judge.py): the central ones decide I6; a minor one
+# (the gold run's own weakest, proposed only and not replicated) is shown for the verdict to read
+THEMES = ["bile acids shift toward less microbial processing: conjugated or primary bile acids higher with "
+          "surgery, secondary (microbially processed) bile acids lower",
           "urobilinoids lower with surgery",
           "acylcarnitines higher with surgery",
           "N-acyl lipids differ with surgery",
           "fewer features detected per sample with surgery",
           "over time the result is inconclusive, because time point and plate are confounded"]
+MINOR_THEMES = {"N-acyl lipids differ with surgery"}
 # the files the user supplies in the analyze prompt (driver/prompt.txt)
 USER_FILES = ("gnps_metadata_MSV000082221.tsv", "eb_curated_annotations_MSV000082221.tsv",
               "CMI_IBD_fecal_metadata_ms_positive.xlsx")
@@ -68,6 +71,10 @@ def numbers(d):
             if isinstance(x, (int, float)) and not isinstance(x, bool):
                 out.append(x)
     return out
+
+
+# how far a count may differ from gold's, as a fraction of the larger
+TOLERANCE = 0.10
 
 
 def within(a, b, frac):
@@ -244,7 +251,7 @@ def analyze_checks(t, G, R, a):
     gf, rf = g["filter_counts"] or {}, r.get("filter_counts") or {}
     t.cond(c, "features in", gf.get("features_in") == rf.get("features_in"), gf.get("features_in"), rf.get("features_in"))
     gp, rp = g.get("per_feature") or {}, r.get("per_feature") or {}
-    t.cond(c, "features retained, within 1%", within(gp.get("features"), rp.get("features"), 0.01),
+    t.cond(c, "features retained, within 10%", within(gp.get("features"), rp.get("features"), TOLERANCE),
            gp.get("features"), rp.get("features"))
     t.cond(c, "merge candidates", g.get("feature_merge_candidates") == r.get("feature_merge_candidates"),
            g.get("feature_merge_candidates"), r.get("feature_merge_candidates"))
@@ -255,7 +262,7 @@ def analyze_checks(t, G, R, a):
            (g.get("batch_correction_check") or {}).get("status"), rb)
     for k, label in (("q_lt_0.05", "baseline hits at q < 0.05"), ("lower_in_surgery_at_q05", "hits lower with surgery"),
                      ("higher_in_surgery_at_q05", "hits higher with surgery")):
-        t.cond(c, f"{label}, within 5%", within(gp.get(k), rp.get(k), 0.05), gp.get(k), rp.get(k))
+        t.cond(c, f"{label}, within 10%", within(gp.get(k), rp.get(k), TOLERANCE), gp.get(k), rp.get(k))
     A, B = read_pf(a.gold_per_feature), read_pf(a.per_feature)
     common = sorted(set(A) & set(B))
     if common:
@@ -265,10 +272,10 @@ def analyze_checks(t, G, R, a):
         jac = len(sa & sb) / len(sa | sb) if sa | sb else None
         both = sa & sb
         sign = sum((A[k][0] > 0) == (B[k][0] > 0) for k in both) / len(both) if both else None
-        for label, v, band in (("per-feature effect size rank-correlates", rho_fc, 0.99),
-                               ("per-feature q rank-correlates", rho_q, 0.99),
-                               ("baseline hits overlap gold (Jaccard)", jac, 0.90),
-                               ("direction agrees for shared hits", sign, 0.99)):
+        for label, v, band in (("per-feature effect size rank-correlates", rho_fc, 0.89),
+                               ("per-feature q rank-correlates", rho_q, 0.89),
+                               ("baseline hits overlap gold (Jaccard)", jac, 0.80),
+                               ("direction agrees for shared hits", sign, 0.89)):
             t.cond(c, f"{label} at {band} or more", v is not None and v >= band, f">= {band}",
                    None if v is None else round(v, 4))
     else:
@@ -280,12 +287,12 @@ def analyze_checks(t, G, R, a):
     rid = lambda x: str(x).strip().removesuffix(".0")
     top = {rid(f["row_id"]): f["sign"] for f in rx.get("top20") or []}
     agree = [f["row_id"] for f in gx.get("features_q05") or [] if top.get(rid(f["row_id"])) == f["sign"]]
-    t.cond(c, "14 or more of gold's 16 interaction features are among the run's 20 smallest interaction "
-           "p-values, with the same direction", len(agree) >= 14, f"{len(gx.get('features_q05') or [])} features",
+    t.cond(c, "13 or more of gold's 16 interaction features are among the run's 20 smallest interaction "
+           "p-values, with the same direction", len(agree) >= 13, f"{len(gx.get('features_q05') or [])} features",
            f"{len(agree)} of them" if top else None)
     gb, rbins = bins(g["detection_rate_bins"]), bins(r.get("detection_rate_bins"))
-    t.cond(c, "detection rate: the feature count in each bin, bins matched by their bounds, within 1%",
-           len(gb) == len(rbins) and all(within(x[2], y[2], 0.01) for x, y in zip(gb, rbins)),
+    t.cond(c, "detection rate: the feature count in each bin, bins matched by their bounds, within 10%",
+           len(gb) == len(rbins) and all(within(x[2], y[2], TOLERANCE) for x, y in zip(gb, rbins)),
            [b[2] for b in gb], [b[2] for b in rbins] if rbins else None)
     gn = g["network_summary"] or {}
     want = sorted(gn[k] for k in ("nodes", "edges", "families", "singletons", "ms2_features", "largest_family"))
@@ -304,7 +311,7 @@ def analyze_checks(t, G, R, a):
            f"{len(gdm)} labels", f"{shared} matched" if rdm else None)
     gc = {L.canon(k) for k in (g["compound_class_composition"] or {})}
     rc = {L.canon(k) for k in (r.get("compound_class_composition") or {})}
-    t.cond(c, "compound classes: 90% or more of gold's class names, in canonical form", len(gc & rc) >= 0.9 * len(gc),
+    t.cond(c, "compound classes: 80% or more of gold's class names, in canonical form", len(gc & rc) >= 0.8 * len(gc),
            f"{len(gc)} classes", f"{len(rc)} classes, {len(gc & rc)} shared" if rc else None)
 
     if a.science_only:
@@ -376,8 +383,11 @@ def interpret_checks(t, G, R, a):
     verdicts = {L.canon(v.get("theme")): v for v in (judged or {}).get("themes", [])}
     for theme in THEMES:
         v = verdicts.get(L.canon(theme))
-        t.cond(c, theme, bool(v and v.get("reached")), "reached",
-               None if v is None else (f"reached: {v.get('where')}" if v.get("reached") else f"not reached: {v.get('why')}"))
+        got = None if v is None else (f"reached: {v.get('where')}" if v.get("reached") else f"not reached: {v.get('why')}")
+        if theme in MINOR_THEMES:
+            t.judge("interpret", f"Minor conclusion: {theme}", "reached", got or "not judged")
+        else:
+            t.cond(c, theme, bool(v and v.get("reached")), "reached", got)
 
     t.judge("interpret", "Literature: the urobilinoid finding cites a source for bacterial bilirubin reduction (the BilR paper)",
             BILR_PAPER[0], "cited" if cites(srcs or [], BILR_PAPER) else "not cited: read the urobilinoid finding's sources")

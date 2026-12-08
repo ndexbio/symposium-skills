@@ -23,21 +23,35 @@ otherwise is for the checks to find once the rehearsal has run (compare.py, inte
   community  something is published or stored as a user context of a community this rehearsal
              did not create (--community): the machine's other communities are real, and a
              publication is seen by others and cannot be undone. Reading or naming one is not.
-  hung       the rehearsal run's session stream has shown no work for --idle-minutes (30),
-             and the turn has written no result. Work is any line but Claude Code's own notices
-             (type `system`: its start, retries of a stalled API call, background-task notices),
-             so a turn whose API calls keep stalling and retrying is hung too. The minutes
-             are counted while the machine is awake: sleep never stops a session. A healthy rehearsal run is never silent that
-             long: Claude Code caps a foreground command at 10 minutes.
+  hung       the rehearsal run's session has shown no work for --idle-minutes (30) while
+             nothing could wake it: no background command it waits on is running and no wake-up
+             is pending (below). Work is any line but Claude Code's own notices (type `system`:
+             its start, retries of a stalled API call, background-task notices), so a turn whose
+             API calls keep stalling and retrying is hung too. The minutes are counted while the
+             machine is awake: sleep never stops a session.
 
-The idle stop is the rehearsal's sole stop for a hung or stuck rehearsal run: no other timeout,
-turn limit, duration limit or activity check exists. It watches only the rehearsal run's session
-stream, never the processes the session starts, the gate among them. While the rehearsal run
-works, its own lines restart the clock whatever the gate does; once its result is written, a gate
-left running only holds the session open in silence. So the same silence after the result is no
-fault: the turn is done, the session and every process it left running, a gate included, are
-stopped the same way, nothing is written to the abort file, and it exits 0. A gate can neither
-trip the stop nor keep a rehearsal run open past it.
+The idle check is the rehearsal's sole stop for a hung or stuck rehearsal run: no other timeout,
+turn limit, duration limit or activity check exists. It decides from facts in the session's own
+stream, which this rehearsal requires to be Claude Code's (`background_tasks_changed` lists the
+background commands still running, `task_started` links each to the tool call and so the command
+that started it, `task_notification` marks each ending). Only a background command ending wakes a
+headless session, and each one ends at its own time limit or earlier.
+
+  waiting    a running background command is not a gate watcher. A gate watcher is recognised
+             only by Symposium's standard command, `gate --watch` (`/symposium gate --watch`,
+             the skill's `main.py gate --watch`, or `gate.py --watch`), never by the description
+             the session wrote. The gate is never watched, only recognised.
+  pending    a background command's notice has arrived since the session's latest work: the
+             session is about to work again.
+
+  A  after the reply: where the session's latest work is its result, and it is neither waiting
+     nor has a wake-up pending, the turn is done. The session has 60 seconds (awake) to exit by
+     itself, as it does within a second when nothing is running; after that the session and every
+     process it left running, a gate included, are stopped. Nothing is written to the abort file,
+     and it exits 0.
+  B  otherwise: while the session is waiting or a wake-up is pending, the clock is held at zero;
+     a wait ends at its command's own time limit, and the notice wakes the session. Only with
+     nothing able to wake it do 30 minutes with no work trip the hung stop.
 
 Needs only the standard library.
 """
@@ -97,7 +111,14 @@ class Trip(Exception):
 
 
 class Done(Exception):
-    """The turn wrote its result, then went silent: something it left running holds it open."""
+    """The turn wrote its result and nothing can wake it, yet the session has not exited."""
+
+
+EXIT_SECONDS = 60  # a finished turn's time to exit by itself before it is stopped
+
+
+# Symposium's standard gate command, however the session spells its path
+GATE_WATCH = re.compile(r"(?:/symposium\s+gate|main\.py\s+gate|gate\.py)\b[^;&|\n]*?\s--watch\b")
 
 
 class Watch:
@@ -109,15 +130,33 @@ class Watch:
         # the idle clock: the turn's start, then its latest work; monotonic, so it pauses while the
         # machine sleeps
         self.last_line = time.monotonic()
-        self.result = False  # whether the turn has written its result
+        self.result = False  # whether the session's latest work is its result
+        self.running = []  # task ids of the background commands still running
+        self.task_call = {}  # task id -> the tool call that started it
+        self.call_command = {}  # tool call id -> its command text
+        self.pending = False  # a background command's notice has arrived since the latest work
+
+    def gate_watcher(self, task):
+        return bool(GATE_WATCH.search(self.expand(self.call_command.get(self.task_call.get(task), ""))))
+
+    def waiting(self):
+        """Whether a running background command, other than a gate watcher, will wake the session."""
+        return any(not self.gate_watcher(t) for t in self.running)
 
     def tick(self):
         self.memory()
+        if self.waiting() or self.pending:
+            self.last_line = time.monotonic()  # held at zero: the command's end wakes the session
+            return
         idle = time.monotonic() - self.last_line
+        if self.result:  # the turn is done: nothing running but a gate, no wake-up pending
+            if idle >= EXIT_SECONDS:
+                raise Done(f"the turn's result was written and nothing could wake it; the session "
+                           f"had not exited {idle:.0f} seconds later")
+            return
         if idle >= self.a.idle_minutes * 60:
-            if self.result:
-                raise Done(f"the turn's result was written, then nothing for {idle / 60:.0f} minutes")
-            raise Trip(f"hung: no work for {idle / 60:.0f} minutes, and no result")
+            raise Trip(f"hung: no work for {idle / 60:.0f} minutes, nothing running that could wake it, "
+                       "and no result")
 
     def memory(self):
         if time.time() - self.memory_checked < 1:
@@ -140,14 +179,22 @@ class Watch:
         kind = o.get("type")
         if kind != "system":  # Claude Code's own notices are not the session's work
             self.last_line = time.monotonic()
-        if kind == "result":
-            self.result = True
+            self.result = kind == "result"
+            self.pending = False
+        sub = o.get("subtype")
+        if sub == "task_started":
+            self.task_call[o.get("task_id")] = o.get("tool_use_id")
+        elif sub == "background_tasks_changed":
+            self.running = [t.get("task_id") for t in o.get("tasks") or []]
+        elif sub == "task_notification":
+            self.pending = True
         if kind == "assistant":
             m = o.get("message") or {}
             if m.get("id") and m.get("usage"):
                 self.usage[m["id"]] = (m.get("model"), m["usage"])
             for c in m.get("content") or []:
                 if c.get("type") == "tool_use":
+                    self.call_command[c.get("id")] = str((c.get("input") or {}).get("command") or "")
                     self.tool(json.dumps({k: v for k, v in (c.get("input") or {}).items() if k != "description"}, ensure_ascii=False))
         if self.cost() > self.a.max_usd:
             raise Trip(f"spend: the run's budget is spent: this turn's estimate passed ${self.a.max_usd:.2f} (${self.cost():.2f})")

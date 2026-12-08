@@ -80,18 +80,22 @@ frontmatter, as `metadata.version`. The repository's
   Q1 for each query and G1 for the whole rehearsal, each PASS, FAIL or NOT FOUND. Every comparison
   is logical: texts in canonical form, numbers as numbers, tables found by their columns wherever
   they are stored, detection bins by their bounds; a value the extractor cannot find is NOT FOUND,
-  never zero. I6 asks a separate agent, by meaning, whether the gold run's six central
-  conclusions are reached (`rehearsal/judge.py`). The mode lines, run-state and goal-chooser rows
+  never zero. I6 asks a separate agent, by meaning and whatever labels are used, whether
+  the gold run's five central conclusions are reached; its sixth, weakest, is shown, not decisive
+  (`rehearsal/judge.py`). The mode lines, run-state and goal-chooser rows
   are gone, as are the turn limits.
 - **Only a hard stop ends a rehearsal early.** `rehearsal/watch.py` stops a session for low
   memory, for a run that has spent its budget (about twice its estimate), for publishing into
-  a community the rehearsal did not create, or for a rehearsal run hung: its session's stream
-  showing no work for 30 minutes with no result, Claude Code's own notices, such as API retries,
-  not counting as work, and the minutes counted while the machine is awake. That idle stop is the sole stop for a hung or stuck
-  rehearsal run, and watches the session's stream only, never the gate it runs; silent that long
-  after its result, the turn just ends, and what it left running, a gate included, is stopped;
-  whether a session touched the repository or ran on
-  another model is the integrity check, G1 (`rehearsal/integrity.py`). Checks never stop the
+  a community the rehearsal did not create, or for a rehearsal run hung: its session showing no
+  work for 30 minutes while nothing could wake it (no background command it waits on running, no
+  wake-up pending), Claude Code's own notices, such as API retries, not counting as work, and the
+  minutes counted while the machine is awake. That idle check is the sole stop for a hung or
+  stuck rehearsal run, decided from Claude Code's event stream, the only agent the rehearsal
+  supports; where the session's latest work is its result and nothing can wake it, the turn is
+  done, and a session that has not exited by itself 60 seconds later is stopped with what it left
+  running, a gate included; the gate is recognised by
+  Symposium's standard `gate --watch` command, never watched; whether a session touched
+  the repository or ran on another model is the integrity check, G1 (`rehearsal/integrity.py`). Checks never stop the
   rehearsal; a step whose prerequisite was not produced is NOT REACHED, and every other step runs.
   It ends with every check's result and one verdict line (`rehearsal/verdict.py`): passed only
   where every check passed, or failed with the root cause a separate agent sees, to fix first

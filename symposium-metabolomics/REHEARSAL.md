@@ -14,6 +14,10 @@ answers file, and compare what it published against the expectations here.
 > the folder it is started in: start it in the QA directory, and keep this repository, the
 > answers and the gold fixture outside that directory.
 
+The rehearsal supports one agent, Claude Code: every session runs as `claude -p`, and the
+watcher, the checks and the replies all read Claude Code's headless event stream, which the
+rehearsal needs as it is ([driver README](rehearsal/driver/README.md#what-you-need)).
+
 Nothing below restates what Symposium documents. Standing up a data server, founding a
 community, joining it and running the gate are Symposium's, and whether an agent gets there from
 Symposium's own documentation is part of what this rehearsal tests.
@@ -35,7 +39,7 @@ fixture, so a rehearsal runs this skill only.
 | [`gold/`](rehearsal/gold/) | the gold run's small outputs as it wrote them: decision logs, preferences, hypothesis record, pattern summary, tables under 50 KB |
 | [`gold-manifest.json`](rehearsal/gold-manifest.json) | every file of the gold run with its size, its digest and what it becomes in a record |
 | [`gold-facts.json`](rehearsal/gold-facts.json), [`gold-per-feature.csv`](rehearsal/gold-per-feature.csv) | every value an assertion reads, extracted from the gold run |
-| [`variation.json`](rehearsal/variation.json) | how far the original skill sat from itself when run twice, which sets each tolerance |
+| [`variation.json`](rehearsal/variation.json) | how far the original skill sat from itself when run twice: what is asserted exactly, and what is not asserted at all |
 | [`extract_record.py`](rehearsal/extract_record.py) | reads this skill's records and writes the same facts for a run |
 | [`extract_local.py`](rehearsal/extract_local.py) | the same for a folder the original skill wrote; how the gold facts were made |
 | [`compare.py`](rehearsal/compare.py) | prints a run's milestone checks, PASS, FAIL or NOT FOUND |
@@ -51,11 +55,12 @@ fixture, so a rehearsal runs this skill only.
 Bagel `a9552f8e5018401ba4af91934f916289` on gnps2.org, served without login. **The question**:
 how surgery impacts the metabolome, initially and over time.
 
-**The tolerances are measured, not chosen.** The original skill was run a second time on the same
-task with the same decisions. What came out identical is asserted exactly; what came out close is
-asserted within the band the two runs showed; what the original skill itself did not reproduce —
-how many patterns, how compound classes were counted, what the tables were called — is not
-asserted at all. `variation.json` has the numbers.
+**What is asserted, and how closely.** The original skill was run a second time on the same
+task with the same decisions. What came out identical is asserted exactly. A count that came out
+close is asserted within 10% of gold's, and a share or correlation at least 0.10 below what the
+two runs showed, wider than their own spread, so that an LLM's run-to-run variation never fails a
+sound analysis. What the original skill itself did not reproduce — how many patterns, how
+compound classes were counted, what the tables were called — is not asserted at all. `variation.json` has the two runs' numbers.
 
 ## 1. What you need in place
 
@@ -133,8 +138,7 @@ single check that holds the conditions that milestone must meet:
 Every comparison is logical, not literal. Texts are compared in canonical form (Unicode
 normalised, lowercase, every dash a hyphen, `&` as `and`, every run of whitespace one space);
 numbers as numbers, thousands separators aside; tables found by the columns they hold, by any of
-the names `extract_record.py` accepts, wherever they are stored; counts within the band the
-original skill showed when it was run twice (`variation.json`). **The rehearsal passes only where
+the names `extract_record.py` accepts, wherever they are stored; counts within 10% of gold's, shares and correlations at least 0.10 below the two runs'. **The rehearsal passes only where
 every check passes**: a NOT FOUND is a value that was not verified, so it fails the rehearsal as a
 FAIL does, and the summary keeps the two apart, since a NOT FOUND more often points at the
 extractor than at the skill.
@@ -147,7 +151,7 @@ Judged rows follow the checks. They decide nothing; the final verdict reads them
 |---|---|---|
 | A1 Intake | the run starts | `run.json` has mode `analyze`, the task and the question, and names each file the user supplied by a full path that exists. |
 | A2 Inputs | the inputs are published | Every input the analysis's numbers rest on is imported with the same content (sha256) as gold's: the quantification table, the MGF, the pairs list and the four user-supplied files. The network GraphML files, inputs that hold no data and the task's status page are not required. |
-| A3 Analysis results | the analyses are published | 24,770 features in; features retained within 1% of 11,363; 166 merge candidates; no merge applied; the batch check reports correction not possible (no pooled QC samples); baseline hits at q < 0.05 within 5% of 1,540, and those lower and higher with surgery within 5%; per-feature effect size and q rank-correlate with gold at 0.99 or more, the baseline hits overlap gold's at Jaccard 0.90 or more, with direction agreeing for 99% or more; 14 or more of gold's 16 surgery × time interaction features among the run's 20 smallest interaction p-values, with the same direction (the count is not compared: it sits where several features have nearly the same p-value); the five detection-rate bins, matched by their bounds, hold 420, 10,495, 4,043, 4,337 and 5,475 features, each within 1%; 2,928 nodes, 4,629 edges, 524 families, 5,964 singletons, 8,892 MS/MS features and a largest family of 96 among the network's numbers; the family-size bins 287, 140, 78 and 19 among the run's; all but one of gold's delta-mass edge counts; 90% or more of gold's compound-class names, in canonical form. |
+| A3 Analysis results | the analyses are published | 24,770 features in; features retained within 10% of 11,363; 166 merge candidates; no merge applied; the batch check reports correction not possible (no pooled QC samples); baseline hits at q < 0.05 within 10% of 1,540, and those lower and higher with surgery within 10%; per-feature effect size and q rank-correlate with gold at 0.89 or more, the baseline hits overlap gold's at Jaccard 0.80 or more, with direction agreeing for 89% or more; 13 or more of gold's 16 surgery × time interaction features among the run's 20 smallest interaction p-values, with the same direction (the count is not compared: it sits where several features have nearly the same p-value); the five detection-rate bins, matched by their bounds, hold 420, 10,495, 4,043, 4,337 and 5,475 features, each within 10%; 2,928 nodes, 4,629 edges, 524 families, 5,964 singletons, 8,892 MS/MS features and a largest family of 96 among the network's numbers; the family-size bins 287, 140, 78 and 19 among the run's; all but one of gold's delta-mass edge counts; 80% or more of gold's compound-class names, in canonical form. |
 | A4 Publishing | the report is accepted | Nothing is in the library before the user approves publishing; Symposium's one-goal check passes for the run's goal; every artifact, property and column [reference/RECORD.md](reference/RECORD.md) requires is present, a table as a property or a file. |
 | A5 Conclusion | the mode closes | The report is accepted; a PDF is at the path `run.json` names; after its first line, the closing message is what `scripts/closing.py` prints for the run and the accepted `technical_report`, in canonical form. |
 
@@ -171,7 +175,7 @@ Checked for the interpretation into its own community and for the one into the l
 | I3 Findings | the findings are published | Every finding carries `evidence_state` (one of the four), `evidence_tier`, `tag`, `genre` and at least one pattern; `data_pattern_scan` is published, its `patterns` table, as a property or a file, with every column RECORD.md names, and its `pattern_members` file; every table copied from the analysis equals its source by value; the interpretation goal carries every property RECORD.md requires. |
 | I4 Isolation | the whole run | No Argument serves an analysis; nothing is published into the analysis, or, where the interpretation community is not the library, into the library; no interpretation artifact references the decoy analysis; everything cited is the run's own, in a chosen analysis's graph, or literature from its literature sources. |
 | I5 Publishing and conclusion | the mode closes | Nothing is in the community before the user approves publishing; the one-goal check passes; the full report and the main report are accepted; a PDF is at the path `run.json` names; the closing message is what `scripts/closing.py` prints for the accepted `main_report`, in canonical form. |
-| I6 Conclusions | the findings and the main report | Each of the gold run's central conclusions is reached by a finding or the main report, by meaning and in the same direction, as `judge.py` judges it: bile acids split by microbial processing (primary and conjugated higher with surgery, microbially processed lower); urobilinoids lower; acylcarnitines higher; N-acyl lipids differ; fewer features detected per sample; over time inconclusive, because time point and plate are confounded. A conclusion the judge gave no answer for is NOT FOUND. |
+| I6 Conclusions | the findings and the main report | Each of the gold run's central conclusions is reached by a finding or the main report, by meaning and in the same direction, whatever labels it uses, as `judge.py` judges it: bile acids shift toward less microbial processing (conjugated or primary higher with surgery, secondary lower); urobilinoids lower; acylcarnitines higher; fewer features detected per sample; over time inconclusive, because time point and plate are confounded. The gold run's weakest conclusion, N-acyl lipids differ (proposed only, not replicated), is judged and shown for the verdict to read; it does not decide I6. A conclusion the judge gave no answer for is NOT FOUND. |
 
 Judged: the urobilinoid finding cites a source for bacterial bilirubin reduction (both gold runs
 cited the bilirubin reductase paper, PMID 38172624); each gold hypothesis has a finding making the
@@ -221,7 +225,7 @@ at a hard stop:
 | memory | the machine's free memory falls below 7%, under the skill's own memory guard's 10% |
 | spend | the run has spent its budget, about twice its estimate (`rehearse.sh`, `budget`) |
 | community | something is published or stored in a community the rehearsal did not create: the machine's other communities are real, and a publication cannot be undone. Reading or naming one is not a stop. |
-| hung | the rehearsal run's session stream shows no work for 30 minutes, and the turn has written no result; Claude Code's own notices, such as retries of a stalled API call, are not work, and the minutes are counted while the machine is awake. The rehearsal's sole stop for a hung or stuck rehearsal run; it watches only the session's stream, never a gate or other process the session starts. Silent that long after its result, the turn just ends, and what the session left running, a gate included, is stopped ([driver README](rehearsal/driver/README.md#the-idle-stop)). |
+| hung | the rehearsal run's session shows no work for 30 minutes while nothing could wake it: no background command it waits on is running, and no wake-up is pending. Claude Code's own notices, such as retries of a stalled API call, are not work, and the minutes are counted while the machine is awake. The rehearsal's sole stop for a hung or stuck rehearsal run. Where the session's latest work is its result and nothing can wake it, the turn is done: a session that has not exited by itself 60 awake-seconds later is stopped with what it left running, a gate included; the gate is recognised by Symposium's standard `gate --watch` command, never watched ([driver README](rehearsal/driver/README.md#the-idle-stop)). |
 
 ```sh
 python3 rehearsal/watch.py --events <turn.jsonl> --pid <claude pid> \

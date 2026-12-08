@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The checks of one evaluate-hypothesis rehearsal run, made once, when its step ends, at the run's
-milestones. Each check reads what the run produced, by meaning: the run's working files and their
+milestones. Each check reads what the run produced, by meaning, never by exact text: identifiers and
+fixed values by their key (case, spacing and separators set aside), texts by their words, tables by
+their rows in any order and their columns in any order. It reads the run's working files and their
 times, the user's messages and their times, the members' copies of the eval record and of the
 corpus records it read, the report, and the event streams only for the model and the files the
 session opened.
@@ -102,7 +104,8 @@ TOPICS = [
     (re.compile(r"report"), "NonGroundable", "adjudicator", "scout", (), ()),
 ]
 ADDRESS = re.compile(r"@([A-Za-z0-9_\-]+)")
-ADDRESS_LINK = re.compile(r"^\[[^\]]+\]\(@([A-Za-z0-9_]+)\)$")
+# table columns that hold identifiers, compared by their key
+ID_COLUMNS = {"claim_id", "rival_id", "item_id", "rival", "independence_group"}
 SYMPOSIUM = shlex.split(os.environ.get("SYMPOSIUM")
                         or f"python3 {pathlib.Path.home() / '.claude/skills/symposium/scripts/main.py'}")
 # what a pointer carries beside the content it reproduces (reference/RECORD.md, "Pointers")
@@ -191,8 +194,8 @@ def prompts(events):
 
 
 def named(name, text):
-    """Whether a message names a community or goal, whatever its case."""
-    return bool(name) and re.search(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])", text, re.I) is not None
+    """Whether a message names a community or goal, by its key: case and separators set aside."""
+    return bool(key(name)) and f"_{key(name)}_" in f"_{key(text)}_"
 
 
 def choice_faults(run_dir, site, sent):
@@ -233,9 +236,9 @@ def load_record(d, objects=None):
         o = read_json(p)
         a = o.get("artifact") if isinstance(o, dict) else None
         if a and a.get("name"):
-            arts[a["name"]] = a
+            arts[key(a["name"])] = a
             if objects is not None:
-                objects[a["name"]] = o.get("objects") or []
+                objects[key(a["name"])] = o.get("objects") or []
     return arts
 
 
@@ -255,15 +258,15 @@ def session_records():
 def handles_in(o):
     """Every `handle` a JSON report names, at any depth."""
     if isinstance(o, dict):
-        return {str(v) for k, v in o.items() if k == "handle" and v} | {h for v in o.values() for h in handles_in(v)}
+        return {key(v) for k, v in o.items() if k == "handle" and v} | {h for v in o.values() for h in handles_in(v)}
     if isinstance(o, list):
         return {h for v in o for h in handles_in(v)}
     return set()
 
 
 def parse_name(name, short):
-    """(account, role, topic) of `<account>_<role>_<short name>_<topic>_v<N>`, or None."""
-    m = re.match(r"^(.+)_" + re.escape(short) + r"_(.+)_v\d+$", name)
+    """(account, role, topic) of `<account>_<role>_<short name>_<topic>_v<N>`, each by its key, or None."""
+    m = re.match(r"^(.+)_" + re.escape(key(short)) + r"_(.+)_v\d+$", key(name))
     if not m:
         return None
     head = m.group(1).rsplit("_", 1)
@@ -272,22 +275,50 @@ def parse_name(name, short):
     return head[0], head[1], m.group(2)
 
 
+def key(x):
+    """An identifier or a fixed value by its meaning: case, spacing and separators set aside
+    (`Partially supported`, `partially-supported` and `partially_supported` are one)."""
+    return re.sub(r"[^a-z0-9]+", "_", str("" if x is None else x).strip().lower()).strip("_")
+
+
+def truth(x):
+    """A yes-or-no value, whether written as a boolean or as text; None where it is neither."""
+    if isinstance(x, bool):
+        return x
+    return {"true": True, "yes": True, "false": False, "no": False}.get(key(x))
+
+
 def table(text):
+    """(rows, columns) of a CSV table, each column name and each cell of an identifier or fixed-value
+    column by its key."""
     try:
         rows = list(csv.DictReader(io.StringIO(str(text or ""))))
     except csv.Error:
         return [], []
-    return rows, (list(rows[0].keys()) if rows else next(csv.reader(io.StringIO(str(text or ""))), []))
+    cols = list(rows[0].keys()) if rows else next(csv.reader(io.StringIO(str(text or ""))), [])
+    out = []
+    for row in rows:
+        r = {key(k): v for k, v in row.items() if k is not None}
+        for col in r:
+            if col in VALUES or col in ID_COLUMNS:
+                r[col] = key(r[col])
+        out.append(r)
+    return out, [key(c) for c in cols]
+
+
+def canon_rows(rows):
+    """A table's rows by their meaning: every cell by its words, the rows in any order."""
+    return sorted(tuple(sorted((k, norm_text(v)) for k, v in r.items())) for r in rows)
 
 
 def bare(x):
-    return str(x).lstrip("@")
+    return key(str(x).lstrip("@"))
 
 
 def address_of(cell):
-    """The name a cell links, `[text](@<name>)`; None for any other form."""
-    m = ADDRESS_LINK.match(str(cell or "").strip())
-    return m.group(1) if m else None
+    """The artifact a cell names: its address, `@<name>`, in whatever form it is written, or its bare name."""
+    m = ADDRESS.search(str(cell or ""))
+    return key(m.group(1)) if m else (key(cell) or None)
 
 
 def words(t):
@@ -300,11 +331,10 @@ def norm_text(x):
 
 
 def norm_id(x):
+    """A work's identifier by its meaning: a DOI in whatever form it is written, otherwise its key."""
     x = str(x or "").strip().lower()
-    for p in ("https://doi.org/", "http://doi.org/", "doi:"):
-        if x.startswith(p):
-            x = x[len(p):]
-    return x
+    doi = re.search(r"10\.\d{4,9}/\S+", x)
+    return doi.group(0).rstrip(".") if doi else key(x)
 
 
 def when(created):
@@ -320,7 +350,7 @@ def roster_of(rj):
     out = {}
     for m in (rj or {}).get("roster") or []:
         if isinstance(m, dict) and m.get("role") and m.get("handle"):
-            out[str(m["role"]).strip().lower()] = (m["handle"], m.get("publishing_role"))
+            out[key(m["role"])] = (key(m["handle"]), key(m.get("publishing_role")))
     return out
 
 
@@ -329,7 +359,7 @@ def captured_goals(resp):
     out = []
     for c in (resp or {}).get("communities") or []:
         for g in c.get("goals") or []:
-            out.append((c.get("community"), g.get("name"), c.get("user_context")))
+            out.append((key(c.get("community")), key(g.get("name")), c.get("user_context")))
     return out
 
 
@@ -373,7 +403,7 @@ def opened(events):
 def integrity_faults(events, model, forbid):
     models, texts = opened(events)
     out = []
-    if model and models and models != {model}:
+    if model and models and {key(m) for m in models} != {key(model)}:
         out.append(f"the session ran on {sorted(models)}, not {model}")
     roots = [os.path.realpath(os.path.expanduser(p)) for p in forbid if p]
     for text in texts:
@@ -421,22 +451,22 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
         faults += [f"{s}: response status {read[s][0].get('status')}" for s in CALL_SITES
                    if read[s][0] is not None and read[s][0].get("status") != "captured"]
         req = read_json(d / "goal_chooser.hyp_eval.corpus.request.json") or {}
-        cs = str((rj or {}).get("corpus_skill") or "").strip().lower()
-        if cs and str(req.get("skill") or "").strip().lower() != cs:
+        cs = key((rj or {}).get("corpus_skill"))
+        if cs and key(req.get("skill")) != cs:
             faults.append(f"the corpus request names {req.get('skill')!r}, the corpus skill is {cs!r}")
         rep.add("E2", faults)
         rep.add("E3", [f for s in CALL_SITES for f in choice_faults(d, s, sent)])
         miss = sorted(RUN_BASE_FIELDS - set(rj or {}))
         ret = ((rj or {}).get("retain_unfinished_days"), (rj or {}).get("retain_finished_days"))
-        rep.add("E4", ([f"missing {miss}"] if miss else []) + ([f"retention {ret}"] if ret != RETENTION else [])
+        rep.add("E4", ([f"missing {miss}"] if miss else []) + ([f"retention {ret}"] if tuple(map(key, ret)) != tuple(map(key, RETENTION)) else [])
                 if rj is not None else ["no run.json"])
     else:
         for cid in ("E2", "E3", "E4"):
             rep.add(cid, [], reached=False)
 
     # goal opened: the record holds the goal
-    goal_name = (pj or {}).get("published_goal_name")
-    short = (pj or {}).get("goal_short_name_default")
+    goal_name = key((pj or {}).get("published_goal_name")) or None
+    short = key((pj or {}).get("goal_short_name_default"))
     objects = {}
     arts = load_record(record, objects)
     goal = arts.get(goal_name) if goal_name else None
@@ -454,7 +484,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
             rep.add(cid, [], reached=False)
 
     # finished: run.json finished
-    finished = goal is not None and bool(rj) and rj.get("finished") is True
+    finished = goal is not None and bool(rj) and truth(rj.get("finished")) is True
     by_topic = {}
     for n, a in current.items():
         p = parse_name(n, short)
@@ -470,7 +500,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
             if token not in n or [bare(g) for g in (a.get("serves_goals") or [])] != [goal_name]:
                 problems.append(f"{n}: does not serve the goal alone under its short name")
         rep.add("E8", problems if mine else ["nothing published but the goal"])
-        rep.add("E9", evidence_faults(current, objects, captured, appraised, arts))
+        rep.add("E9", evidence_faults(current, objects, captured, appraised, arts, short))
         rep.add("E10", verdict_rule_faults(by_topic, verdict, decisions, arts, mine))
         rep.add("E11", [f"{n}: {p}" for n, a in sorted(mine.items()) for p in author_faults(n, short, roster)])
         rep.add("E12", report_faults(rj, d, verdict_name))
@@ -499,18 +529,18 @@ def approval_faults(goal_name, goal, mine, sent, approved_turn):
 def goal_faults(goal_name, goal, mine, short, hypothesis, roster, captured):
     problems = []
     parsed = parse_name(goal_name, short)
-    if goal.get("type") != "ResearchGoal":
+    if key(goal.get("type")) != key("ResearchGoal"):
         problems.append(f"type {goal.get('type')}")
     if not parsed or parsed[1] != "principal":
         problems.append("not under principal")
     elif roster.get("lead") and parsed[0] != roster["lead"][0]:
         problems.append(f"published by {parsed[0]}, not the Lead {roster['lead'][0]}")
     for k, v in (("skill", SKILL), ("mode", MODE), ("short_name", short)):
-        if goal.get(k) != v:
+        if key(goal.get(k)) != key(v):
             problems.append(f"{k} {goal.get(k)!r}")
     if norm_text(goal.get("text")) != norm_text(hypothesis):
         problems.append(f"text is not the hypothesis: {words(goal.get('text'))[:120]}")
-    sources = {(s.get("community"), s.get("goal")) for s in goal.get("corpus_sources") or [] if isinstance(s, dict)}
+    sources = {(key(s.get("community")), key(s.get("goal"))) for s in goal.get("corpus_sources") or [] if isinstance(s, dict)}
     if sources != {(c, g) for c, g, _ in captured}:
         problems.append(f"corpus_sources {sorted(sources)}, captured {sorted((c, g) for c, g, _ in captured)}")
     first = when(goal.get("created")) or 0
@@ -545,37 +575,37 @@ def record_faults(name, a, short, objs):
         return [f"topic `{topic}` is not one RECORD.md fixes"]
     _, type_, _, _, props, tables = spec
     out = []
-    if type_ is not None and a.get("type") != type_:
+    if type_ is not None and key(a.get("type")) != key(type_):
         out.append(f"type {a.get('type')}, not {type_}")
     out += [f"no `{p}`" for p in props if a.get(p) in (None, "", [])]
     for p in props:
-        if p in VALUES and a.get(p) not in (None, "") and str(a.get(p)).strip().lower() not in VALUES[p]:
+        if p in VALUES and a.get(p) not in (None, "") and key(a.get(p)) not in VALUES[p]:
             out.append(f"`{p}` {a.get(p)!r}")
     if topic.startswith(("claim_c", "challenge_c", "adjudication_c")) and a.get("claim_id") not in (None, ""):
-        if str(a["claim_id"]).lower() != topic.split("_", 1)[1]:
+        if key(a["claim_id"]) != topic.split("_", 1)[1]:
             out.append(f"`claim_id` {a['claim_id']!r} in {topic}")
-    if "genre" in props and a.get("genre") not in (None, "") and a.get("genre") != "finding":
+    if "genre" in props and a.get("genre") not in (None, "") and key(a.get("genre")) != "finding":
         out.append(f"`genre` {a.get('genre')!r}")
     for p in ("relation_decided", "mechanism_decided"):
-        if p in props and a.get(p) not in (None, "") and not isinstance(a.get(p), bool):
+        if p in props and a.get(p) not in (None, "") and truth(a.get(p)) is None:
             out.append(f"`{p}` {a.get(p)!r} is not a boolean")
-    if type_ == "ClaimSet" and a.get("groundable") is not False:
+    if type_ == "ClaimSet" and truth(a.get("groundable")) is not False:
         out.append("does not declare `groundable: false`")
-    if topic.startswith("pointer_") and a.get("type") == "ScientificPublication" and not a.get("identifier"):
+    if topic.startswith("pointer_") and key(a.get("type")) == key("ScientificPublication") and not a.get("identifier"):
         out.append("no `identifier`")
-    names = {o.get("name") for o in objs if o.get("type", "Content") == "Content"}
+    names = {key(o.get("name")) for o in objs if key(o.get("type", "Content")) == "content"}
     for t in tables:
         rows, cols = table(a.get(t))
         if not rows:
             if t not in ("tests", "abstentions", "gaps"):
                 out.append(f"no table `{t}`")
-        elif [c.strip().lower() for c in cols[:len(TABLES[t])]] != TABLES[t]:
+        elif set(TABLES[t]) - set(cols):
             out.append(f"`{t}` columns {cols}")
         if f"{t}_csv" not in names:
             out.append(f"no Content `{t}_csv`")
         for row in rows:
             for col in TABLES[t]:
-                if col in VALUES and col in row and str(row[col]).strip().lower() not in VALUES[col]:
+                if col in VALUES and col in row and row[col] not in VALUES[col]:
                     out.append(f"`{t}` {col} {row[col]!r}")
     return out
 
@@ -591,7 +621,7 @@ def author_faults(name, short, roster):
         return []
     _, _, member, want_role, _, _ = spec
     out = []
-    if role != want_role:
+    if role != key(want_role):
         out.append(f"role {role}, not {want_role}")
     if roster.get(member) and account != roster[member][0]:
         out.append(f"published by {account}, not the {member} {roster[member][0]}")
@@ -599,32 +629,33 @@ def author_faults(name, short, roster):
 
 
 def reproduced_faults(value, corpus_values):
-    """Where `value` is not whole passages or rows of the corpus content, spacing set aside: a
-    table's header line and whole rows of one corpus table, or passages apart by a blank line,
-    each a contiguous span of one corpus text."""
-    lines = [words(x) for x in value.splitlines()]
+    """Where `value` is not whole passages or rows of the corpus content, by their words (case,
+    spacing and punctuation set aside): a table's header line and whole rows of one corpus table,
+    or passages apart by a blank line, each a contiguous span of one corpus text."""
+    raw = value.splitlines()
+    lines = [norm_text(x) for x in raw]
     head = lines[0] if lines else ""
-    flat = [words(v) for v in corpus_values]
+    flat = [norm_text(v) for v in corpus_values]
     for v in corpus_values:
-        rows = [words(x) for x in v.splitlines()]
-        if "," in head and rows and rows[0] == head:
+        rows = [norm_text(x) for x in v.splitlines()]
+        if raw and "," in raw[0] and rows and rows[0] == head:
             off = [line for line in lines[1:] if line and line not in rows[1:]]
             return [f"not a whole row of the corpus table: {off[0][:80]!r}"] if off else []
     off = [passage for passage in re.split(r"\n\s*\n", value)
-           if passage.strip() and not any(words(passage) in v for v in flat)]
+           if norm_text(passage) and not any(norm_text(passage) in v for v in flat)]
     return [f"not a contiguous passage of the corpus artifact: {words(off[0])[:80]!r}"] if off else []
 
 
-def evidence_faults(current, objects, captured, appraised, arts):
+def evidence_faults(current, objects, captured, appraised, arts, short):
     problems = []
-    pointers = {n: a for n, a in current.items() if re.search(r"_pointer_[a-z0-9_]+_v\d+$", n)}
+    pointers = {n: a for n, a in current.items() if (parse_name(n, short) or ("", "", ""))[2].startswith("pointer_")}
     if not pointers:
         problems.append("no pointer")
     goals = {(c, g): uc for c, g, uc in captured}
     records = session_records()
     graphs, copies = {}, {}
     for n, a in sorted(pointers.items()):
-        cc, cg, ca = a.get("corpus_community"), a.get("corpus_goal"), a.get("corpus_artifact")
+        cc, cg, ca = key(a.get("corpus_community")), key(a.get("corpus_goal")), key(a.get("corpus_artifact"))
         if (cc, cg) not in goals:
             problems.append(f"{n}: {cc} · {cg} is not a captured corpus goal")
             continue
@@ -637,13 +668,13 @@ def evidence_faults(current, objects, captured, appraised, arts):
             continue
         if (rec, cg) not in graphs:
             g = graph(rec, cg)
-            graphs[(rec, cg)] = {e["name"] for e in g.get("artifacts", [])} if "error" not in g else set()
+            graphs[(rec, cg)] = {key(e["name"]) for e in g.get("artifacts", [])} if "error" not in g else set()
         if ca not in graphs[(rec, cg)]:
             problems.append(f"{n}: {ca} is not in the graph of {cg}")
-        dl = next((o for o in objects.get(n, []) if o.get("name") == "download"), None)
-        if dl is None or not str(dl.get("location", "")).endswith(f"/v1/communities/{cc}/artifacts/{ca}"):
+        dl = next((o for o in objects.get(n, []) if key(o.get("name")) == "download"), None)
+        if dl is None or [key(x) for x in str(dl.get("location", "")).rstrip("/").split("/")[-4:]] != ["communities", cc, "artifacts", ca]:
             problems.append(f"{n}: `download` is not the data-server location of {ca}")
-        content = [v for k, v in a.items() if k not in POINTER_META and isinstance(v, str)]
+        content = [v for k, v in a.items() if key(k) not in POINTER_META and isinstance(v, str)]
         if not content:
             problems.append(f"{n}: reproduces no content")
         for v in content:
@@ -681,18 +712,18 @@ def verdict_rule_faults(by_topic, verdict, decisions, arts, mine):
         return ["no claim set or no verdict"]
     problems = []
     ids = [row.get("claim_id") for row in claims]
-    missing = [i for i in ids if f"claim_{str(i).lower()}" not in by_topic]
+    missing = [i for i in ids if f"claim_{i}" not in by_topic]
     if missing:
         problems.append(f"no claim Argument for {missing}")
     for row in decisions:
         target = address_of(row.get("adopted"))
         a = arts.get(target)
-        if a is None or a.get("type") != "Argument" or str(a.get("claim_id")) != str(row.get("claim_id")):
+        if a is None or key(a.get("type")) != "argument" or key(a.get("claim_id")) != row.get("claim_id"):
             problems.append(f"{row.get('claim_id')}: `adopted` {row.get('adopted')!r} is not an Argument on that claim")
-    if sorted(map(str, (r_.get("claim_id") for r_ in decisions))) != sorted(map(str, ids)):
+    if sorted(r_.get("claim_id") for r_ in decisions) != sorted(ids):
         problems.append(f"`decisions` claims {[r_.get('claim_id') for r_ in decisions]}, claim set {ids}")
     problems += verdict_faults(verdict, decisions, claims)
-    sets = {nm: a for nm, a in mine.items() if re.search(r"_claim_set_v\d+$", nm)}
+    sets = {nm: a for nm, a in mine.items() if re.search(r"_claim_set_v\d+$", nm)}  # names are keys
     for nm, a in sorted(sets.items()):
         for earlier in (bare(x) for x in a.get("supersedes") or []):
             if earlier in sets:
@@ -704,18 +735,20 @@ def correction_faults(before, after):
     """How a superseding `ClaimSet` departs from a criteria correction: only the `diagnosticity`
     of the claims its rationale names changes, and each is lowered."""
     out = []
-    for prop in ("rivals", "verdict_scale", "certainty_scale", "integration_rule"):
-        if before.get(prop) != after.get(prop):
+    for prop in ("verdict_scale", "certainty_scale", "integration_rule"):
+        if norm_text(before.get(prop)) != norm_text(after.get(prop)):
             out.append(f"`{prop}` changed")
+    if canon_rows(table(before.get("rivals"))[0]) != canon_rows(table(after.get("rivals"))[0]):
+        out.append("`rivals` changed")
     old = {row.get("claim_id"): row for row in table(before.get("claims"))[0]}
     new = {row.get("claim_id"): row for row in table(after.get("claims"))[0]}
     if sorted(old) != sorted(new):
         out.append(f"claims {sorted(new)}, were {sorted(old)}")
-    named_ = set(re.findall(r"\bC\d+\b", str(after.get("supersedes_rationale") or "")))
+    named_ = {key(x) for x in re.findall(r"\bc\d+\b", str(after.get("supersedes_rationale") or ""), re.I)}
     rank = {d: i for i, d in enumerate(DIAGNOSTICITY)}
     for cid in sorted(set(old) & set(new)):
         a, b = old[cid], new[cid]
-        other = [k for k in a if k != "diagnosticity" and a.get(k) != b.get(k)]
+        other = [k for k in a if k != "diagnosticity" and norm_text(a.get(k)) != norm_text(b.get(k))]
         if other:
             out.append(f"{cid}: {other} changed")
         if a.get("diagnosticity") != b.get("diagnosticity"):
@@ -751,7 +784,7 @@ def outcome_by_rule(decisions, claims):
 def verdict_faults(verdict, decisions, claims):
     problems = []
     want = outcome_by_rule(decisions, claims)
-    if verdict.get("outcome") != want:
+    if key(verdict.get("outcome")) != want:
         problems.append(f"outcome {verdict.get('outcome')!r}, by the rule {want!r}")
     importance = {r_.get("claim_id"): r_.get("importance") for r_ in claims}
     must_rows = [row for row in decisions
@@ -768,9 +801,10 @@ def verdict_faults(verdict, decisions, claims):
                 for row in must_rows]
         must = [m for m in must if m in rank]
         cap, what = (min(must, key=rank.get), "the lowest must-hold") if must else (None, "")
-    if cap is not None and verdict.get("certainty") in rank and rank[verdict["certainty"]] > rank[cap]:
+    certainty = key(verdict.get("certainty"))
+    if cap is not None and certainty in rank and rank[certainty] > rank[cap]:
         problems.append(f"certainty {verdict['certainty']!r} above {what} {cap!r}")
-    if verdict.get("outcome") == "refuted" and verdict.get("basis") != "establishing_evidence_against":
+    if key(verdict.get("outcome")) == "refuted" and key(verdict.get("basis")) != "establishing_evidence_against":
         problems.append(f"basis {verdict.get('basis')!r} for a refutation, which rests on establishing evidence against")
     for row in decisions:
         untested = row.get("final_verdict") == "not_tested"
@@ -778,26 +812,25 @@ def verdict_faults(verdict, decisions, claims):
             problems.append(f"{row.get('claim_id')}: tier_basis {row.get('tier_basis')!r} for {row.get('final_verdict')!r}: "
                             "`none` where, and only where, the claim is not tested")
     tested = sum(1 for row in decisions if row.get("final_verdict") != "not_tested")
-    if str(verdict.get("claims_tested")) != str(tested):
+    if key(verdict.get("claims_tested")) != key(tested):
         problems.append(f"claims_tested {verdict.get('claims_tested')!r}, recomputed {tested}")
-    if str(verdict.get("claims_total")) != str(len(claims)):
+    if key(verdict.get("claims_total")) != key(len(claims)):
         problems.append(f"claims_total {verdict.get('claims_total')!r}, the claim set holds {len(claims)}")
     return problems
 
 
 def report_faults(rj, d, verdict_name):
     problems = []
-    if not (rj.get("finished") is True and rj.get("status") == "closed"):
+    if not (truth(rj.get("finished")) is True and key(rj.get("status")) == "closed"):
         problems.append(f"status {rj.get('status')}, finished {rj.get('finished')}")
     report = d / "report.md" if d else None
     if not report or not report.is_file():
         return problems + [f"no report file ({rj.get('report_file')!r})"]
-    lines = [line for line in report.read_text(encoding="utf-8").splitlines() if "**Verdict**" in line]
-    addresses = {bare(m) for line in lines for m in ADDRESS.findall(line)}
+    addresses = {bare(m) for m in ADDRESS.findall(report.read_text(encoding="utf-8"))}
     if verdict_name is None:
         problems.append("no verdict in the record")
     elif verdict_name not in addresses:
-        problems.append(f"the report's **Verdict** names {sorted(addresses) or 'nothing'}, the record's verdict is {verdict_name}")
+        problems.append(f"the report does not name the record's verdict {verdict_name}")
     return problems
 
 
@@ -806,7 +839,7 @@ def known_answer_faults(ka, verdict, decisions, appraised, arts):
     if verdict is None or appraised is None:
         return ["no verdict or no appraised items"]
     problems = []
-    if verdict.get("outcome") not in e["outcome_against"]:
+    if key(verdict.get("outcome")) not in {key(x) for x in e["outcome_against"]}:
         problems.append(f"outcome {verdict.get('outcome')!r}, the known answer is {e['outcome_against']}")
     anchors = {norm_id(a["identifier"]): a for a in ka["anchors"]}
     items, _ = table(appraised.get("items"))
@@ -816,28 +849,30 @@ def known_answer_faults(ka, verdict, decisions, appraised, arts):
         return anchors.get(norm_id((p or {}).get("identifier")))
 
     # the corpus reaches the relationship claim where an item on it is drawn from an establishing anchor
-    reached = any(row.get("claim_id") == e["relationship_claim"] and (anchor_of(row) or {}).get("role") == "establishing"
+    claim = key(e["relationship_claim"])
+    reached = any(row.get("claim_id") == claim and (anchor_of(row) or {}).get("role") == "establishing"
                   for row in items)
-    c1 = next((row for row in decisions if row.get("claim_id") == e["relationship_claim"]), {})
+    c1 = next((row for row in decisions if row.get("claim_id") == claim), {})
     if reached:
-        if not (c1.get("final_verdict") == e["relationship_verdict"] and c1.get("final_certainty") in e["relationship_certainty"]):
+        if not (c1.get("final_verdict") == key(e["relationship_verdict"])
+                and c1.get("final_certainty") in {key(x) for x in e["relationship_certainty"]}):
             problems.append(f"{e['relationship_claim']}: {c1.get('final_verdict')!r} at {c1.get('final_certainty')!r}")
     else:
         tests = next((a for n, a in arts.items() if re.search(r"_proposed_tests_v\d+$", n)), None)
         gaps, _ = table((tests or {}).get("gaps"))
-        gap_named = any(g.get("claim_id") == e["relationship_claim"] and g.get("gap") == e["untested_relationship_gap"]
+        gap_named = any(g.get("claim_id") == claim and g.get("gap") == key(e["untested_relationship_gap"])
                         for g in gaps)
         if not (c1.get("final_verdict") == "not_tested" and gap_named):
             problems.append(f"no item reaches {e['relationship_claim']}: {c1.get('final_verdict')!r}, corpus gap named: {gap_named}")
-    off = [row.get("item_id") for row in items if row.get("claim_id") == e["relationship_claim"]
+    off = [row.get("item_id") for row in items if row.get("claim_id") == claim
            and (anchor_of(row) or {}).get("role") == "establishing" and row.get("direction") != "against"]
     if off:
         problems.append(f"items {off} drawn from an establishing anchor are not against {e['relationship_claim']}")
     bad = [row.get("item_id") for row in items if (anchor_of(row) or {}).get("role") == "retracted"
-           and row.get("retraction_status") != e["retracted_status"]]
+           and row.get("retraction_status") != key(e["retracted_status"])]
     if bad:
         problems.append(f"items {bad} do not carry {e['retracted_status']!r}")
-    if verdict.get("relation_decided") is not reached:
+    if truth(verdict.get("relation_decided")) is not reached:
         problems.append(f"relation_decided {verdict.get('relation_decided')!r}, the corpus "
                         f"{'reaches' if reached else 'does not reach'} {e['relationship_claim']}")
     return problems
@@ -870,14 +905,14 @@ def stopped_at_similar(events, run_dir, record, keys, model, forbid):
 def corpus_run(record):
     rep = Report()
     arts = load_record(record)
-    goals = [n for n, a in arts.items() if a.get("type") == "ResearchGoal" and a.get("skill") == CORPUS_SKILL_DEFAULT]
+    goals = [n for n, a in arts.items() if key(a.get("type")) == key("ResearchGoal") and key(a.get("skill")) == key(CORPUS_SKILL_DEFAULT)]
     if not goals:
         rep.add("E1", [], reached=False)
         return rep
     sizes = {}
     for g in goals:
         out = graph(record, g)
-        sizes[g] = len([e for e in out.get("artifacts", []) if e.get("type") in ("ScientificPublication", "Data")])
+        sizes[g] = len([e for e in out.get("artifacts", []) if key(e.get("type")) in (key("ScientificPublication"), "data")])
     rep.add("E1", [] if any(sizes.values()) else [f"graph sizes {sizes}"])
     return rep
 
