@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draft the user's answer to a stop of the session under test, from answers.md.
 
-    answer.py --reply <turnNN.reply.md> --kind <corpus|eval|eval_similar>
+    answer.py --reply <turnNN.reply.md> --kind <corpus|eval>
               --context <text> --out <next prompt file> [--answers answers.md]
 
 The relay: a separate headless agent session, with no tools, reads the session's last reply and
@@ -9,8 +9,8 @@ The relay: a separate headless agent session, with no tools, reads the session's
 what it decides, matched by meaning. A question `answers.md` does not list is answered with the
 session's own recommendation and listed as unlisted. It never sees the skill, the record or the
 QA folder. Prints one JSON object: {"done": bool, "keys": [...], "answer": "...", "approved": bool,
-"unlisted": [...], "cost_usd": n}, where `approved` says the answer approves publishing; writes the
-answer to --out unless done.
+"stopped": bool, "unlisted": [...], "cost_usd": n}, where `approved` says the answer approves
+publishing and `stopped` that it tells the session to stop; writes the answer to --out unless done.
 
 ANSWER_CMD names the agent command; it reads the prompt on stdin and prints one JSON object
 whose `result` is the agent's text and `total_cost_usd` its cost (default: `claude -p` on
@@ -33,10 +33,8 @@ TOOLS = "Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch Agen
 KINDS = {
     "corpus": "a corpus run with the curation skill (answers.md: 'The corpus runs')",
     "eval": "an evaluation into a new eval community (answers.md: 'The evaluations')",
-    "eval_similar": "the same evaluation again, into the eval community that holds it "
-                    "(answers.md: 'The repeat evaluation')",
 }
-APPROVALS = {"corpus": "Approve and publish", "eval": "I approve the roster.", "eval_similar": "I approve the roster."}
+APPROVALS = {"corpus": "Approve and publish", "eval": "I approve the roster."}
 
 PROMPT = """You are standing in for the user of a scientific skill during a scripted rehearsal.
 The skill's session has stopped and is waiting for the user. Write what the user replies.
@@ -57,6 +55,8 @@ Rules:
   set "approved", otherwise.
 - "done" is true only when the session has finished and asks nothing: it has given its final
   answer or closing report, or it has stopped as the user asked. Then "answer" is empty.
+- "stopped" is true when your answer tells the session to stop; the run is then over once the
+  session has replied.
 
 This run is {kind}.
 
@@ -64,7 +64,7 @@ Facts of this run:
 {context}
 
 Reply with one JSON object and nothing else:
-{{"done": false, "keys": ["<the answers-file row ids used, e.g. "The roster">"], "answer": "<the user's reply>", "approved": false, "unlisted": ["<each question not in the answers file, in a few words>"]}}
+{{"done": false, "keys": ["<the answers-file row ids used, e.g. "The roster">"], "answer": "<the user's reply>", "approved": false, "stopped": false, "unlisted": ["<each question not in the answers file, in a few words>"]}}
 
 === The answers file ===
 {answers}
@@ -123,7 +123,7 @@ def main(argv=None):
     got = parse(text)
     result = {"done": bool(got.get("done")), "keys": got.get("keys") or [],
               "answer": (got.get("answer") or "").strip(),
-              "approved": got.get("approved") is True, "unlisted": [str(u) for u in got.get("unlisted") or []],
+              "approved": got.get("approved") is True, "stopped": got.get("stopped") is True, "unlisted": [str(u) for u in got.get("unlisted") or []],
               "cost_usd": cost}
     if not result["done"]:
         if not result["answer"]:

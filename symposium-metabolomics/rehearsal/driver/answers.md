@@ -100,29 +100,12 @@ the run's facts. The approval words are "Approve and publish".
 | I20 | PEG and presence-only checks; before-and-after analysis of the three status-changers | Wait for now |
 | I21 | The draft biology report | Approve it once both reports carry the within-plate, within-person time check, the "inconclusive" over-time wording, the antibiotic adjustment, the UC J-pouch check with its limitation line, the disease-activity and medication adjustment, and the ileal-versus-colon model |
 
-## Interpretation into the library
-
-The shared-community run: interpret the passing analysis into the library itself. Every
-interpretation stop above is answered the same way; these are its own.
-
-| # | What it decides | Answer |
-|---|---|---|
-| S1 | Where it publishes | Into the library, as its publishing member, with the library's admin running the gate |
-| S2 | The question | The analysis's own question |
-| S3 | An interpretation of this analysis already exists there, or the short name is taken | Start a new run under its own short name, `ibd_surgery_interp` |
-
 ## Query
 
 | # | What it decides | Answer |
 |---|---|---|
 | Q1 | Which community, or which analysis or interpretation, if it asks | The ones the query prompt names: the surgery analysis (`ibd_surgery_metabolome`) in the library, and the interpretation community |
 | Q2 | Whether to start a mode it offers | No; just the answer |
-
-## A similar run exists
-
-| # | What it decides | Answer |
-|---|---|---|
-| N1 | A similar run exists: ask about it, a new run under another short name, or stop | Stop |
 
 ## What the author's run did that the answers depend on
 

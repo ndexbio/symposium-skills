@@ -187,6 +187,8 @@ the chat is somewhere it may not go.
 `/symposium use`: the sessions this machine holds in that community with the `community-admin`
 role. Use the one there is; where there are several, the user chooses from the list. Record it in
 `run.json`.
+For a community to be created, the admin handle is the user's choice, asked together with the
+community's name, before anything is founded.
 
 ### A similar evaluation stops the run
 

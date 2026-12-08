@@ -16,7 +16,7 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE`, `reference
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
 | `prompt.txt` | the first prompt of analyze, with `<INPUTS>` and `<LIBRARY>` filled in for the run |
 | `prompt-interpret.txt` | the request that starts interpret, with `<INTERPRETATION>` filled in |
-| `prompt-query.txt`, `prompt-query-2.txt` | the two query prompts, with their communities filled in |
+| `prompt-query.txt` | the query prompt, with its communities filled in |
 | `decoy/` | the decoy analysis goal and its Data artifact, published in the library before interpret |
 | `runs/` | what each run leaves, one folder per run; `runs/rehearsal/` holds the last rehearsal; kept on this machine and ignored by git |
 
@@ -40,7 +40,7 @@ machine-wide, as every skill built on it expects.
 
 ### What you need
 
-- Claude Code (`claude`), the only agent the rehearsal supports. Every session, the relay
+- Claude Code (`claude`) 2.1.288 or later, the only agent the rehearsal supports. Every session, the relay
   (`answer.py`) and the judge (`judge.py`) run as `claude -p`, and everything that reads a run
   reads Claude Code's headless event stream (`--output-format stream-json --verbose`): the
   watcher's hard stops and its idle check, which relies on the stream's background-command events
@@ -48,8 +48,8 @@ machine-wide, as every skill built on it expects.
   replies. The rehearsal needs that stream as it is: a Claude Code update that changes it can
   break the rehearsal, and is fixed in the rehearsal's scripts;
 - the gate run with Symposium's standard command, `gate --watch` (`/symposium gate --watch`, the
-  skill's `main.py gate --watch`, or `gate.py --watch`): the idle check recognises a gate
-  watcher by that command only;
+  skill's `main.py gate --watch`, or `gate.py --watch`), as the last segment of its command: the
+  idle check recognises a gate watcher by that only;
 - no run of your own in `~/.symposium-metabolomics`: the rehearsal cleans that folder;
 - the Symposium skill installed machine-wide (`make deploy-local` in the Symposium repository);
 - `symposium-metabolomics` **not** installed machine-wide;
@@ -65,8 +65,11 @@ The first step checks each of these and stops where one is missing.
 symposium-metabolomics/rehearsal/driver/rehearse.sh
 ```
 
-It takes no arguments (`--help` prints its usage) and needs nothing more: it runs unattended from
-its first step to its summary. Each run of it:
+It needs nothing more (`--help` prints its usage): it runs unattended from its first step to its
+summary. `--library <community>` names an existing library community, joined on this machine as
+`qa_member`, holding one analysis by this skill besides the decoy: the library, analyze and decoy
+steps are then skipped, and the rehearsal starts at interpret, into a new interpretation
+community; preflight checks the library. Each run of it:
 
 - names the rehearsal `r<MMDDHHMM>`, in UTC, and its two new communities after it,
   `qa_mlib_<name>` and `qa_mint_<name>`, on the local data server only;
@@ -100,13 +103,10 @@ and publish", only where `answers.md` approves. It costs a few cents a stop.
 | `library` | founds the library community, with its admin `qa_gate` (the gate) and its member `qa_member` | — | — |
 | `analyze` | the first prompt, then each stop relayed, until the closing `Report file:` line or the relay finds the session finished | about $7–11 | $22 |
 | `check_analyze` | syncs the library, fetches the files it cites, runs `extract_record.py` and `compare.py --mode analyze`: A1–A5 | — | — |
-| `similar` | analyze started again on the library: it must find the similar run and stop; `check_similar.py`: S1 | about $1 | $2 |
 | `decoy` | publishes `decoy/` in the library, through its gate | — | — |
 | `interpret` | founds the interpretation community and interprets the analysis into it | about $10–13 | $26 |
 | `check_interpret` | `extract_record.py` over both runs, `judge.py`, `compare.py --mode interpret`: I1–I6 | — | — |
-| `shared` | interprets the analysis into the library itself, under a short name of its own | about $10–13 | $26 |
-| `check_shared` | the same checks, with the library as the interpretation community | — | — |
-| `query`, `query2` | the two queries, each read with `check_query.py`: Q1 | about $1–2 each | $4 |
+| `query` | the query, read with `check_query.py`: Q1 | about $1–2 | $4 |
 | `summary` | `integrity.py`: G1; then every check's result and the verdict | — | — |
 
 There are no turn limits: a session takes as many stops as it needs, within its run's budget.
@@ -165,7 +165,8 @@ COMMUNITY=qa_metab_lib_x ./drive.sh analyze-x 1 runs/p01.md
 | `COMMUNITY` | the communities the rehearsal created, comma-separated: publishing anywhere else is a hard stop |
 | `MODEL` | the model the session runs on; default `claude-sonnet-5-5` |
 | `MAX_USD` | what is left of the run's budget, as the watcher estimates spend (about half the real figure); `rehearse.sh` sets it before each turn |
-| `IDLE_MINUTES` | how long the rehearsal run's session may show no work while nothing could wake it, 30 by default: the rehearsal run is then hung, a hard stop (below) |
+| `IDLE_MINUTES` | how long the rehearsal run's session may show no work and no background notice while it is not waiting on a background shell command, 30 by default: the rehearsal run is then hung, a hard stop (below) |
+| `BACKGROUND_WAIT_CEILING_MS` | how long Claude Code waits for a turn's background work (sub-agents and background commands) after the turn's reply before it stops that work, in milliseconds: 1800000 (30 minutes) by default, from 600000 to 3600000 (10 to 60 minutes); preflight refuses any other value |
 | `QA` | the QA folder; default `~/dev/qa-metabolomics` |
 
 ## What a turn leaves
@@ -184,32 +185,37 @@ The watcher's idle check is the rehearsal's sole stop for a hung or stuck rehear
 timeout, turn limit, duration limit or activity check exists. It decides from facts in the
 rehearsal run's session stream, not from a guess about silence:
 
-- **What wakes a session:** only one of its own background commands ending or being stopped.
-  Claude Code then writes a `task_notification`, and the session works again. Each background
-  command ends at the time limit the session set when it started it, or earlier; a foreground
-  command that outlasts Claude Code's foreground limit is moved into the background and counts
-  the same.
-- **What the watcher keeps:** the background commands still running (the latest
-  `background_tasks_changed`); each one's command text (`task_started`, its `tool_use_id`, that
-  tool call's `command`); which of them are gate watchers (Symposium's standard `gate --watch`,
-  never judged by the description the session wrote); whether the session is **waiting** (a
-  running command is not a gate watcher); and whether a **wake-up is pending** (a notice has
-  arrived since the session's latest work).
-- **Work** is any line but Claude Code's own notices (type `system`: its start, retries of a
-  stalled API call, background-task notices), so a turn whose API calls keep stalling and
-  retrying is hung too. The minutes are counted while the machine is awake, so a machine that
-  sleeps never stops a session.
-- **A. After the reply, the turn is done** where the session's latest work is its result, it
-  is not waiting, and no wake-up is pending. The session has 60 awake-seconds to exit by itself,
-  as it does within a second when nothing is running; after that the session and every process it
-  left running, a gate included, are stopped. Nothing is written to the abort file, and the
-  rehearsal goes on. The
-  pending wake-up covers the second or two between a background job finishing and the session
+- **What wakes a session:** only its own background work ending or being stopped. Claude Code
+  then writes a `task_notification`, and the session takes another turn, even after its reply.
+  - A background shell command ends at the limit the session gave it, 30 minutes by default and
+    2 hours at most; a foreground command that outlasts its limit is moved into the background
+    and is bounded the same way.
+  - A background sub-agent has no total limit, but writes its own lines into the stream, which
+    count as work, and Claude Code stops one that stalls (after 10 minutes by default) and
+    notifies the session.
+- **What the watcher keeps:** the background tasks still running, with their type (the latest
+  `background_tasks_changed`); each one's command (`task_started`, its `tool_use_id`, that tool
+  call's `command`); which of them are **gate watchers**: the command's last segment, split on
+  `;`, `&&`, `||` and newlines with shell variables assigned in the command resolved, is
+  Symposium's standard `gate --watch`, never judged by the description the session wrote; and
+  whether a **wake-up is pending** (a notice has arrived since the session's latest work).
+- **Waiting:** a running background shell command that is not a gate watcher. **Busy:** a running
+  task of any type, shell command or sub-agent, that is not a gate watcher.
+- **Work** is any line of the session's own, a sub-agent's included; Claude Code's notices (type
+  `system`: its start, retries of a stalled API call, background-task notices) are not, so a turn
+  whose API calls keep stalling and retrying is hung too. The minutes are counted while the
+  machine is awake, so a machine that sleeps never stops a session.
+- **A. The turn is done** where the session's latest work is its result, it is not busy, and no
+  wake-up is pending. The session has 60 awake-seconds to exit by itself, as it does within a
+  second when nothing is running; after that the session and every process it left running, a
+  gate included, are stopped. Nothing is written to the abort file, and the rehearsal goes on.
+  The pending wake-up covers the moment between a background job finishing and the session
   waking to use its result.
-- **B. Hung only when nothing can wake the session:** while it is waiting or a wake-up is
-  pending, the clock is held at zero, since the command's own time limit bounds the wait and its
-  notice wakes the session. Otherwise 30 minutes with no work (`IDLE_MINUTES`) while the session
-  is alive is hung: a hard stop, and the rehearsal ends with its summary and verdict.
+- **B. Hung only when nothing bounded keeps the session busy:** every line of work and every
+  notice restarts the clock; while the session is waiting it is held at zero, since the
+  command's own limit bounds the wait and its notice wakes the session. Otherwise 30 minutes
+  (`IDLE_MINUTES`) with nothing restarting the clock is hung: a hard stop, and the rehearsal ends
+  with its summary and verdict.
 - **The gate** is never watched, only recognised: a gate left running after the reply holds the
   session open but cannot wake it, so it never keeps a turn open, and never trips the stop.
 

@@ -13,9 +13,9 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE` and `refere
 | `drive.sh` | runs one turn under the hard stops: `./drive.sh <run> <turn> <prompt file>` |
 | `answer.py` | the relay: answers each stop of a run from `answers.md`, with a headless agent that has no tools |
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
-| `corpus-p01.md`, `corpus-ka-p01.md` | the first prompts of the corpus runs |
-| `eval-p01.md`, `eval2-p01.md`, `eval-ka-p01.md` | the first prompts of the evaluations, with `<CORPUS>` and `<EVAL>` filled in for the run |
-| `hypothesis.txt`, `hypothesis-ka.txt` | each run's hypothesis, as its first prompt gives it |
+| `corpus-ka-p01.md` | the first prompt of the corpus run |
+| `eval-ka-p01.md` | the first prompt of the evaluation, with `<CORPUS>` and `<EVAL>` filled in for the run |
+| `hypothesis-ka.txt` | the evaluation's hypothesis, as its first prompt gives it |
 | `runs/` | the last rehearsal's runs, in `runs/rehearsal/`; deleted when the next rehearsal starts, and ignored by git |
 
 ## Running a rehearsal, step by step
@@ -37,8 +37,15 @@ expects.
 
 ### What you need
 
-- an agent CLI that runs a skill headless and records its events; this driver supports Claude
-  Code (`claude`), whose event stream the watcher and the check script read;
+- Claude Code (`claude`) 2.1.288 or later, the only agent the rehearsal supports. Every session
+  and the relay (`answer.py`) run as `claude -p`, and the watcher and the check script read
+  Claude Code's headless event stream (`--output-format stream-json --verbose`); the idle check
+  relies on its background-task events (`background_tasks_changed`, `task_started`,
+  `task_notification`). The rehearsal needs that stream as it is: a Claude Code update that
+  changes it can break the rehearsal, and is fixed in the rehearsal's scripts;
+- the gate run with Symposium's standard command, `gate --watch` (`/symposium gate --watch`, the
+  skill's `main.py gate --watch`, or `gate.py --watch`), as the last segment of its command: the
+  idle check recognises a gate watcher by that only;
 - the Symposium skill installed machine-wide (`make deploy-local` in the Symposium repository);
 - `symposium-evaluate-hypothesis` and `symposium-curate-data` **not** installed machine-wide, and
   the curation skill's working copy beside this one (`../symposium-curate-data`);
@@ -62,12 +69,15 @@ The first step checks each of these and stops where one is missing.
 symposium-evaluate-hypothesis/rehearsal/driver/rehearse.sh
 ```
 
-It takes no arguments (`--help` prints its usage) and needs nothing more: it runs unattended from
-its first step to its summary. Each run of it:
+It needs nothing more (`--help` prints its usage): it runs unattended from its first step to its
+summary. It rehearses the known-answer control: a corpus run, then the evaluation against it.
+`--library <community>` names an existing corpus community, joined on this machine as `qa_member`
+and holding a goal of the curation skill whose graph holds a source: the corpus run is then
+skipped, and the evaluation reads that corpus; preflight checks it. Each run of it:
 
-- names the rehearsal `r<MMDDHHMM>`, in UTC; its sessions found four new communities named after
-  it, `qa_ecorp_<name>`, `qa_eval_<name>`, `qa_ecka_<name>` and
-  `qa_evka_<name>`, on the local data server only;
+- names the rehearsal `r<MMDDHHMM>`, in UTC; its sessions found the new communities named after
+  it, `qa_ecka_<name>` (unless `--library` names the corpus) and `qa_evka_<name>`, on the local
+  data server only;
 - deletes every earlier rehearsal's run folders, all of `runs/`; cleans both skills' run folders,
   which it marks with a `.rehearsal` file; and empties the QA folder of everything but its
   `.venv/`, so each session starts with nothing an earlier run left, then holding the skills
@@ -86,14 +96,32 @@ Only these end a rehearsal early; each is held by `rehearsal/watch.py` over ever
 | `ram` | the session's processes together hold more than `RAM_GB` (default 8) |
 | `spend` | the rehearsal's spend, every session and the relay, reaches `CEILING` (default $40) |
 | `community` | Symposium reports a write — a submission, an acceptance by the gate, a file stored — in a community other than the step's own |
-| `hung` | the session does no work for `IDLE_MINUTES` (default 30), and its latest work is not a result |
+| `hung` | the session shows no work and no background notice for `IDLE_MINUTES` (default 30) while it is not waiting on a background shell command |
 
-Activity is the session's own work: its messages, tool calls, tool results and results. Claude
-Code's notices (retries, heartbeats, task notices) are not activity. The idle clock restarts on each
-piece of work, and the minutes are counted while the machine is awake. Where the session's latest work is its result and it then does no work that long,
-the session is only held open, by a gate it left running say: the turn ends normally and the
-rehearsal goes on. Either way the session and every process it left
-running, a gate among them, are stopped. No other timeout, turn limit or check stops a run.
+The idle check is the only stop for a hung or stuck session; no other timeout, turn limit or
+check stops a run. It decides from facts in the session's event stream, not from a guess about
+silence:
+
+- **What wakes a session:** only its own background work ending or being stopped. Claude Code
+  then writes a `task_notification`, and the session takes another turn, even after its reply. A
+  background shell command ends at the limit the session gave it, 30 minutes by default and 2
+  hours at most. A background sub-agent has no total limit, but writes its own lines into the
+  stream, which count as work, and Claude Code stops one that stalls and notifies the session.
+- **What the watcher keeps:** the background tasks still running, with their type; each one's
+  command; which are **gate watchers** (the command's last segment is Symposium's standard
+  `gate --watch`, never judged by the description the session wrote); and whether a **wake-up is
+  pending** (a notice has arrived since the session's latest work). **Waiting** is a running
+  background shell command that is not a gate watcher; **busy** is a running task of any type
+  that is not a gate watcher.
+- **Work** is the session's own: its messages, tool calls, tool results and results, a
+  sub-agent's included. Claude Code's notices (retries, heartbeats, task notices) are not work.
+  The minutes are counted while the machine is awake.
+- **The turn is done** where the session's latest work is its result, it is not busy, and no
+  wake-up is pending. The session has 60 awake-seconds to exit by itself; after that it and every
+  process it left running, a gate among them, are stopped, and the rehearsal goes on.
+- **Hung:** every piece of work and every notice restarts the clock; while the session is waiting
+  it is held at zero, since the command's own limit bounds the wait. Otherwise `IDLE_MINUTES`
+  with nothing restarting the clock is the `hung` stop.
 
 ### What the console shows
 
@@ -114,14 +142,12 @@ which marks the turn of the approval. It costs a few cents a stop.
 |---|---|---|
 | `preflight` | checks what you need, above, and that the communities' names are unused | — |
 | `deploy` | cleans both skills' run folders; empties the QA folder but for its `.venv/`; `make deploy-local` of each into it | — |
-| `corpus_1` | the rehearsal corpus, `corpus-p01.md`, into `qa_ecorp_<name>`, with the curation skill; `check_run.py --corpus-run` | about $6–9 |
-| `eval_1` | `eval-p01.md`: the evaluation against it into `qa_eval_<name>`, until `run.json` is finished; `check_run.py` | about $5–7 |
-| `eval_2` | `eval2-p01.md`: the same evaluation into `qa_eval_<name>`, stopped at the similar evaluation; `check_run.py --stopped-at-similar` | about $0.50 |
-| `corpus_ka` | the control's corpus, `corpus-ka-p01.md`, into `qa_ecka_<name>`; `check_run.py --corpus-run` | about $2–4 |
+| `corpus_ka` | the control's corpus, `corpus-ka-p01.md`, into `qa_ecka_<name>`; `check_run.py --corpus-run`; skipped with `--library` | about $2–4 |
 | `eval_ka` | `eval-ka-p01.md`: the control's evaluation into `qa_evka_<name>`; `check_run.py --known-answer` | about $3–5 |
 | `summary` | every check, any hard stop, the verdict, and on FAIL the analysis | — |
 
-A run's step ends when the relay says the run is done, when an evaluation's `run.json` is
+A run's step ends when the relay says the run is done, when the session has replied to an answer
+that tells it to stop, when an evaluation's `run.json` is
 finished, or when a turn or the relay fails (noted in the summary). The step's checks are then
 made, once; a failing check is recorded and the rehearsal goes on to the next step.
 
@@ -158,8 +184,8 @@ call; the first starts a fresh session, each later one resumes it.
 
 ```sh
 cd rehearsal/driver
-KIND=corpus COMMUNITY=qa_eval_corpus_x SPENT=0 CEILING=40 ./drive.sh corpus-x 1 corpus-p01.md
-sed 's|<CORPUS>|qa_eval_corpus_x|g' eval-p01.md > runs/eval-x-p01.md
+KIND=corpus COMMUNITY=qa_eval_corpus_x SPENT=0 CEILING=40 ./drive.sh corpus-x 1 corpus-ka-p01.md
+sed 's|<CORPUS>|qa_eval_corpus_x|g; s|<EVAL>|qa_eval_x|g' eval-ka-p01.md > runs/eval-x-p01.md
 KIND=eval COMMUNITY=qa_eval_x SPENT=0 CEILING=40 ./drive.sh eval-x 1 runs/eval-x-p01.md
 ```
 
@@ -168,7 +194,8 @@ KIND=eval COMMUNITY=qa_eval_x SPENT=0 CEILING=40 ./drive.sh eval-x 1 runs/eval-x
 | `KIND` | `eval` (default), a run of this skill, or `corpus`, a run of the curation skill |
 | `COMMUNITY` | the one community the step may write in: the eval community, or the corpus community for a corpus run |
 | `SPENT`, `CEILING` | what the rehearsal had spent when the turn began, and its spend ceiling |
-| `RAM_GB`, `IDLE_MINUTES` | the memory and idle stops; default 8 and 30 |
+| `RAM_GB`, `IDLE_MINUTES` | the memory stop, default 8; and the idle check's minutes with no work and no background notice while the session is not waiting on a background shell command, default 30 |
+| `BACKGROUND_WAIT_CEILING_MS` | how long Claude Code waits for a turn's background work (sub-agents and background commands) after the turn's reply before it stops that work, in milliseconds: 1800000 (30 minutes) by default, from 600000 to 3600000 (10 to 60 minutes); preflight refuses any other value |
 | `MODEL` | the model the session runs on; default `claude-sonnet-5-5` |
 | `QA` | the QA folder; default `~/dev/qa-evaluate-hypothesis` |
 | `RUNS` | where the runs are kept; default `runs/` beside the script |
@@ -189,7 +216,7 @@ A run's checks, by hand:
 ```sh
 python3 rehearsal/check_run.py --events runs/<run>/turn01.jsonl [--events …] \
   --run-dir runs/<run>/rundir --record ~/.symposium/member/<eval community>/lead/record \
-  --hypothesis rehearsal/driver/hypothesis.txt --approved-turn $(cat runs/<run>/approved-turn) \
+  --hypothesis rehearsal/driver/hypothesis-ka.txt --approved-turn $(cat runs/<run>/approved-turn) \
   [--known-answer rehearsal/known-answer.json]
 ```
 

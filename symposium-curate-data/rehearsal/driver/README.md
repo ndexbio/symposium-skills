@@ -34,8 +34,15 @@ the other way round: it is installed machine-wide, as every skill built on it ex
 
 ### What you need
 
-- an agent CLI that runs a skill headless and records its events; this driver supports Claude
-  Code (`claude`), whose event stream the watcher and the check script read;
+- Claude Code (`claude`) 2.1.288 or later, the only agent the rehearsal supports. Every session
+  and the relay (`answer.py`) run as `claude -p`, and the watcher and the check script read
+  Claude Code's headless event stream (`--output-format stream-json --verbose`); the idle check
+  relies on its background-task events (`background_tasks_changed`, `task_started`,
+  `task_notification`). The rehearsal needs that stream as it is: a Claude Code update that
+  changes it can break the rehearsal, and is fixed in the rehearsal's scripts;
+- the gate run with Symposium's standard command, `gate --watch` (`/symposium gate --watch`, the
+  skill's `main.py gate --watch`, or `gate.py --watch`), as the last segment of its command: the
+  idle check recognises a gate watcher by that only;
 - the Symposium skill installed machine-wide (`make deploy-local` in the Symposium repository);
 - `symposium-curate-data` **not** installed machine-wide;
 - no run of your own in `~/.symposium-curate-data`: the rehearsal cleans that folder;
@@ -80,14 +87,32 @@ Only these end a rehearsal early; each is held by `rehearsal/watch.py` over ever
 | `ram` | the session's processes together hold more than `RAM_GB` (default 8) |
 | `spend` | the rehearsal's spend, every session and the relay, reaches `CEILING` (default $25) |
 | `community` | Symposium reports a write — a submission, an acceptance by the gate, a file stored — in a community other than the step's own |
-| `hung` | the session does no work for `IDLE_MINUTES` (default 30), and its latest work is not a result |
+| `hung` | the session shows no work and no background notice for `IDLE_MINUTES` (default 30) while it is not waiting on a background shell command |
 
-Activity is the session's own work: its messages, tool calls, tool results and results. Claude
-Code's notices (retries, heartbeats, task notices) are not activity. The idle clock restarts on each
-piece of work, and the minutes are counted while the machine is awake. Where the session's latest work is its result and it then does no work that long,
-the session is only held open, by a gate it left running say: the turn ends normally and the
-rehearsal goes on. Either way the session and every process it left
-running, a gate among them, are stopped. No other timeout, turn limit or check stops a run.
+The idle check is the only stop for a hung or stuck session; no other timeout, turn limit or
+check stops a run. It decides from facts in the session's event stream, not from a guess about
+silence:
+
+- **What wakes a session:** only its own background work ending or being stopped. Claude Code
+  then writes a `task_notification`, and the session takes another turn, even after its reply. A
+  background shell command ends at the limit the session gave it, 30 minutes by default and 2
+  hours at most. A background sub-agent has no total limit, but writes its own lines into the
+  stream, which count as work, and Claude Code stops one that stalls and notifies the session.
+- **What the watcher keeps:** the background tasks still running, with their type; each one's
+  command; which are **gate watchers** (the command's last segment is Symposium's standard
+  `gate --watch`, never judged by the description the session wrote); and whether a **wake-up is
+  pending** (a notice has arrived since the session's latest work). **Waiting** is a running
+  background shell command that is not a gate watcher; **busy** is a running task of any type
+  that is not a gate watcher.
+- **Work** is the session's own: its messages, tool calls, tool results and results, a
+  sub-agent's included. Claude Code's notices (retries, heartbeats, task notices) are not work.
+  The minutes are counted while the machine is awake.
+- **The turn is done** where the session's latest work is its result, it is not busy, and no
+  wake-up is pending. The session has 60 awake-seconds to exit by itself; after that it and every
+  process it left running, a gate among them, are stopped, and the rehearsal goes on.
+- **Hung:** every piece of work and every notice restarts the clock; while the session is waiting
+  it is held at zero, since the command's own limit bounds the wait. Otherwise `IDLE_MINUTES`
+  with nothing restarting the clock is the `hung` stop.
 
 ### What the console shows
 
@@ -156,7 +181,8 @@ COMMUNITY=qa_cur_x SPENT=0 CEILING=25 ./drive.sh curate-x 1 p01.md
 |---|---|
 | `COMMUNITY` | the one community the run may write in |
 | `SPENT`, `CEILING` | what the rehearsal had spent when the turn began, and its spend ceiling |
-| `RAM_GB`, `IDLE_MINUTES` | the memory and idle stops; default 8 and 30 |
+| `RAM_GB`, `IDLE_MINUTES` | the memory stop, default 8; and the idle check's minutes with no work and no background notice while the session is not waiting on a background shell command, default 30 |
+| `BACKGROUND_WAIT_CEILING_MS` | how long Claude Code waits for a turn's background work (sub-agents and background commands) after the turn's reply before it stops that work, in milliseconds: 1800000 (30 minutes) by default, from 600000 to 3600000 (10 to 60 minutes); preflight refuses any other value |
 | `MODEL` | the model the session runs on; default `claude-sonnet-5-5` |
 | `QA` | the QA folder; default `~/dev/qa-curate` |
 | `RUNS` | where the runs are kept; default `runs/` beside the script |

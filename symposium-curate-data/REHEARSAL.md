@@ -78,8 +78,8 @@ from run to run, and none of it fails a run. Which sources it finds differs with
 the day; the control's anchors are the ones the fixture fixes.
 
 **The hard stops.** Only four things end a rehearsal early: the session's memory, the rehearsal's
-spend ceiling, a write Symposium reports in a community other than the step's own, and a turn hung
-with no result. The driver README, "The hard stops", sets them out. A check never stops a run.
+spend ceiling, a write Symposium reports in a community other than the step's own, and a turn hung:
+no work and no background notice for 30 minutes while not waiting on a background shell command. The driver README, "The hard stops", sets them out. A check never stops a run.
 
 **The checks.** Each is made once, when the run's step ends, from what the run left: its working
 files and their times, the user's messages and their times, the publishing member's copy of the

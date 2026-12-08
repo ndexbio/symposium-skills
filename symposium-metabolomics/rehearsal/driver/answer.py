@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draft the user's answer to a stop of the session under test, from answers.md.
 
-    answer.py --reply <turnNN.reply.md> --kind <analyze|similar|interpret|shared|query>
+    answer.py --reply <turnNN.reply.md> --kind <analyze|interpret|query>
               --context <text> --out <next prompt file> [--answers answers.md]
 
 The relay: a separate headless agent session, with no tools, reads the session's last reply and
@@ -32,12 +32,8 @@ APPROVAL = "Approve and publish"
 
 KINDS = {
     "analyze": "the analyze run (answers.md: 'Where it publishes, and as whom' and 'Analysis (Part 1)')",
-    "similar": "a second analyze start on a library that already holds this analysis "
-               "(answers.md: 'A similar run exists')",
     "interpret": "the interpret run into the interpretation community "
                  "(answers.md: 'Where it publishes, and as whom' and 'Interpretation (Part 2)')",
-    "shared": "an interpret run into the library itself, under a short name of its own "
-              "(answers.md: 'Interpretation into the library' and 'Interpretation (Part 2)')",
     "query": "a query (answers.md: 'Query')",
 }
 

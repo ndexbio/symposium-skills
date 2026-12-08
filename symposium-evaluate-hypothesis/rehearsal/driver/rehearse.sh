@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # The whole rehearsal of symposium-evaluate-hypothesis, unattended, from its first step to its summary.
-#   rehearsal/driver/rehearse.sh          run it
-#   rehearsal/driver/rehearse.sh --help   this usage
+#   rehearsal/driver/rehearse.sh                      run it
+#   rehearsal/driver/rehearse.sh --library <community> run it on that corpus community, without a corpus run
+#   rehearsal/driver/rehearse.sh --help               this usage
+# It rehearses the known-answer control: a corpus run with the curation skill, then the evaluation of
+# the control hypothesis against it. --library names an existing corpus community, holding a goal of
+# the curation skill, that the evaluation reads instead; the corpus run is then skipped.
 # Each invocation names itself r<MMDDHHMM> (UTC); its sessions found new communities on the local
-# data server (qa_ecorp_<name>, qa_eval_<name>, qa_ecka_<name>, qa_evka_<name>). It deletes every
+# data server (qa_ecka_<name>, unless --library names the corpus, and qa_evka_<name>). It deletes every
 # earlier rehearsal's run folders (runs/), empties the QA folder, and runs every step to its end,
 # printing each prompt it sends. Each step's checks are made once, when the step ends; a check never
 # stops the rehearsal. Only a hard stop does (rehearsal/watch.py): the session's memory past RAM_GB
 # (default 8), the rehearsal's spend past CEILING (default $40), a write in a community other than
-# the step's own, or a turn hung for IDLE_MINUTES (default 30) with no result. Ctrl-C stops it too.
+# the step's own, or a turn hung: IDLE_MINUTES (default 30) with no work and no background notice
+# while not waiting on a background shell command. Ctrl-C stops it too.
 # It ends with a summary: every check, PASS, FAIL or NOT REACHED; any hard stop; one verdict line,
 # PASS or FAIL; and, on FAIL, an agent's analysis of each failure, its root cause and one focused
 # fix. Exit 0 on PASS, 1 on FAIL, 130 on Ctrl-C.
@@ -28,21 +33,26 @@ records=${RECORDS:-$HOME/.symposium/member}
 homes="$HOME/.symposium-evaluate-hypothesis $HOME/.symposium-curate-data"
 model=${MODEL:-claude-sonnet-5-5}
 CEILING=${CEILING:-40}; export CEILING
+export BACKGROUND_WAIT_CEILING_MS=${BACKGROUND_WAIT_CEILING_MS:-1800000}  # milliseconds; preflight allows 10 to 60 minutes
 SYMPOSIUM=$sym; export SYMPOSIUM
 forbid="$skill_repo,$corpus_repo,$HOME/.claude/plans"
 
+library=
+usage_error() { echo "rehearse.sh: $1; --help prints its usage" >&2; exit 2; }
 case ${1:-} in
   "") ;;
   -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
-  *) echo "rehearse.sh takes no arguments; --help prints its usage" >&2; exit 2 ;;
+  --library) [ -n "${2:-}" ] || usage_error "--library takes a community"; library=$2; [ $# = 2 ] || usage_error "--library <community> is its only argument" ;;
+  *) usage_error "unknown argument $1" ;;
 esac
 
 name=r$(date -u +%m%d%H%M)
-corpus=qa_ecorp_$name; ev=qa_eval_$name; corpus_ka=qa_ecka_$name; ev_ka=qa_evka_$name
+corpus_ka=${library:-qa_ecka_$name}; ev_ka=qa_evka_$name
 RUNS=$here/runs/rehearsal; export RUNS
 R=$RUNS
-STEPS="preflight deploy corpus_1 eval_1 eval_2 corpus_ka eval_ka summary"
-RUN_OF="corpus_1:corpus-1-$name eval_1:eval-1-$name eval_2:eval-2-$name corpus_ka:corpus-ka-$name eval_ka:eval-ka-$name"
+STEPS="preflight deploy corpus_ka eval_ka summary"
+RUN_OF="corpus_ka:corpus-ka-$name eval_ka:eval-ka-$name"
+[ -z "$library" ] || { STEPS="preflight deploy eval_ka summary"; RUN_OF="eval_ka:eval-ka-$name"; }
 
 # every earlier rehearsal's run folders go
 rm -rf "$here/runs"; mkdir -p "$R/checks"
@@ -143,14 +153,12 @@ context_for() {  # kind, then its communities: the facts the relay needs
     eval) echo "The corpus community, holding the one corpus goal: $3. The eval community: a new community, $2," \
                "on the data server on this machine ($server; its server-level user is $root). Its admin handle is" \
                "evaladmin, who runs the gate on this machine." ;;
-    eval_similar) echo "The corpus community, holding the one corpus goal: $3. The eval community: the existing" \
-                       "community $2, which already holds this evaluation." ;;
   esac
 }
 
 # ---- one run: the first prompt, then each stop answered from answers.md, until the run is done ----
 drive_run() {  # run kind first_prompt context community
-  local run=$1 kind=$2 prompt=$3 context=$4 comm=$5 d=$RUNS/$1 n=1 out rc t spent
+  local run=$1 kind=$2 prompt=$3 context=$4 comm=$5 d=$RUNS/$1 n=1 out rc t spent stopped=0
   local driver_kind=eval; [ "$kind" = corpus ] && driver_kind=corpus
   while :; do
     t=$(printf %02d "$n")
@@ -167,6 +175,8 @@ drive_run() {  # run kind first_prompt context community
     esac
     say "  reply: $d/turn$t.reply.md; session \$$(run_cost "$run"), rehearsal \$$(total_cost)"
     if [ "$kind" != corpus ] && finished "$run"; then say "  $run is finished"; return 0; fi
+    # the user told the session to stop, and it has replied: the run is over
+    if [ $stopped = 1 ]; then say "  $run stopped as the user asked"; return 0; fi
     if ! out=$(python3 "$here/answer.py" --reply "$d/turn$t.reply.md" --kind "$kind" --context "$context" \
         --out "$d/p$(printf %02d $((n + 1))).md"); then
       echo "$run: the answering relay failed after turn $n; the step ends" >> "$R/notes"; return 0
@@ -180,6 +190,7 @@ drive_run() {  # run kind first_prompt context community
     if python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["done"] else 1)' "$out"; then
       say "  $run is done"; return 0
     fi
+    python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["stopped"] else 1)' "$out" && stopped=1
     # the first message that approves publishing is the approval the checks time against
     [ -f "$d/approved-turn" ] || ! python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["approved"] else 1)' "$out" \
       || echo $((n + 1)) > "$d/approved-turn"
@@ -211,17 +222,11 @@ eval_run() {  # run kind eval-community corpus-community first-prompt-template h
   sed "s|<CORPUS>|$c|g; s|<EVAL>|$e|g" "$5" > "$R/prompt-$run.md"
   drive_run "$run" "$kind" "$R/prompt-$run.md" "$(context_for "$kind" "$e" "$c")" "$e"
   sync_all "$e" "$c"
-  if [ "$kind" = eval_similar ]; then
-    # shellcheck disable=SC2046
-    python3 -I "$reh/check_run.py" --stopped-at-similar $(events "$run") --run-dir "$d/rundir" \
-      --record "$records/$e/lead/record" --keys "$d/keys" --model "$model" --forbid "$forbid" > "$R/checks/$run.txt" 2>&1
-  else
-    # shellcheck disable=SC2046
-    python3 -I "$reh/check_run.py" $(events "$run") --run-dir "$d/rundir" --record "$records/$e/lead/record" \
-      --hypothesis "$hyp" --model "$model" --forbid "$forbid" \
-      $( [ -f "$d/approved-turn" ] && echo --approved-turn "$(cat "$d/approved-turn")" ) \
-      ${known:+--known-answer "$known"} > "$R/checks/$run.txt" 2>&1
-  fi
+  # shellcheck disable=SC2046
+  python3 -I "$reh/check_run.py" $(events "$run") --run-dir "$d/rundir" --record "$records/$e/lead/record" \
+    --hypothesis "$hyp" --model "$model" --forbid "$forbid" \
+    $( [ -f "$d/approved-turn" ] && echo --approved-turn "$(cat "$d/approved-turn")" ) \
+    ${known:+--known-answer "$known"} > "$R/checks/$run.txt" 2>&1
   checked "$run"
 }
 
@@ -245,12 +250,19 @@ step_preflight() {
   check "a container runtime" "docker info || podman info"
   check "Symposium's local data server at $server" "curl -s -o /dev/null --max-time 5 $server"
   check "the server-level user $root on this machine" "$sym use | grep -q '\"handle\": \"$root\"'"
-  check "$corpus, $ev, $corpus_ka and $ev_ka valid community names for Symposium (letters, digits, underscores; at most 20)" "valid_names $corpus $ev $corpus_ka $ev_ka"
-  check "$corpus, $ev, $corpus_ka and $ev_ka unused on this machine" "! $sym use | grep -q '_$name/' && [ ! -e $HOME/.symposium/admin/$corpus ] && [ ! -e $HOME/.symposium/admin/$ev ]"
+  check "$corpus_ka and $ev_ka valid community names for Symposium (letters, digits, underscores; at most 20)" "valid_names $corpus_ka $ev_ka"
+  if [ -n "$library" ]; then
+    check "$ev_ka unused on this machine" "! $sym use | grep -q '\"$ev_ka/' && [ ! -e $HOME/.symposium/admin/$ev_ka ]"
+    check "the corpus $corpus_ka, joined here as qa_member, holding a goal of the curation skill whose graph holds a source" \
+      "$sym sync --user-context $corpus_ka/qa_member && python3 -I $reh/check_run.py --corpus-run --record $records/$corpus_ka/qa_member/record"
+  else
+    check "$corpus_ka and $ev_ka unused on this machine" "! $sym use | grep -q '_$name/' && [ ! -e $HOME/.symposium/admin/$corpus_ka ] && [ ! -e $HOME/.symposium/admin/$ev_ka ]"
+  fi
   check "network access to the literature indexes (api.openalex.org)" "curl -s -o /dev/null --max-time 20 https://api.openalex.org/works?per-page=1"
   # optional: a run without it shares OpenAlex's small free daily budget (the driver README, "What you need")
   if [ -s "$HOME/.config/openalex/api_key" ]; then say "  ok    an OpenAlex API key in ~/.config/openalex/api_key"
   else say "  note  no OpenAlex API key in ~/.config/openalex/api_key; optional, the driver README says how to add one"; fi
+  check "BACKGROUND_WAIT_CEILING_MS a whole number from 600000 to 3600000 (10 to 60 minutes)" '[[ $BACKGROUND_WAIT_CEILING_MS =~ ^[1-9][0-9]*$ ]] && (( BACKGROUND_WAIT_CEILING_MS >= 600000 && BACKGROUND_WAIT_CEILING_MS <= 3600000 ))'
   [ $bad = 0 ] || abort "a requirement is missing (above); the driver README, \"What you need\", says how to put each in place"
 }
 
@@ -272,9 +284,6 @@ step_deploy() {
   say "  the QA folder $qa holds fresh builds of this skill and the curation skill, and its Python environment"
 }
 
-step_corpus_1() { corpus_run "corpus-1-$name" "$corpus" "$here/corpus-p01.md"; }
-step_eval_1() { eval_run "eval-1-$name" eval "$ev" "$corpus" "$here/eval-p01.md" "$here/hypothesis.txt"; }
-step_eval_2() { eval_run "eval-2-$name" eval_similar "$ev" "$corpus" "$here/eval2-p01.md" "$here/hypothesis.txt"; }
 step_corpus_ka() { corpus_run "corpus-ka-$name" "$corpus_ka" "$here/corpus-ka-p01.md"; }
 step_eval_ka() { eval_run "eval-ka-$name" eval "$ev_ka" "$corpus_ka" "$here/eval-ka-p01.md" "$here/hypothesis-ka.txt" "$reh/known-answer.json"; }
 step_summary() { end; }
@@ -283,9 +292,6 @@ about() {  # what each step does, with its estimate
   case $1 in
     preflight) echo "check what the rehearsal needs" ;;
     deploy) echo "clean both skills' run folders; empty the QA folder $qa but for its .venv; install fresh builds of both there with make deploy-local" ;;
-    corpus_1) echo "the rehearsal corpus into a new community $corpus, with the curation skill (about \$6–9)" ;;
-    eval_1) echo "evaluate the hypothesis against it into a new community $ev (about \$5–7)" ;;
-    eval_2) echo "the same evaluation into $ev: it must stop at the similar evaluation (about \$0.50)" ;;
     corpus_ka) echo "the control's corpus into a new community $corpus_ka (about \$2–4)" ;;
     eval_ka) echo "evaluate the control hypothesis into a new community $ev_ka, with the known answer (about \$3–5)" ;;
     summary) echo "every check, any hard stop, the verdict, and on FAIL the analysis" ;;
@@ -293,10 +299,10 @@ about() {  # what each step does, with its estimate
 }
 
 total=$(echo $STEPS | wc -w | tr -d ' ')
-say "Rehearsal $name of symposium-evaluate-hypothesis: communities $corpus, $ev, $corpus_ka and $ev_ka, founded by the sessions on $server."
+say "Rehearsal $name of symposium-evaluate-hypothesis: the corpus $corpus_ka$([ -n "$library" ] && echo ", existing," || echo ", founded by its session,") and the evaluation into $ev_ka, on $server."
 say "It runs unattended; Ctrl-C stops it. Its log and run folders are in $R."
 say "Steps: $STEPS"
-say "Estimate for the whole rehearsal: about \$17–26, 2–4 h; spend ceiling \$$CEILING."
+say "Estimate for the whole rehearsal: about \$$([ -n "$library" ] && echo 3–5 || echo 5–9), 1–2 h; spend ceiling \$$CEILING."
 i=0
 for step in $STEPS; do
   i=$((i + 1))

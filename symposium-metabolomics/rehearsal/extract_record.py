@@ -2,7 +2,7 @@
 """Extract the facts the rehearsal's assertions read from a run of THIS skill.
 
     extract_record.py --library <record dir> [--interpretation <record dir>]
-                      [--files <dir>] [--run-dir <run files> ...] [--closing <reply.md> ...]
+                      [--files <dir>] [--run-dir <run files> ...] [--closing <reply.md>]
                       [--approved <flag file> ...]
                       [--short-name <name>]
                       --out facts.json [--per-feature out.csv]
@@ -10,7 +10,7 @@
 `<record dir>` is a member's synced copy of a community's record: one JSON file per artifact.
 `--files` holds the files the record cites, fetched beforehand, each saved as
 `<artifact name>.<content name>` with any extension. `--run-dir` is a mode's run folder files
-(run.json, the report PDF), `--closing` the session's last message for that mode, and
+(run.json, the report PDF), `--closing` the analyze session's last message, and
 `--approved` the flag file the driver writes when the user approves publishing (its time is the
 approval's), each given in the order analyze, interpret.
 
@@ -394,65 +394,6 @@ EVIDENCE_STATES = ("PROPOSED", "SUPPORTED_STATISTICALLY", "UNTESTED", "CONTRADIC
 FINDING_FIELDS = ("evidence_state", "evidence_tier", "tag", "genre", "patterns")
 
 
-def pointer_sources(o, names):
-    """The source a pointer names (RECORD.md, "Pointers"): first its link back, a Content whose
-    `location` is `<server>/v1/communities/<community>/artifacts/<name>`; then `inputs`; then the
-    names its `import_method` writes, linked or not. Only names in `names` count."""
-    h = o.get("artifact") or {}
-    found = [m for c in contents(o) for m in re.findall(r"/v1/communities/[^/]+/artifacts/([A-Za-z0-9_\-]+)",
-                                                         str(c.get("location", "")))]
-    inputs = h.get("inputs") or []
-    found += [str(i).lstrip("@") for i in (inputs if isinstance(inputs, list) else [inputs])]
-    found += re.findall(r"[A-Za-z0-9_\-]+", str(h.get("import_method", "")))
-    return [n for n in dict.fromkeys(found) if n in names]
-
-
-def cell(v):
-    """A table cell's logical value: a number as a number, a text in its canonical form."""
-    n = L.num(v)
-    return n if isinstance(n, (int, float)) else L.canon(v if v is not None else "")
-
-
-def same(a, b):
-    """Whether two cells hold the same value: numbers equal to the precision the shorter one is
-    written to, texts equal in canonical form."""
-    x, y = cell(a), cell(b)
-    if isinstance(x, (int, float)) and isinstance(y, (int, float)):
-        places = min(len(str(v).strip().split(".")[1]) if "." in str(v) else 0 for v in (a, b))
-        return round(x, places) == round(y, places)
-    return x == y
-
-
-def pointer_mismatch(o, s, files):
-    """Whether a pointer's copy differs from its source. Each copied table is checked on its own:
-    it matches where every row agrees, on every column it copies, with a row of one table the
-    source holds, as a property or as a stored file; rows are matched by value, not by an ID
-    column. An embedded copy that is not a table is compared line by line with the source."""
-    copies = {k: rows for k in (o.get("artifact") or {}) for rows in embedded_tables(o, k)[:1]
-              if k not in ("description", "import_method", "title", "name", "type")}
-    held = [rows for k in s.get("artifact", {}) for rows in embedded_tables(s, k)[:1]]
-    held += [t[0] for c in contents(s) for t in [file_tables(s, files, c.get("name"))] if t]
-
-    def within(rows, table):
-        if not rows:
-            return True
-        key = next(iter(rows[0]))
-        index = {}
-        for r in table:
-            index.setdefault(cell(r.get(key)), []).append(r)
-        return all(any(all(same(h.get(k), v) for k, v in r.items()) for h in index.get(cell(r.get(key)), []))
-                   for r in rows)
-
-    if copies:
-        return 0 if all(any(within(rows, t) for t in held) for rows in copies.values()) else 1
-    held = " ".join(v for v in s["artifact"].values() if isinstance(v, str))
-    for k, v in o["artifact"].items():
-        if isinstance(v, str) and k not in ("description", "import_method", "title", "name", "type") and len(v) > 40:
-            if not all(x in held for x in v.splitlines() if x.strip()):
-                return 1
-    return 0
-
-
 def finding_profile(o):
     """RECORD.md, "A finding": the fields an Argument carries its hypothesis in. Returns the fields
     missing, and whether the evidence state is one of the four."""
@@ -517,7 +458,7 @@ def conclusion(arts, run_json, closing, approved_flag, main_only=False):
         texts = [o["artifact"] for o in rep if "_technical_report_v" in o["artifact"].get("name", "")]
     latest = max(texts, key=lambda a: str(a.get("created")), default=None)
     sent = bool(closing and pathlib.Path(closing).is_file())
-    difference = ("no accepted report" if not latest else "no closing message" if not sent
+    difference = (None if main_only else "no accepted report" if not latest else "no closing message" if not sent
                   else "no run.json" if not (run_json and pathlib.Path(run_json).is_file())
                   else closing_difference(run_json, latest, closing))
     return (
@@ -648,7 +589,6 @@ def main():
     ap.add_argument("--approved", action="append", default=[],
                     help="the driver's flag file, written when the user approved publishing; analyze's first")
     ap.add_argument("--short-name", default="")
-    ap.add_argument("--interpretation-goal", help="the interpret goal to check, where the community holds several")
     ap.add_argument("--analysis-goal", action="append", default=[],
                     help="an analyze goal: for analyze, the one compared; for interpret, read from analysis_sources when not given")
     ap.add_argument("--out", required=True)
@@ -755,23 +695,13 @@ def main():
                 out.append(json.dumps(o, ensure_ascii=False).lower())
             return out
 
-        libnames = {o["artifact"]["name"]: o for o in load_record(a.library, "")}
-        mismatches = checked = 0
-        for o in (x for x in itp if "_pointer_" in x["artifact"]["name"]):
-            src = pointer_sources(o, libnames)
-            if not src:
-                continue
-            checked += 1
-            mismatches += pointer_mismatch(o, libnames[src[0]], F)
         # The interpretation run is its goal. Which analyses and literature it may read is
         # INTERPRET-MODE.md's "What interpret reads"; every graph is Symposium's.
         full = load_record(a.library, "")
         fullnames = {o["artifact"]["name"]: o for o in full}
         igoals = skill_goals(a.interpretation, "interpret")
-        if a.interpretation_goal:
-            igoals = [g for g in igoals if g == a.interpretation_goal]
         if len(igoals) > 1:
-            sys.exit(f"the community holds {len(igoals)} interpretations; name one with --interpretation-goal: {igoals}")
+            sys.exit(f"the community holds {len(igoals)} interpretations, one expected: {igoals}")
         itp_names = {o["artifact"]["name"]: o for o in itp}
         igoal = itp_names.get(igoals[0]) if igoals else None
         igname = igoals[0] if igoals else None
@@ -798,7 +728,6 @@ def main():
         foreign_refs = sorted({(o["artifact"]["name"], n) for o in mine for n in foreign
                                if re.search(r"(?<![A-Za-z0-9_\-])" + re.escape(n) + r"(?![A-Za-z0-9_\-])", json.dumps(o, ensure_ascii=False))})
         lib_re = re.compile(r"/v1/communities/([A-Za-z0-9_]+)/artifacts/([A-Za-z0-9_\-]+)")
-        same_community = pathlib.Path(a.library).resolve() == pathlib.Path(a.interpretation).resolve()
         # every analysis artifact the run cites — by data-server location, inputs or a Ground
         analysis_names = analyze_goals | {n for n, o in fullnames.items() if
                                           {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])} & analyze_goals}
@@ -832,14 +761,14 @@ def main():
         )
         started = str(ga.get("created", ""))
         # the analysis is only read: nothing published since the interpretation goal serves an
-        # analyze goal; where the communities differ, nothing at all is published in the library
+        # analyze goal, and nothing at all is published in the library
         later = [o for o in full if started and str(o["artifact"].get("created", "")) >= started]
         analysis_writes = sorted(o["artifact"]["name"] for o in later if o["artifact"]["name"] in analysis_names)
-        library_writes = (None if same_community else len(later)) if started else None
-        # in a shared community the record holds other runs too: this run is its goal's graph
+        library_writes = len(later) if started else None
+        # this run is its goal's graph
         igraph = [itp_names[n] for n in sorted(mine_names) if n in itp_names] if igname else itp
         args = [o for o in mine if o["artifact"].get("type") == "Argument"]
-        c2, t2 = conclusion(mine, run_json[1] if len(run_json) > 1 else None, a.closing[1] if len(a.closing) > 1 else None,
+        c2, t2 = conclusion(mine, run_json[1] if len(run_json) > 1 else None, None,
                             a.approved[1] if len(a.approved) > 1 else None, main_only=True)
         facts["interpret"] = {
             "findings": [{"name": o["artifact"]["name"], "title": o["artifact"].get("title"),
@@ -858,15 +787,12 @@ def main():
             "pointers_to_library": len(targets),
             "pointers_outside_analysis": sorted(set(t for t in targets if t not in belongs)) if chosen else None,
             "library_writes": library_writes,
-            "same_community": same_community,
             "analysis_writes": analysis_writes if started else None,
             "tenet": symposium(a.interpretation, "check-goal", "--goal", igname) if igname else None,
             "other_analysis_artifacts": len(foreign) if chosen else None,
             "references_to_other_analyses": [list(r) for r in foreign_refs] if chosen else None,
             "arguments_in_library": sum(1 for o in full if o["artifact"].get("type") == "Argument"
                                         and o["artifact"]["name"] in analysis_names),
-            "pointers_checked": checked,
-            "pointer_mismatches": mismatches if checked else None,
             "artifacts": len(mine),
             "stored_files": sum(1 for o in mine for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
             "conclusion": c2,

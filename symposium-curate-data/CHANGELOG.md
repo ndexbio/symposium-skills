@@ -52,7 +52,12 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
   printing each prompt it sends; each stop is relayed from `answers.md` by `answer.py`, a question
   it does not list marked `UNLISTED`. Only four hard stops end it early (`rehearsal/watch.py`): the session's
   memory, the spend ceiling, a write Symposium reports in a community other than the step's own,
-  and a session that does no work for 30 minutes while its latest work is not a result. When each step ends, `check_run.py` judges what the
+  and a session hung: no work and no background notice for 30 minutes while not waiting on a
+  background shell command, decided from Claude Code's event stream (2.1.288 or later), the only
+  agent the rehearsal supports; a turn whose result is written, with nothing but a gate running and
+  no wake-up pending, is done, and a session that has not exited 60 seconds later is stopped with
+  what it left running, the gate recognised by Symposium's standard `gate --watch` as the last
+  segment of its command. Claude Code waits for a turn's background work after its reply up to `BACKGROUND_WAIT_CEILING_MS` (30 minutes by default, 10 to 60 allowed, refused by preflight otherwise), passed to it with `--settings`. When each step ends, `check_run.py` judges what the
   run produced, by meaning, at the skill's milestones; the summary lists every check, PASS, FAIL or
   NOT REACHED, gives one verdict, and on FAIL an agent's root cause and focused fix for each
   failure.

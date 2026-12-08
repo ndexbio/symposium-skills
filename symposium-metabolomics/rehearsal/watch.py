@@ -23,35 +23,40 @@ otherwise is for the checks to find once the rehearsal has run (compare.py, inte
   community  something is published or stored as a user context of a community this rehearsal
              did not create (--community): the machine's other communities are real, and a
              publication is seen by others and cannot be undone. Reading or naming one is not.
-  hung       the rehearsal run's session has shown no work for --idle-minutes (30) while
-             nothing could wake it: no background command it waits on is running and no wake-up
-             is pending (below). Work is any line but Claude Code's own notices (type `system`:
-             its start, retries of a stalled API call, background-task notices), so a turn whose
-             API calls keep stalling and retrying is hung too. The minutes are counted while the
-             machine is awake: sleep never stops a session.
+  hung       --idle-minutes (30) with no work and no background notice while the session
+             is not waiting on a background shell command (below). Work is any line of the
+             session's own, a sub-agent's included; Claude Code's notices (type `system`: its
+             start, retries of a stalled API call, background-task notices) are not, so a turn
+             whose API calls keep stalling and retrying is hung too. The minutes are counted
+             while the machine is awake: sleep never stops a session.
 
 The idle check is the rehearsal's sole stop for a hung or stuck rehearsal run: no other timeout,
 turn limit, duration limit or activity check exists. It decides from facts in the session's own
-stream, which this rehearsal requires to be Claude Code's (`background_tasks_changed` lists the
-background commands still running, `task_started` links each to the tool call and so the command
-that started it, `task_notification` marks each ending). Only a background command ending wakes a
-headless session, and each one ends at its own time limit or earlier.
+stream, which this rehearsal requires to be Claude Code's, 2.1.288 or later
+(`background_tasks_changed` lists the background tasks still running with their type,
+`task_started` links each to the tool call and so the command that started it,
+`task_notification` marks each ending). Only background work ending wakes a headless session. A
+background shell command ends at its own limit, 30 minutes by default and 2 hours at most; a
+background sub-agent writes its own lines into the stream, and Claude Code stops one that stalls.
 
-  waiting    a running background command is not a gate watcher. A gate watcher is recognised
-             only by Symposium's standard command, `gate --watch` (`/symposium gate --watch`,
-             the skill's `main.py gate --watch`, or `gate.py --watch`), never by the description
-             the session wrote. The gate is never watched, only recognised.
-  pending    a background command's notice has arrived since the session's latest work: the
-             session is about to work again.
+  gate       a running task whose command's last segment (split on ;, &&, || and newlines, with
+             shell variables assigned in the command resolved) is Symposium's standard gate
+             command: `/symposium gate --watch`, the skill's `main.py gate --watch`, or
+             `gate.py --watch`; never judged by the description the session wrote. The gate is
+             never watched, only recognised.
+  waiting    a running background shell command (`local_bash`) that is not a gate watcher
+  busy       a running task of any type, shell command or sub-agent, that is not a gate watcher
+  pending    a background notice has arrived since the session's latest work: the session is
+             about to work again
 
-  A  after the reply: where the session's latest work is its result, and it is neither waiting
-     nor has a wake-up pending, the turn is done. The session has 60 seconds (awake) to exit by
-     itself, as it does within a second when nothing is running; after that the session and every
-     process it left running, a gate included, are stopped. Nothing is written to the abort file,
-     and it exits 0.
-  B  otherwise: while the session is waiting or a wake-up is pending, the clock is held at zero;
-     a wait ends at its command's own time limit, and the notice wakes the session. Only with
-     nothing able to wake it do 30 minutes with no work trip the hung stop.
+  A  the turn is done where the session's latest work is its result, it is not busy, and no
+     wake-up is pending. The session has 60 seconds (awake) to exit by itself, as it does within
+     a second when nothing is running; after that the session and every process it left
+     running, a gate included, are stopped. Nothing is written to the abort file, and it exits 0.
+  B  every line of work and every background notice restarts the clock; while the session is
+     waiting the clock is held at zero, since the command's own limit bounds the wait and its
+     notice wakes the session. Otherwise --idle-minutes with nothing restarting the clock trips
+     the hung stop.
 
 Needs only the standard library.
 """
@@ -119,6 +124,8 @@ EXIT_SECONDS = 60  # a finished turn's time to exit by itself before it is stopp
 
 # Symposium's standard gate command, however the session spells its path
 GATE_WATCH = re.compile(r"(?:/symposium\s+gate|main\.py\s+gate|gate\.py)\b[^;&|\n]*?\s--watch\b")
+# the segments of a shell command: split on ;, &&, || and newlines
+SEGMENT = re.compile(r"[;\n]|&&|\|\|")
 
 
 class Watch:
@@ -131,32 +138,39 @@ class Watch:
         # machine sleeps
         self.last_line = time.monotonic()
         self.result = False  # whether the session's latest work is its result
-        self.running = []  # task ids of the background commands still running
+        self.running = {}  # task id -> task type, of the background tasks still running
         self.task_call = {}  # task id -> the tool call that started it
         self.call_command = {}  # tool call id -> its command text
-        self.pending = False  # a background command's notice has arrived since the latest work
+        self.pending = False  # a background notice has arrived since the latest work
 
     def gate_watcher(self, task):
-        return bool(GATE_WATCH.search(self.expand(self.call_command.get(self.task_call.get(task), ""))))
+        """Whether the task's command ends in Symposium's standard gate command."""
+        segments = [s for s in SEGMENT.split(self.expand(self.call_command.get(self.task_call.get(task), "")))
+                    if s.strip()]
+        return bool(segments) and bool(GATE_WATCH.search(segments[-1]))
 
     def waiting(self):
-        """Whether a running background command, other than a gate watcher, will wake the session."""
+        """A running background shell command, not a gate watcher: bounded, and its end wakes the session."""
+        return any(kind == "local_bash" and not self.gate_watcher(t) for t, kind in self.running.items())
+
+    def busy(self):
+        """A running task of any type, not a gate watcher: its end will wake the session."""
         return any(not self.gate_watcher(t) for t in self.running)
 
     def tick(self):
         self.memory()
-        if self.waiting() or self.pending:
+        if self.waiting():
             self.last_line = time.monotonic()  # held at zero: the command's end wakes the session
             return
         idle = time.monotonic() - self.last_line
-        if self.result:  # the turn is done: nothing running but a gate, no wake-up pending
+        if self.result and not self.busy() and not self.pending:  # rule A: the turn is done
             if idle >= EXIT_SECONDS:
                 raise Done(f"the turn's result was written and nothing could wake it; the session "
                            f"had not exited {idle:.0f} seconds later")
             return
-        if idle >= self.a.idle_minutes * 60:
-            raise Trip(f"hung: no work for {idle / 60:.0f} minutes, nothing running that could wake it, "
-                       "and no result")
+        if idle >= self.a.idle_minutes * 60:  # rule B
+            raise Trip(f"hung: no work and no background notice for {idle / 60:.0f} minutes, and no "
+                       "background command running that will wake the session")
 
     def memory(self):
         if time.time() - self.memory_checked < 1:
@@ -185,9 +199,10 @@ class Watch:
         if sub == "task_started":
             self.task_call[o.get("task_id")] = o.get("tool_use_id")
         elif sub == "background_tasks_changed":
-            self.running = [t.get("task_id") for t in o.get("tasks") or []]
+            self.running = {t.get("task_id"): t.get("task_type") for t in o.get("tasks") or []}
         elif sub == "task_notification":
             self.pending = True
+            self.last_line = time.monotonic()
         if kind == "assistant":
             m = o.get("message") or {}
             if m.get("id") and m.get("usage"):
@@ -208,7 +223,7 @@ class Watch:
 
     def tool(self, text):
         """A publication or a store into a community this rehearsal did not create."""
-        for seg in re.split(r"[;\n]|&&|\|\|", self.expand(text)):
+        for seg in SEGMENT.split(self.expand(text)):
             if PUBLISH.search(seg):
                 for name in contexts(seg):
                     if name not in self.communities and not name.startswith("qametab"):

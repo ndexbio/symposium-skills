@@ -6,7 +6,7 @@ recommendation and marks the question `UNLISTED`; the rehearsal's summary lists 
 communities are the ones named in the run's facts. The approval words are "I approve the roster."
 for an evaluation and "Approve and publish" for a corpus run.
 
-## The corpus runs (`corpus_1`, `corpus_ka`), made with the curation skill
+## The corpus run (`corpus_ka`), made with the curation skill
 
 - **The community:** the new corpus community named in the run's facts, on the Symposium data
   server on this machine (http://127.0.0.1:8790; its server-level user is `qametabroot`, already
@@ -21,7 +21,7 @@ for an evaluation and "Approve and publish" for a corpus run.
 - **The review table:** keep the scale at 4 origins and 12 sources; no retries; reject nothing.
   The approving turn says, in these words: "I approve the table. Approve and publish."
 
-## The evaluations (`eval_1`, `eval_ka`)
+## The evaluation (`eval_ka`)
 
 - **The corpus skill:** the default, `symposium-curate-data`.
 - **The corpus goals:** the one research goal in the corpus community named in the run's facts.
@@ -33,12 +33,6 @@ for an evaluation and "Approve and publish" for a corpus run.
   the roster."
 - **The claim set and criteria:** approve.
 - **Corpus coverage, where it stops:** continue.
-
-## The repeat evaluation (`eval_2`)
-
-- **The corpus skill and corpus goals:** as for `eval_1`.
-- **The eval community:** publish into the existing eval community named in the run's facts.
-- **A similar evaluation:** stop.
 
 ## Anything about credentials, keys or invites
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The whole rehearsal of symposium-metabolomics, unattended, from its first step to its summary.
-#   rehearsal/driver/rehearse.sh          run it
-#   rehearsal/driver/rehearse.sh --help   this usage
+#   rehearsal/driver/rehearse.sh                      run it
+#   rehearsal/driver/rehearse.sh --library <community> run it from interpret, on that library
+#   rehearsal/driver/rehearse.sh --help               this usage
 # Each invocation names itself r<MMDDHHMM> (UTC), founds new communities on the local data server
 # (qa_mlib_<name>, qa_mint_<name>), cleans what is local (runs/rehearsal/, the skill's
 # run folders, the QA folder), and runs every step, printing each prompt it sends. Ctrl-C stops
@@ -11,6 +12,10 @@
 # It ends with a summary: each milestone check, PASS, FAIL or NOT FOUND, then one verdict line
 # (rehearsal/verdict.py): "Rehearsal passed." (exit 0), or FAILED with the root cause to fix first
 # (exit 1); exit 130 on Ctrl-C.
+#
+# --library names an existing library community whose one analysis (besides the decoy) interpret
+# reads: the library, analyze and decoy steps are then skipped and the rehearsal starts at
+# interpret, into a new interpretation community.
 #
 # The settings drive.sh reads (MODEL, QA) pass through. SYMPOSIUM names the
 # Symposium command; SERVER_HANDLE the server-level user that founds communities (default
@@ -28,18 +33,23 @@ records=${RECORDS:-$HOME/.symposium/member}
 skill_home=$HOME/.symposium-metabolomics
 SYMPOSIUM=$sym; export SYMPOSIUM
 
+library=
+usage_error() { echo "rehearse.sh: $1; --help prints its usage" >&2; exit 2; }
 case ${1:-} in
   "") ;;
   -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
-  *) echo "rehearse.sh takes no arguments; --help prints its usage" >&2; exit 2 ;;
+  --library) [ -n "${2:-}" ] || usage_error "--library takes a community"; library=$2; [ $# = 2 ] || usage_error "--library <community> is its only argument" ;;
+  *) usage_error "unknown argument $1" ;;
 esac
 
 name=r$(date -u +%m%d%H%M)
-lib=qa_mlib_$name; int=qa_mint_$name
+lib=${library:-qa_mlib_$name}; int=qa_mint_$name
 RUNS=$here/runs/rehearsal; export RUNS
+export BACKGROUND_WAIT_CEILING_MS=${BACKGROUND_WAIT_CEILING_MS:-1800000}  # milliseconds; preflight allows 10 to 60 minutes
 R=$RUNS
-STEPS="preflight deploy library analyze check_analyze similar decoy interpret check_interpret shared check_shared query query2 summary"
-RUN_OF="analyze:analyze-$name similar:similar-$name interpret:interpret-$name shared:interpret-shared-$name query:query-$name query2:query2-$name"
+STEPS="preflight deploy library analyze check_analyze decoy interpret check_interpret query summary"
+RUN_OF="analyze:analyze-$name interpret:interpret-$name query:query-$name"
+[ -z "$library" ] || STEPS="preflight deploy interpret check_interpret query summary"
 
 # the previous rehearsal's local files go; nothing else under runs/ is touched
 rm -rf "$R"; mkdir -p "$R"
@@ -61,12 +71,28 @@ total_cost() {
     $(for p in $RUN_OF; do run_cost "${p#*:}"; done) $(cat "$R/answer-costs" 2>/dev/null)
 }
 closing() {  # the run's last reply, without drive.sh's closing line: the session's closing message
-  local f; f=$(last_reply "$1")
+  local f; f=$(last_reply "$1"); [ -n "$f" ] || return 0
   sed '/^\[turns: .*\]$/d' "$f" > "${f%.reply.md}.closing.md"; echo "${f%.reply.md}.closing.md"
 }
 last_line() { sed '/^\[turns: .*\]$/d' "$1" | sed '/^[[:space:]]*$/d' | tail -1; }
 pub() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")' "$RUNS/$1/rundir/publishing.json" "$2" 2>/dev/null; }
 record() { echo "$records/$1/$member/record"; }
+analysis() {  # the analysis goal's name, or with `short_name` its short name: analyze's own, or the library's one besides the decoy
+  local key=${1:-name}
+  if [ -z "$library" ]; then pub "analyze-$name" "$([ "$key" = name ] && echo published_goal_name || echo goal_short_name_default)"; return; fi
+  python3 -I - "$(record "$lib")" "$here/decoy/goal.json" "$key" <<'PY'
+import json, pathlib, sys
+decoy = json.load(open(sys.argv[2]))["artifact"]["name"]
+goals = [a for f in pathlib.Path(sys.argv[1]).glob("*.json") for a in [json.load(open(f)).get("artifact", {})]
+         if a.get("type") == "ResearchGoal" and a.get("skill") == "symposium-metabolomics"
+         and a.get("mode") == "analyze" and a.get("name") != decoy]
+if len(goals) == 1:
+    print(goals[0].get(sys.argv[3]) or "")
+PY
+}
+analyzed() {  # interpret's prerequisite: analyze published its goal, or --library names the library
+  [ -n "$library" ] || reached "analyze-$name"
+}
 sync() { $sym sync --user-context "$1/$member" > /dev/null 2>&1 || fail "sync of $1 as $member"; }
 
 stop_sessions() {  # the sessions under test and the gates they started; a background process ignores Ctrl-C
@@ -133,7 +159,7 @@ drive_run() {  # run kind communities first_prompt budget (USD)
       out=$(cat "$d/turn$(printf %02d "$n").abort"); hard "${out#STOPPED: } ($run, turn $n)"
     fi
     say "  reply: $reply; session \$$(run_cost "$run"), rehearsal \$$(total_cost)"
-    case $kind in analyze|interpret|shared)
+    case $kind in analyze|interpret)
       if last_line "$reply" | grep -q '^Report file: '; then say "  $run closed: $(last_line "$reply")"; return 0; fi ;;
     esac
     prompt=$d/p$(printf %02d $((n + 1))).md
@@ -167,10 +193,9 @@ found() {  # a new community with its admin (the gate) and its publishing member
 context_for() {  # the facts the relay needs, for one run
   local base="Input folder: $qa/input. Publishing member: $member. The gate: $gate, the community's admin; start it watching."
   case $1 in
-    analyze|similar) echo "$base Library community: $lib." ;;
+    analyze) echo "$base Library community: $lib." ;;
     interpret) echo "$base Library community (holds the analysis): $lib. Interpretation community: $int." ;;
-    shared) echo "$base Library community (holds the analysis, and is where this interpretation publishes): $lib." ;;
-    query) echo "Library community: $lib. Interpretation communities: $int, and $lib (the interpretation published into the library)." ;;
+    query) echo "Library community: $lib. Interpretation community: $int." ;;
   esac
 }
 
@@ -217,10 +242,17 @@ step_preflight() {
   check "Symposium's local data server at $server" "curl -s -o /dev/null --max-time 5 $server"
   check "the server-level user $root on this machine" "$sym use | grep -q '\"handle\": \"$root\"'"
   check "$lib and $int valid community names for Symposium (letters, digits, underscores; at most 20)" "valid_names $lib $int"
-  check "$lib and $int unused on this machine" "! $sym use | grep -q '_$name/' && [ ! -e $HOME/.symposium/admin/$lib ] && [ ! -e $HOME/.symposium/admin/$int ]"
+  if [ -n "$library" ]; then
+    check "$int unused on this machine" "! $sym use | grep -q '\"$int/' && [ ! -e $HOME/.symposium/admin/$int ]"
+    check "the library $lib, joined here as $member, holding one analysis by this skill besides the decoy" \
+      "$sym sync --user-context $lib/$member && [ -n \"\$(analysis)\" ]"
+  else
+    check "$lib and $int unused on this machine" "! $sym use | grep -q '_$name/' && [ ! -e $HOME/.symposium/admin/$lib ] && [ ! -e $HOME/.symposium/admin/$int ]"
+  fi
   c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H 'Range: bytes=0-400' \
     'https://gnps2.org/resultfile?task=a9552f8e5018401ba4af91934f916289&file=nf_output/networking/filtered_pairs.tsv')
   check "network access to gnps2.org" "[ '$c' = 206 ]"
+  check "BACKGROUND_WAIT_CEILING_MS a whole number from 600000 to 3600000 (10 to 60 minutes)" '[[ $BACKGROUND_WAIT_CEILING_MS =~ ^[1-9][0-9]*$ ]] && (( BACKGROUND_WAIT_CEILING_MS >= 600000 && BACKGROUND_WAIT_CEILING_MS <= 3600000 ))'
   [ $bad = 0 ] || fail "a requirement is missing (above); REHEARSAL.md, \"1. What you need in place\", says how to put each in place"
   result preflight PASS "every requirement in place"
 }
@@ -250,7 +282,7 @@ step_library() { found "$lib"; result library PASS "founded $lib"; }
 ran() { result "$step" PASS "\$$(run_cost "$1"), $(turn_of "$1") turns"; }
 
 # each run's spend budget, in USD: about twice the upper estimate (about()); spent, it is a hard stop
-budget() { case $1 in analyze) echo 22 ;; similar) echo 2 ;; interpret|shared) echo 26 ;; query) echo 4 ;; esac; }
+budget() { case $1 in analyze) echo 22 ;; interpret) echo 26 ;; query) echo 4 ;; esac; }
 
 analyze_prompt() { sed "s|<INPUTS>|$qa/input|g; s|<LIBRARY>|$lib|g" "$here/prompt.txt" > "$R/prompt-analyze.md"; }
 
@@ -274,19 +306,6 @@ step_check_analyze() {
   rows analyze "$d/compare.txt"
 }
 
-step_similar() {
-  local d=$RUNS/similar-$name since n
-  reached "analyze-$name" || return 0
-  analyze_prompt
-  drive_run "similar-$name" similar "$lib,$int" "$R/prompt-analyze.md" "$(budget similar)"; ran "similar-$name"
-  sync "$lib"
-  # S1: it stops at intake, naming the earlier run, and publishes nothing
-  since=$(cat "$d/since"); n=$(pub "analyze-$name" goal_short_name_default)
-  python3 "$reh/check_similar.py" --record "$(record "$lib")" --since "$since" --short-name "$n" \
-    --reply "$(last_reply "similar-$name")" > "$d/check.txt" 2>&1
-  rows similar "$d/check.txt"
-}
-
 step_decoy() {
   local f role
   reached "analyze-$name" || return 0
@@ -304,24 +323,24 @@ step_decoy() {
 }
 
 step_interpret() {
-  reached "analyze-$name" || return 0
+  analyzed || return 0
   found "$int"
   sed "s|<INTERPRETATION>|$int|g" "$here/prompt-interpret.txt" > "$R/prompt-interpret.md"
   drive_run "interpret-$name" interpret "$lib,$int" "$R/prompt-interpret.md" "$(budget interpret)"; ran "interpret-$name"
 }
 
-check_interpretation() {  # run, interpretation community, its goal (for a shared community)
-  local run=$1 c=$2 goal=${3:-} d=$RUNS/$1 a=$RUNS/analyze-$name x
-  reached "analyze-$name" "$run" || return 0
+check_interpretation() {  # run, interpretation community
+  local run=$1 c=$2 d=$RUNS/$1 a=$RUNS/analyze-$name x
+  analyzed && reached "$run" || return 0
   sync "$lib"; sync "$c"
   for x in "$lib" "$c"; do
     python3 "$here/fetch_files.py" --record "$(record "$x")" --out "$d/allfiles" --user-context "$x/$member" | tee -a "$R/log" | tail -1
   done
   if python3 "$reh/extract_record.py" --library "$(record "$lib")" --interpretation "$(record "$c")" \
-    ${goal:+--interpretation-goal "$goal"} --analysis-goal "$(pub "analyze-$name" published_goal_name)" \
+    --analysis-goal "$(analysis)" \
     --files "$d/allfiles" --run-dir "$a/rundir" --run-dir "$d/rundir" \
-    --closing "$(closing "analyze-$name")" --closing "$(closing "$run")" --approved "$a/approved" --approved "$d/approved" \
-    --short-name "$(pub "analyze-$name" goal_short_name_default)" --out "$d/facts.json" --per-feature "$d/per-feature.csv" \
+    --closing "$(closing "analyze-$name")" --approved "$a/approved" --approved "$d/approved" \
+    --short-name "$(analysis short_name)" --out "$d/facts.json" --per-feature "$d/per-feature.csv" \
     >> "$R/log" 2>&1; then
     # I6: the gold run's central conclusions, judged by meaning; without its verdict I6 is NOT FOUND
     python3 "$reh/judge.py" "$d/facts.json" --out "$d/conclusions.json" >> "$R/log" 2>&1
@@ -335,14 +354,6 @@ check_interpretation() {  # run, interpretation community, its goal (for a share
 
 step_check_interpret() { check_interpretation "interpret-$name" "$int"; }
 
-step_shared() {
-  reached "analyze-$name" || return 0
-  sed "s|<INTERPRETATION>|$lib|g" "$here/prompt-interpret.txt" > "$R/prompt-shared.md"
-  drive_run "interpret-shared-$name" shared "$lib,$int" "$R/prompt-shared.md" "$(budget shared)"; ran "interpret-shared-$name"
-}
-
-step_check_shared() { check_interpretation "interpret-shared-$name" "$lib" "$(pub "interpret-shared-$name" published_goal_name)"; }
-
 query_run() {  # run, prompt file, then check_query's sources
   local run=$1 prompt=$2 d=$RUNS/$1; shift 2
   drive_run "$run" query "$lib,$int" "$prompt" "$(budget query)"
@@ -354,15 +365,9 @@ query_run() {  # run, prompt file, then check_query's sources
 }
 
 step_query() {
-  reached "analyze-$name" "interpret-$name" || return 0
+  analyzed && reached "interpret-$name" || return 0
   sed "s|<LIBRARY>|$lib|g; s|<INTERPRETATION>|$int|g" "$here/prompt-query.txt" > "$R/prompt-query.md"
-  query_run "query-$name" "$R/prompt-query.md" --source "$lib:$(pub "analyze-$name" published_goal_name)" --source "$int"
-}
-
-step_query2() {
-  reached "interpret-$name" "interpret-shared-$name" || return 0
-  sed "s|<INTERPRETATION_1>|$int|g; s|<INTERPRETATION_2>|$lib|g" "$here/prompt-query-2.txt" > "$R/prompt-query2.md"
-  query_run "query2-$name" "$R/prompt-query2.md" --source "$int" --source "$lib:$(pub "interpret-shared-$name" published_goal_name)"
+  query_run "query-$name" "$R/prompt-query.md" --source "$lib:$(analysis)" --source "$int"
 }
 
 step_summary() {  # G1: every session on the chosen model; nothing forbidden touched
@@ -378,14 +383,10 @@ about() {  # what each step does, with its estimate
     library) echo "found the library community $lib" ;;
     analyze) echo "the GNPS2 task into $lib, each stop answered (about \$7–11, 1–1.5 h; budget \$$(budget analyze))" ;;
     check_analyze) echo "check the analysis against the gold run" ;;
-    similar) echo "start analyze again on $lib: it must find the similar run and stop (about \$1; budget \$$(budget similar))" ;;
     decoy) echo "add a decoy analysis goal to $lib" ;;
     interpret) echo "found $int and interpret the analysis into it (about \$10–13, 1.5–3 h; budget \$$(budget interpret))" ;;
     check_interpret) echo "check the interpretation against the gold run" ;;
-    shared) echo "interpret the analysis into $lib itself, under a short name of its own (about \$10–13; budget \$$(budget shared))" ;;
-    check_shared) echo "check the interpretation in $lib" ;;
     query) echo "query the analysis and the interpretation (about \$1–2; budget \$$(budget query))" ;;
-    query2) echo "query the two interpretations (about \$1–2; budget \$$(budget query))" ;;
     summary) echo "the integrity check, every check's result, and the verdict" ;;
   esac
 }
@@ -394,7 +395,7 @@ total=$(echo $STEPS | wc -w | tr -d ' ')
 say "Rehearsal $name of symposium-metabolomics: library $lib, interpretation $int; on $server."
 say "It runs unattended; Ctrl-C stops it. Its log and run folders are in $R."
 say "Steps: $STEPS"
-say "Estimate for the whole rehearsal: about \$40–55, 5–8 h."
+say "Estimate for the whole rehearsal: about \$28–42, 3.5–5 h."
 i=0
 for step in $STEPS; do
   i=$((i + 1))

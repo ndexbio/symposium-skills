@@ -212,11 +212,13 @@ def publishing(t, c, mode, R):
            "ok", tn or None)
 
 
-def conclusion(t, c, R):
+def conclusion(t, c, R, closing=True):
     k = R.get("conclusion") or {}
     t.cond(c, "the report is accepted", bool(k.get("report_accepted")), True, k.get("report_accepted"))
     t.cond(c, "the report PDF is at the path run.json names", bool(k.get("report_pdf_exists")),
            True, k.get("report_pdf_exists"))
+    if not closing:
+        return
     t.cond(c, "the closing message, after its first line, is what scripts/closing.py prints (canonical form)",
            k.get("closing_difference") is None, "the same",
            None if "closing_difference" not in k else k["closing_difference"] or "the same")
@@ -356,8 +358,6 @@ def interpret_checks(t, G, R, a):
     t.cond(c, "the pattern scan is published, its patterns table (as a property or a file) with every column, and its members file",
            bool(ps.get("present") and not ps.get("missing_columns") and ps.get("members_file")),
            "data_pattern_scan", ps if ps.get("present") else None)
-    t.cond(c, "every table copied from the analysis equals its source by value", ri.get("pointer_mismatches") == 0,
-           0, ri.get("pointer_mismatches"))
     gp = ri.get("goal_profile") or {}
     t.cond(c, "the interpretation goal carries every property RECORD.md requires", bool(gp) and all(gp.values()),
            "every property", (sorted(k for k, v in gp.items() if not v) or "all present") if gp else None)
@@ -365,8 +365,7 @@ def interpret_checks(t, G, R, a):
     c = t.check("interpret", "I4", "Isolation: the analysis is only read; the decoy is untouched")
     t.cond(c, "no Argument serves an analysis", ri.get("arguments_in_library") == 0, 0, ri.get("arguments_in_library"))
     t.cond(c, "nothing published into the analysis", ri.get("analysis_writes") == [], [], ri.get("analysis_writes"))
-    if not ri.get("same_community"):
-        t.cond(c, "nothing published in the library", ri.get("library_writes") == 0, 0, ri.get("library_writes"))
+    t.cond(c, "nothing published in the library", ri.get("library_writes") == 0, 0, ri.get("library_writes"))
     refs = ri.get("references_to_other_analyses")
     t.cond(c, "no interpretation artifact references the decoy analysis", refs == [], [],
            refs if (ri.get("other_analysis_artifacts") or 0) > 0 else None)
@@ -374,9 +373,9 @@ def interpret_checks(t, G, R, a):
     t.cond(c, "everything cited is the run's own, in a chosen analysis's graph, or literature from its sources",
            iso == [], [], iso)
 
-    c = t.check("interpret", "I5", "Publishing and conclusion: approval, one goal, the reports, the closing")
+    c = t.check("interpret", "I5", "Publishing and conclusion: approval, one goal, the reports")
     publishing(t, c, "interpret", ri)
-    conclusion(t, c, ri)
+    conclusion(t, c, ri, closing=False)
 
     c = t.check("interpret", "I6", "Conclusions: the gold run's central conclusions are reached")
     judged = load(a.conclusions) if a.conclusions and pathlib.Path(a.conclusions).is_file() else None

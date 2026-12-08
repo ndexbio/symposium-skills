@@ -8,7 +8,8 @@
 # Each step's checks are made once, when the step ends; a check never stops the rehearsal. Only a
 # hard stop does (rehearsal/watch.py): the session's memory past RAM_GB (default 8), the rehearsal's
 # spend past CEILING (default $25), a write in a community other than the step's own, or a turn
-# hung for IDLE_MINUTES (default 30) with no result. Ctrl-C stops it too.
+# hung: IDLE_MINUTES (default 30) with no work and no background notice while not waiting on a
+# background shell command. Ctrl-C stops it too.
 # It ends with a summary: every check, PASS, FAIL or NOT REACHED; any hard stop; one verdict line,
 # PASS or FAIL; and, on FAIL, an agent's analysis of each failure, its root cause and one focused
 # fix. Exit 0 on PASS, 1 on FAIL, 130 on Ctrl-C.
@@ -28,6 +29,7 @@ records=${RECORDS:-$HOME/.symposium/member}
 skill_home=$HOME/.symposium-curate-data
 model=${MODEL:-claude-sonnet-5-5}
 CEILING=${CEILING:-25}; export CEILING
+export BACKGROUND_WAIT_CEILING_MS=${BACKGROUND_WAIT_CEILING_MS:-1800000}  # milliseconds; preflight allows 10 to 60 minutes
 SYMPOSIUM=$sym; export SYMPOSIUM
 forbid="$skill_repo,$HOME/.claude/plans"
 
@@ -203,6 +205,7 @@ step_preflight() {
   # optional: a run without it shares OpenAlex's small free daily budget (the driver README, "What you need")
   if [ -s "$HOME/.config/openalex/api_key" ]; then say "  ok    an OpenAlex API key in ~/.config/openalex/api_key"
   else say "  note  no OpenAlex API key in ~/.config/openalex/api_key; optional, the driver README says how to add one"; fi
+  check "BACKGROUND_WAIT_CEILING_MS a whole number from 600000 to 3600000 (10 to 60 minutes)" '[[ $BACKGROUND_WAIT_CEILING_MS =~ ^[1-9][0-9]*$ ]] && (( BACKGROUND_WAIT_CEILING_MS >= 600000 && BACKGROUND_WAIT_CEILING_MS <= 3600000 ))'
   [ $bad = 0 ] || abort "a requirement is missing (above); the driver README, \"What you need\", says how to put each in place"
 }
 

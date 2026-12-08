@@ -48,8 +48,10 @@ model=${MODEL:-claude-sonnet-5-5}
 # written once, so its time is the first approval's, which the publish-timing check reads
 grep -qi 'approve and publish' "$prompt" && [ ! -e "$dir/approved" ] && touch "$dir/approved"
 # the rehearsal run's session leads a process group of its own, so the watcher can stop it whole
+# BACKGROUND_WAIT_CEILING_MS (rehearse.sh): how long the turn waits for its background work after its
+# reply, passed under the one name Claude Code reads it by
 python3 -c 'import os,sys; os.setpgrp(); os.execvp(sys.argv[1], sys.argv[1:])' \
-  claude -p "$@" --model "$model" --allowedTools Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch NotebookEdit --permission-mode acceptEdits --output-format stream-json --verbose < "$prompt" > "$dir/turn$n.jsonl" 2> "$dir/turn$n.stderr" &
+  claude -p "$@" --model "$model" --allowedTools Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch NotebookEdit --permission-mode acceptEdits --output-format stream-json --verbose --settings "{\"env\":{\"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS\":\"$BACKGROUND_WAIT_CEILING_MS\"}}" < "$prompt" > "$dir/turn$n.jsonl" 2> "$dir/turn$n.stderr" &
 cpid=$!  # also the session's process group
 # what a stop also ends, wherever it runs: the skill's run folders and the QA folder. It is passed
 # in the environment, not on the command line, so the watcher never matches itself.

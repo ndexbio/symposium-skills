@@ -110,6 +110,12 @@ one.
    approved, since approving the draft is not approval to publish
    ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
+These are interpret's only stops. A paper that cannot be fully accessed is put to the user at the
+next of them, with its link, asking for a copy
+([INTERPRET.md, "Literature Interrogation"](INTERPRET.md#11-literature-interrogation)); until one
+comes, it is cited at the access level reached. Everything else is yours to decide by these
+documents, carrying on and saying what you decided at the next stop and in the reports.
+
 ## Carry out interpret
 
 1. → **[INTERPRET.md, "Sections"](INTERPRET.md#sections)** — read the analyses, evaluate every

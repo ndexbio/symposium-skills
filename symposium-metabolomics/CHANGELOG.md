@@ -24,6 +24,13 @@ frontmatter, as `metadata.version`. The repository's
 
 ### Changed
 
+- **Interpret stops only where the skillset it was built from stops.** Its stops are intake, the
+  pattern checkpoint, each group of further analyses, the draft reports and what leaves this
+  machine (`reference/INTERPRET-MODE.md`, "Where interpret stops and asks"). A paper it cannot
+  fully access is put to the user at the next of them; the rest it decides itself and reports.
+- **The interpret checks no longer compare copied tables by value or the closing message word
+  for word.** I3 and I5 keep their other conditions; the rehearsal's verdict rests on the
+  interpretation reaching the gold run's central conclusions (I6).
 - **`reference/ANALYZE.md` and `reference/INTERPRET.md` open with an index of their sections.**
   Neither can be read in one piece. ANALYZE.md's "Stages" lists every stage in order, with the
   steps inside a stage that run by default, such as the feature-merge recommendation and compound
@@ -76,7 +83,7 @@ frontmatter, as `metadata.version`. The repository's
   it started in the background (REPORT.md, "The order").
 - **The rehearsal checks what each mode produces at its milestones, and lets a session reach it
   its own way.** About forty literal rows are now a few milestone checks (REHEARSAL.md, "3. The
-  expectations"): A1–A5 for analyze, S1 for analyze started again, I1–I6 for each interpretation,
+  expectations"): A1–A5 for analyze, I1–I6 for each interpretation,
   Q1 for each query and G1 for the whole rehearsal, each PASS, FAIL or NOT FOUND. Every comparison
   is logical: texts in canonical form, numbers as numbers, tables found by their columns wherever
   they are stored, detection bins by their bounds; a value the extractor cannot find is NOT FOUND,
@@ -87,14 +94,14 @@ frontmatter, as `metadata.version`. The repository's
 - **Only a hard stop ends a rehearsal early.** `rehearsal/watch.py` stops a session for low
   memory, for a run that has spent its budget (about twice its estimate), for publishing into
   a community the rehearsal did not create, or for a rehearsal run hung: its session showing no
-  work for 30 minutes while nothing could wake it (no background command it waits on running, no
-  wake-up pending), Claude Code's own notices, such as API retries, not counting as work, and the
-  minutes counted while the machine is awake. That idle check is the sole stop for a hung or
-  stuck rehearsal run, decided from Claude Code's event stream, the only agent the rehearsal
-  supports; where the session's latest work is its result and nothing can wake it, the turn is
-  done, and a session that has not exited by itself 60 seconds later is stopped with what it left
-  running, a gate included; the gate is recognised by
-  Symposium's standard `gate --watch` command, never watched; whether a session touched
+  work and no background notice for 30 minutes while not waiting on a background shell command,
+  Claude Code's own notices, such as API retries, not counting as work, and the minutes counted
+  while the machine is awake. Claude Code waits for a turn's background work after its reply up to `BACKGROUND_WAIT_CEILING_MS` (30 minutes by default, 10 to 60 allowed, refused by preflight otherwise), passed to it with `--settings`. That idle check is the sole stop for a hung or stuck rehearsal run,
+  decided from Claude Code's event stream (2.1.288 or later), the only agent the rehearsal
+  supports; where the session's latest work is its result, nothing but a gate is running and no
+  wake-up is pending, the turn is done, and a session that has not exited by itself 60 seconds
+  later is stopped with what it left running, a gate included; the gate is recognised by
+  Symposium's standard `gate --watch` command as the last segment of its command, never watched; whether a session touched
   the repository or ran on another model is the integrity check, G1 (`rehearsal/integrity.py`). Checks never stop the
   rehearsal; a step whose prerequisite was not produced is NOT REACHED, and every other step runs.
   It ends with every check's result and one verdict line (`rehearsal/verdict.py`): passed only
@@ -108,8 +115,8 @@ frontmatter, as `metadata.version`. The repository's
   passed to the user as a warning, and the run goes on.
 - **The README's worked example names the example study's input files**, in `rehearsal/inputs/`.
 - **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
-  arguments, takes every step — checks, deploy, the communities, analyze, the similar-run check,
-  the decoy, both interpret runs and both queries, each read with its check script — on new
+  arguments, takes every step — checks, deploy, the communities, analyze,
+  the decoy, interpret and the query (with `--library` naming an existing library, from interpret on), each read with its check script — on new
   throwaway communities on the local data server, printing each prompt it sends; each stop is
   relayed from `answers.md` by `answer.py`, a question it does not list marked `UNLISTED`. It
   cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions and their gates,

@@ -21,16 +21,41 @@ end a rehearsal early; nothing else here judges the run:
              community is the one in the session Symposium names for the command: the first line
              `session: <community>/<handle>` of a free-text report, or the report's `session`. A
              server-level session (`server/<handle>`) founds and invites; it writes no record.
-  hung       the session does no work for --idle-minutes while it is alive, and its latest work
-             is not a result
+  hung       --idle-minutes (30) with no work and no background notice while the session is
+             alive and not waiting on a background shell command (below)
 
-Activity is the session's own work: its messages, tool calls, tool results and results (the
-stream's `assistant`, `user` and `result` lines). Claude Code's notices (retries, heartbeats, task
-notices) are not activity. The idle clock restarts on each piece of work, and counts only while
-the machine is awake. Where the session's latest work is its result when it falls idle for
---idle-minutes, the session is only held open, by a gate it left running say: the turn ends
-normally, which is no stop. Either way, and at every stop, the
-session and every process below it, a gate among them, are stopped.
+Work is the session's own: its messages, tool calls, tool results and results (the stream's
+`assistant`, `user` and `result` lines), a sub-agent's included. Claude Code's notices (retries,
+heartbeats, task notices) are not work, so a turn whose API calls keep stalling and retrying is
+hung too. The minutes are counted while the machine is awake.
+
+The idle check is the rehearsal's sole stop for a hung or stuck session. It decides from facts in
+the session's own stream, which this rehearsal requires to be Claude Code's, 2.1.288 or later
+(`background_tasks_changed` lists the background tasks still running with their type,
+`task_started` links each to the tool call and so the command that started it,
+`task_notification` marks each ending). Only background work ending wakes a headless session. A
+background shell command ends at its own limit, 30 minutes by default and 2 hours at most; a
+background sub-agent writes its own lines into the stream, and Claude Code stops one that stalls.
+
+  gate       a running task whose command's last segment (split on ;, &&, || and newlines, with
+             shell variables assigned in the command resolved) is Symposium's standard gate
+             command: `/symposium gate --watch`, the skill's `main.py gate --watch`, or
+             `gate.py --watch`; never judged by the description the session wrote. The gate is
+             never watched, only recognised.
+  waiting    a running background shell command (`local_bash`) that is not a gate watcher
+  busy       a running task of any type, shell command or sub-agent, that is not a gate watcher
+  pending    a background notice has arrived since the session's latest work
+
+  A  the turn is done where the session's latest work is its result, it is not busy, and no
+     wake-up is pending. The session has 60 seconds (awake) to exit by itself, as it does within
+     a second when nothing is running; after that the session and every process below it, a gate
+     among them, are stopped. That is no stop: nothing is written to --stop-file, and it exits 0.
+  B  every piece of work and every background notice restarts the clock; while the session is
+     waiting the clock is held at zero, since the command's own limit bounds the wait and its
+     notice wakes the session. Otherwise --idle-minutes with nothing restarting the clock is the
+     hung stop.
+
+At every stop the session and every process below it, a gate among them, are stopped.
 
 A stop writes `<stop>: <reason>` to --stop-file and exits 2; otherwise it exits 0 once the session
 ends. Standard library only.
@@ -57,6 +82,10 @@ WORK = ("assistant", "user", "result")
 SUBMITTED = re.compile(r"^\s*\S+: submitted\s+symposium-data:", re.M)
 ACCEPTED = re.compile(r"^\s*ACCEPTED -> ", re.M)
 SESSION_LINE = re.compile(r"^session: (\S+)\s*$", re.M)
+EXIT_SECONDS = 60  # a finished turn's time to exit by itself before it is stopped
+GATE_WATCH = re.compile(r"(?:/symposium\s+gate|main\.py\s+gate|gate\.py)\b[^;&|\n]*?\s--watch\b")
+SEGMENT = re.compile(r"[;\n]|&&|\|\|")  # the segments of a shell command
+ASSIGN = re.compile(r"\b([A-Za-z_]\w*)=['\"]?([^\s'\";&|]+)")
 
 
 class Stop(Exception):
@@ -116,6 +145,13 @@ def stop_all(pid):
             pass
 
 
+def expand(text):
+    """A command with the shell variables it assigns resolved, so `S=…/main.py; $S gate` names main.py."""
+    for var, val in ASSIGN.findall(text):
+        text = re.sub(r"\$\{?" + re.escape(var) + r"\b\}?", lambda _m, v=val: v, text)
+    return text
+
+
 def reports(text):
     """(session label, report text) for each Symposium report in a tool's output."""
     out = []
@@ -153,7 +189,14 @@ class Watch:
     def __init__(self, a):
         self.a = a
         self.usage = {}  # message id -> (model, usage of its last event)
-        self.result = False
+        self.result = False  # whether the session's latest work is its result
+        # the idle clock: the turn's start, then its latest work or background notice; monotonic,
+        # so it pauses while the machine sleeps
+        self.last_work = time.monotonic()
+        self.running = {}  # task id -> task type, of the background tasks still running
+        self.task_call = {}  # task id -> the tool call that started it
+        self.call_command = {}  # tool call id -> its command text
+        self.pending = False  # a background notice has arrived since the latest work
 
     def turn_spend(self):
         total = 0.0
@@ -165,13 +208,27 @@ class Watch:
         return total * ESTIMATE_FACTOR
 
     def event(self, o):
-        """Takes one line of the stream; returns whether it is the session's work."""
+        """Takes one line of the stream."""
         kind = o.get("type")
         if kind in WORK:
             self.result = kind == "result"
+            self.last_work = time.monotonic()
+            self.pending = False
+        sub = o.get("subtype")
+        if sub == "task_started":
+            self.task_call[o.get("task_id")] = o.get("tool_use_id")
+        elif sub == "background_tasks_changed":
+            self.running = {t.get("task_id"): t.get("task_type") for t in o.get("tasks") or []}
+        elif sub == "task_notification":
+            self.pending = True
+            self.last_work = time.monotonic()
         m = o.get("message") if isinstance(o.get("message"), dict) else {}
-        if kind == "assistant" and m.get("id") and m.get("usage"):
-            self.usage[m["id"]] = (m.get("model"), m["usage"])
+        if kind == "assistant":
+            if m.get("id") and m.get("usage"):
+                self.usage[m["id"]] = (m.get("model"), m["usage"])
+            for c in m.get("content") or []:
+                if isinstance(c, dict) and c.get("type") == "tool_use":
+                    self.call_command[c.get("id")] = str((c.get("input") or {}).get("command") or "")
         if kind == "user":
             for c in m.get("content") or []:
                 if isinstance(c, dict) and c.get("type") == "tool_result":
@@ -186,11 +243,34 @@ class Watch:
         spent = self.a.spent + self.turn_spend()
         if spent >= self.a.ceiling:
             raise Stop(f"spend: the rehearsal's spend reached ${spent:.2f}, its ceiling is ${self.a.ceiling:.2f}")
-        return kind in WORK
 
-    def idle(self, seconds):
-        if not self.result:
-            raise Stop(f"hung: no work for {seconds / 60:.0f} minutes, and the session's latest work is not a result")
+    def gate_watcher(self, task):
+        """Whether the task's command ends in Symposium's standard gate command."""
+        segments = [s for s in SEGMENT.split(expand(self.call_command.get(self.task_call.get(task), "")))
+                    if s.strip()]
+        return bool(segments) and bool(GATE_WATCH.search(segments[-1]))
+
+    def waiting(self):
+        """A running background shell command, not a gate watcher: bounded, and its end wakes the session."""
+        return any(kind == "local_bash" and not self.gate_watcher(t) for t, kind in self.running.items())
+
+    def busy(self):
+        """A running task of any type, not a gate watcher: its end will wake the session."""
+        return any(not self.gate_watcher(t) for t in self.running)
+
+    def tick(self):
+        """The idle check: raises the hung stop (rule B); returns whether the turn is done (rule A)."""
+        now = time.monotonic()
+        if self.waiting():
+            self.last_work = now  # held at zero: the command's end wakes the session
+            return False
+        idle = now - self.last_work
+        if self.result and not self.busy() and not self.pending:
+            return idle >= EXIT_SECONDS
+        if idle >= self.a.idle_minutes * 60:
+            raise Stop(f"hung: no work and no background notice for {idle / 60:.0f} minutes, and no "
+                       "background command running that will wake the session")
+        return False
 
     def memory(self):
         gb = ram_gb(self.a.pid)
@@ -210,8 +290,7 @@ def main():
     ap.add_argument("--stop-file", required=True)
     a = ap.parse_args()
     w = Watch(a)
-    idle_after = a.idle_minutes * 60
-    last_work = last_ram = time.monotonic()
+    last_ram = time.monotonic()
     f, buf = None, ""
     try:
         while alive(a.pid):
@@ -226,17 +305,16 @@ def main():
                     except ValueError:
                         o = None
                     buf = ""
-                    if isinstance(o, dict) and w.event(o):
-                        last_work = time.monotonic()
+                    if isinstance(o, dict):
+                        w.event(o)
                 continue
             now = time.monotonic()
             if now - last_ram >= 10:
                 last_ram = now
                 w.memory()
-            if now - last_work >= idle_after:
-                w.idle(now - last_work)
-                print(f"idle: the session's latest work is its result, and it did no work for {a.idle_minutes:g} "
-                      "minutes; the turn ended, and the processes it left running were stopped")
+            if w.tick():
+                print(f"ended: the turn's result was written and nothing could wake it; the session had not "
+                      f"exited {EXIT_SECONDS} seconds later, so it and the processes it left running were stopped")
                 stop_all(a.pid)
                 return 0
             time.sleep(2)

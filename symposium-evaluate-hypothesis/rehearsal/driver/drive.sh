@@ -45,7 +45,9 @@ fi
 # the prompt file's time is when the user's message was sent
 cp "$prompt" "$dir/turn$n.prompt.md"
 model=${MODEL:-claude-sonnet-5-5}
-claude -p "$@" --model "$model" --allowedTools Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch Agent --permission-mode acceptEdits --output-format stream-json --verbose < "$prompt" > "$dir/turn$n.jsonl" 2> "$dir/turn$n.stderr" &
+# BACKGROUND_WAIT_CEILING_MS (rehearse.sh): how long the turn waits for its background work after its
+# reply, passed under the one name Claude Code reads it by
+claude -p "$@" --model "$model" --allowedTools Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch Agent --permission-mode acceptEdits --output-format stream-json --verbose --settings "{\"env\":{\"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS\":\"$BACKGROUND_WAIT_CEILING_MS\"}}" < "$prompt" > "$dir/turn$n.jsonl" 2> "$dir/turn$n.stderr" &
 cpid=$!
 python3 -I "$skill_repo/rehearsal/watch.py" --events "$dir/turn$n.jsonl" --pid "$cpid" \
   --community "${COMMUNITY:?set COMMUNITY}" --spent "${SPENT:?set SPENT}" --ceiling "${CEILING:?set CEILING}" \

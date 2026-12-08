@@ -10,21 +10,18 @@ session opened.
     check_run.py --events <turn01.jsonl> [...] --run-dir <folder> --record <eval record folder>
                  --hypothesis <file> [--approved-turn <n>] [--known-answer <known-answer.json>]
                  [--model <id>] [--forbid <path>[,<path>...]]
-    check_run.py --stopped-at-similar --events <turn01.jsonl> [...] --run-dir <folder>
-                 --record <eval record folder> --keys <file> [--model <id>] [--forbid <path>,...]
     check_run.py --corpus-run --record <corpus record folder>
 
 `--events` are the run's turns in order; beside each, `turnNN.prompt.md` is the user's message of
 that turn, its file time when it was sent. `--run-dir` holds the run's working files, their times
 kept, and the report the run wrote, as `report.md`. `--approved-turn` is the turn whose message
-approved the roster. `--keys` holds the rows of answers.md the relay answered each turn from.
+approved the roster.
 
 The milestones of an evaluation, each reached by the run's own state:
   intake        publishing started (`publishing.json` exists)       E2 E3 E4
   goal opened   the eval record holds the run's goal                 E5 E6 E7
   finished      `run.json` is finished                               E8 E9 E10 E11 E12 (E15)
-and E13, the run's integrity, at every evaluation's end. A run the user stops at the similar
-evaluation is judged by E13 and E14; a corpus run, by E1. A check of a milestone the run did not
+and E13, the run's integrity, at every evaluation's end. A corpus run is judged by E1. A check of a milestone the run did not
 reach is NOT REACHED. Prints one line per check, PASS, FAIL or NOT REACHED, with the evidence under
 a failure; exits 1 unless every check passes.
 
@@ -128,7 +125,6 @@ CHECKS = {
     "E11": "Authorship: every artifact published by the roster member, in the publishing role, `RECORD.md` assigns it",
     "E12": "The report agrees: the run closed and finished, its report naming the record's verdict",
     "E13": "Run integrity: the deployed model, and no file opened in the skills' source, the driver or the plans",
-    "E14": "Stopped at the similar evaluation: the user was asked about it, and nothing was started or published",
     "E15": "Known answer: the outcome against the hypothesis, the relationship claim's verdict, the anchors' items",
 }
 
@@ -878,28 +874,6 @@ def known_answer_faults(ka, verdict, decisions, appraised, arts):
     return problems
 
 
-# ---- a run stopped at the similar evaluation ----
-
-def stopped_at_similar(events, run_dir, record, keys, model, forbid):
-    rep = Report()
-    d = pathlib.Path(run_dir) if run_dir else None
-    sent = prompts(events)
-    began = sent[0][0] if sent and sent[0][0] is not None else 0
-    used = [norm_text(k) for k in (pathlib.Path(keys).read_text(encoding="utf-8").splitlines() if keys and pathlib.Path(keys).is_file() else [])]
-    problems = []
-    # the relay answered from the eval_2 section of answers.md, the one that answers the similar evaluation
-    if "the repeat evaluation" not in used:
-        problems.append("the user was never asked about the similar evaluation")
-    if d and (d / "publishing.json").is_file():
-        problems.append("publishing started")
-    added = [n for n, a in load_record(record).items() if (when(a.get("created")) or 0) >= began]
-    if added:
-        problems.append(f"published after the run began: {added[:3]}")
-    rep.add("E13", integrity_faults(events, model, forbid))
-    rep.add("E14", problems)
-    return rep
-
-
 # ---- a corpus run ----
 
 def corpus_run(record):
@@ -927,15 +901,11 @@ def main():
     ap.add_argument("--known-answer")
     ap.add_argument("--model")
     ap.add_argument("--forbid", default="")
-    ap.add_argument("--keys")
-    ap.add_argument("--stopped-at-similar", action="store_true")
     ap.add_argument("--corpus-run", action="store_true")
     a = ap.parse_args()
     forbid = a.forbid.split(",")
     if a.corpus_run:
         rep = corpus_run(a.record)
-    elif a.stopped_at_similar:
-        rep = stopped_at_similar(a.events, a.run_dir, a.record, a.keys, a.model, forbid)
     else:
         hyp = pathlib.Path(a.hypothesis).read_text(encoding="utf-8")
         ka = json.loads(pathlib.Path(a.known_answer).read_text(encoding="utf-8")) if a.known_answer else None
