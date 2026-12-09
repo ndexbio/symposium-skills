@@ -60,9 +60,9 @@ commands and its goal isolation levels.
   shared keyless budget is spent. Where no index of open copies answers, nothing stands in for the
   lookup, and the review table says `Open-copy lookup not run: <why>` (`ACCESS.md`, `CURATING.md`).
 - **The rehearsal runs from one unattended script, judged at the skill's milestones.**
-  `rehearsal/driver/rehearse.sh`, with no arguments, deletes every earlier rehearsal's run folders,
-  then runs the known-answer control and the rehearsal run, each to its end, each a new goal in
-  the reserved community `rh_curate_data` on the local data server, founded by the preflight the
+  `rehearsal/driver/rehearse.sh [--run bile|mmr]` deletes every earlier rehearsal's run folders,
+  then runs one run to its end: `mmr`, the known-answer control, by default, or `bile`, the
+  rehearsal hypothesis, a new goal in the reserved community `rh_curate_data` on the local data server, founded by the preflight the
   first time and found after, the goal's short name carrying the rehearsal's name and given in the
   first prompt; one rehearsal of curate-data or evaluate-hypothesis runs at a time, under a lock;
   the answers decline reuse, and C12 checks that every artifact cites only the run's own goal, the

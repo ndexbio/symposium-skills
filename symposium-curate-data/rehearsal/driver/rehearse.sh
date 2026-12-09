@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # The whole rehearsal of symposium-curate-data, unattended, from its first step to its summary.
-#   rehearsal/driver/rehearse.sh          run it
-#   rehearsal/driver/rehearse.sh --help   this usage
-# Each invocation names itself r<MMDDHHMM> (UTC). Both of its runs publish into one reserved
-# community on the local data server, rh_curate_data, founded by this script the first time and
-# found after; each run opens a new goal there, under a short name carrying the invocation's name
-# (mmr_autism_<name>, bile_fxr_<name>). It deletes every earlier rehearsal's run folders (runs/),
+#   rehearsal/driver/rehearse.sh                    run it: the mmr run
+#   rehearsal/driver/rehearse.sh --run bile|mmr     the one run named: mmr, the known-answer
+#                                                   control (the default); bile, the rehearsal
+#                                                   hypothesis
+#   rehearsal/driver/rehearse.sh --help             this usage
+# Each invocation names itself r<MMDDHHMM> (UTC). Its run publishes into one reserved community
+# on the local data server, rh_curate_data, founded by this script the first time and found
+# after; the run opens a new goal there, under a short name carrying the invocation's name
+# (mmr_autism_<name> or bile_fxr_<name>). It deletes every earlier rehearsal's run folders (runs/),
 # empties the QA folder, and runs every step to its end, printing each prompt it sends.
 # Each step's checks are made once, when the step ends; a check never stops the rehearsal. Only a
 # hard stop does (rehearsal/watch.py): the session's memory past RAM_GB (default 8), the rehearsal's
@@ -35,11 +38,16 @@ export BACKGROUND_WAIT_CEILING_MS=${BACKGROUND_WAIT_CEILING_MS:-1800000}  # mill
 SYMPOSIUM=$sym; export SYMPOSIUM
 forbid="$skill_repo,$HOME/.claude/plans"
 
+usage() { echo "rehearse.sh [--run bile|mmr]; --help prints its usage" >&2; exit 2; }
+which=mmr
 case ${1:-} in
   "") ;;
   -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
-  *) echo "rehearse.sh takes no arguments; --help prints its usage" >&2; exit 2 ;;
+  --run) [ $# -eq 2 ] || usage; which=$2 ;;
+  --run=*) [ $# -eq 1 ] || usage; which=${1#--run=} ;;
+  *) usage ;;
 esac
+case $which in bile|mmr) ;; *) usage ;; esac
 
 name=r$(date -u +%m%d%H%M)
 community=rh_curate_data  # reserved: founded once, then found; each run adds a goal
@@ -47,8 +55,12 @@ ka=$community; c1=$community
 short_ka=mmr_autism_$name; short_1=bile_fxr_$name
 RUNS=$here/runs/rehearsal; export RUNS
 R=$RUNS
-STEPS="preflight deploy curate_ka curate_1 summary"
-RUN_OF="curate_ka:curate-ka-$name curate_1:curate-1-$name"
+case $which in  # the one run this invocation makes
+  bile) only_step=curate_1; only_run=curate-1-$name; only_short=$short_1; estimate="\$7–12, about an hour" ;;
+  mmr) only_step=curate_ka; only_run=curate-ka-$name; only_short=$short_ka; estimate="\$2–4, under an hour" ;;
+esac
+STEPS="preflight deploy $only_step summary"
+RUN_OF="$only_step:$only_run"
 
 # every earlier rehearsal's run folders go
 rm -rf "$here/runs"; mkdir -p "$R/checks"
@@ -293,10 +305,10 @@ about() {  # what each step does, with its estimate
 }
 
 total=$(echo $STEPS | wc -w | tr -d ' ')
-say "Rehearsal $name of symposium-curate-data: goals $short_ka and $short_1 in the reserved community $community on $server."
+say "Rehearsal $name of symposium-curate-data, the $which run: goal $only_short in the reserved community $community on $server."
 say "It runs unattended; Ctrl-C stops it. Its log and run folders are in $R."
 say "Steps: $STEPS"
-say "Estimate for the whole rehearsal: about \$10–16, 1–2 h; spend ceiling \$$CEILING."
+say "Estimate for the whole rehearsal: about $estimate; spend ceiling \$$CEILING."
 i=0
 for step in $STEPS; do
   i=$((i + 1))

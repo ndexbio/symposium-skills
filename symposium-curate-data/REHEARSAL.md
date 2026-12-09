@@ -3,7 +3,8 @@
 What a correct run looks like, end to end.
 
 This is the baseline a change to this skill's prose is read against. The whole rehearsal runs,
-unattended, from one script in the driver folder, `rehearsal/driver/rehearse.sh`;
+unattended, from one script in the driver folder, `rehearsal/driver/rehearse.sh`, one run per
+invocation: the known-answer control by default, or with `--run bile` the rehearsal hypothesis;
 [`rehearsal/driver/README.md`](rehearsal/driver/README.md), "Running a rehearsal, step by step",
 says how. The folder is kept out of the session's sight. Its `drive.sh` runs a
 **fresh** headless session in the QA folder `~/dev/qa-curate` on `claude-sonnet-5-5`, sends the
@@ -50,7 +51,7 @@ table. Any hypothesis with those properties will do.
 
 ### The known-answer control
 
-A second run, a new goal in the same reserved community, on a hypothesis the literature settles. Its answer is
+The default run, `--run mmr`, a new goal in the same reserved community, on a hypothesis the literature settles. Its answer is
 fixed before the run in `rehearsal/known-answer.json`, so what the corpus holds is checked against
 something stated in advance rather than only judged:
 

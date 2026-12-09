@@ -19,10 +19,10 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE` and `refere
 
 ## Running a rehearsal, step by step
 
-Running the rehearsal is the most complete way to run this skill: live, on two real scientific
-questions. A headless agent session curates a literature corpus for each hypothesis, the
-known-answer control first, and each stop it makes is answered, by a relay, as `answers.md` sets
-out. Every run goes to its end; when its step ends, `check_run.py` judges what it produced at the
+Running the rehearsal is the most complete way to run this skill: live, on a real scientific
+question, one per rehearsal: the known-answer control (`mmr`, the default), or the rehearsal
+hypothesis (`bile`). A headless agent session curates a literature corpus for the hypothesis, and
+each stop it makes is answered, by a relay, as `answers.md` sets out. The run goes to its end; when its step ends, `check_run.py` judges what it produced at the
 skill's milestones, and the summary gives one verdict.
 
 The skill under test is installed only in the QA folder, `~/dev/qa-curate`, never machine-wide.
@@ -61,15 +61,16 @@ The first step checks each of these and stops where one is missing.
 ### Run it
 
 ```sh
-symposium-curate-data/rehearsal/driver/rehearse.sh
+symposium-curate-data/rehearsal/driver/rehearse.sh [--run bile|mmr]
 ```
 
-It takes no arguments (`--help` prints its usage) and needs nothing more: it runs unattended from
-its first step to its summary. Each run of it:
+`--run` names the one run it makes: `mmr`, the known-answer control, the default; or `bile`, the
+rehearsal hypothesis. It takes nothing else (`--help` prints its usage) and needs nothing more: it
+runs unattended from its first step to its summary. Each run of it:
 
-- names the rehearsal `r<MMDDHHMM>`, in UTC; both of its runs publish into one reserved community
+- names the rehearsal `r<MMDDHHMM>`, in UTC; its run publishes into one reserved community
   on the local data server only, `rh_curate_data`, which the preflight founds with `qa_gate` and
-  `qa_member` the first time and finds after; each run opens a new goal there, under a short name
+  `qa_member` the first time and finds after; the run opens a new goal there, under a short name
   carrying the rehearsal's name (`mmr_autism_<name>`, `bile_fxr_<name>`), which the first prompt
   names. Nothing in the community is ever deleted: it fills with goals, none citing another;
 - runs only where no other rehearsal of curate-data or evaluate-hypothesis is running: they share
@@ -79,7 +80,7 @@ its first step to its summary. Each run of it:
   which it marks with a `.rehearsal` file; and empties the QA folder of everything but its
   `.venv/`, so each session starts with nothing an earlier run left, then holding the skill
   `make deploy-local` installs;
-- prints its steps and their total estimate, then runs every step to its end.
+- prints its steps and their estimate, then runs every step to its end.
 
 **Ctrl-C** stops it at once, with the session under test and any gate it started; the summary
 follows. Run it again to start over, from the first step, under a new name.
@@ -139,8 +140,8 @@ stop.
 |---|---|---|
 | `preflight` | checks what you need, above, including the Symposium skill's goal isolation levels (0.4.3 or later); takes the lock; finds `rh_curate_data`, or founds it where the server lacks it, and stops where the server and this machine disagree about it | — |
 | `deploy` | cleans the skill's run folder; empties the QA folder but for its `.venv/`; `make deploy-local` into it | — |
-| `curate_ka` | the known-answer control, `ka-p01.md`, a new goal `mmr_autism_<name>` in `rh_curate_data`, each stop relayed; then the community's gates are stopped and `check_run.py --known-answer` runs | about $2–4 |
-| `curate_1` | the rehearsal hypothesis, `p01.md`, a new goal `bile_fxr_<name>` in `rh_curate_data`, each stop relayed; then the gates are stopped and `check_run.py` runs | about $7–12 |
+| `curate_ka` | with `--run mmr`, the default: the known-answer control, `ka-p01.md`, a new goal `mmr_autism_<name>` in `rh_curate_data`, each stop relayed; then the community's gates are stopped and `check_run.py --known-answer` runs | about $2–4 |
+| `curate_1` | with `--run bile`: the rehearsal hypothesis, `p01.md`, a new goal `bile_fxr_<name>` in `rh_curate_data`, each stop relayed; then the gates are stopped and `check_run.py` runs | about $7–12 |
 | `summary` | every check, any hard stop, the verdict, and on FAIL the analysis | — |
 
 A run's step ends when the relay says the run is done, or when a turn or the relay fails (noted in
