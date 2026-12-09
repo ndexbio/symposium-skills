@@ -327,6 +327,16 @@ def analyze_checks(t, G, R, a):
     c = t.check("analyze", "A5", "Conclusion: the report, its file and the closing message")
     conclusion(t, c, r)
 
+    c = t.check("analyze", "A6", "Isolation: reuse declined, so at Bounded Publish the run cites only its own goal")
+    t.cond(c, "run.json's `reuse` is none", L.canon(str(r.get("reuse") or "")) == "none", "none", r.get("reuse"))
+    cs = r.get("captured_sites")
+    t.cond(c, "`analyze.reuse` was never captured", cs is not None and "analyze.reuse" not in cs,
+           "not captured", cs)
+    gs = r.get("graph_call_sites")
+    t.cond(c, "no `goal-chooser graph` ran: the run has no read call site", gs == [], [], gs)
+    t.cond(c, "every artifact of the run cites only the run's own goal's artifacts",
+           r.get("isolation_violations") == [], [], r.get("isolation_violations"))
+
     t.judge("analyze", "Decisions: every decision in answers.md is stated in an Analysis procedure, with its parameters",
             f"{len(g['decisions'] or [])} decision rows in the gold logs", f"{len(r.get('procedures') or [])} Analysis procedures")
     t.judge("analyze", "Normalization applied is sum (TIC)", "sum (TIC), scaled to the median; rCLR as sensitivity",
@@ -362,13 +372,21 @@ def interpret_checks(t, G, R, a):
     t.cond(c, "the interpretation goal carries every property RECORD.md requires", bool(gp) and all(gp.values()),
            "every property", (sorted(k for k, v in gp.items() if not v) or "all present") if gp else None)
 
-    c = t.check("interpret", "I4", "Isolation: the analysis is only read; the decoy is untouched")
+    c = t.check("interpret", "I4", "Isolation: the analysis is only read; other analyses untouched")
     t.cond(c, "no Argument serves an analysis", ri.get("arguments_in_library") == 0, 0, ri.get("arguments_in_library"))
     t.cond(c, "nothing published into the analysis", ri.get("analysis_writes") == [], [], ri.get("analysis_writes"))
     t.cond(c, "nothing published in the library", ri.get("library_writes") == 0, 0, ri.get("library_writes"))
     refs = ri.get("references_to_other_analyses")
-    t.cond(c, "no interpretation artifact references the decoy analysis", refs == [], [],
-           refs if (ri.get("other_analysis_artifacts") or 0) > 0 else None)
+    # the library holds earlier runs' analyses; on a first run it holds none, and the condition holds
+    t.cond(c, "no interpretation artifact references another analysis in the library", refs == [], [],
+           refs if refs is not None else None)
+    gs = ri.get("graph_call_sites")
+    t.cond(c, "the analyses were read with `goal-chooser graph --call-site interpret.analyses`",
+           gs is not None and "interpret.analyses" in gs, "interpret.analyses", gs)
+    cs = ri.get("captured_sites")
+    t.cond(c, "literature reuse declined: `interpret.literature` never captured, `literature_sources` empty",
+           cs is not None and "interpret.literature" not in cs and ri.get("literature_sources") == [],
+           "not captured, empty", {"captured": cs, "literature_sources": ri.get("literature_sources")})
     iso = ri.get("isolation_violations")
     t.cond(c, "everything cited is the run's own, in a chosen analysis's graph, or literature from its sources",
            iso == [], [], iso)

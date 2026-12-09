@@ -4,7 +4,8 @@
     extract_record.py --library <record dir> [--interpretation <record dir>]
                       [--files <dir>] [--run-dir <run files> ...] [--closing <reply.md>]
                       [--approved <flag file> ...]
-                      [--short-name <name>]
+                      [--short-name <name>] [--interpretation-short-name <name>]
+                      [--events <turnNN.jsonl> ...] [--events-interpret <turnNN.jsonl> ...]
                       --out facts.json [--per-feature out.csv]
 
 `<record dir>` is a member's synced copy of a community's record: one JSON file per artifact.
@@ -12,7 +13,11 @@
 `<artifact name>.<content name>` with any extension. `--run-dir` is a mode's run folder files
 (run.json, the report PDF), `--closing` the analyze session's last message, and
 `--approved` the flag file the driver writes when the user approves publishing (its time is the
-approval's), each given in the order analyze, interpret.
+approval's), each given in the order analyze, interpret. `--short-name` names the analysis goal
+and `--interpretation-short-name` the interpretation goal, by `short_name`: each community holds
+earlier runs' goals too. `--events` are the analyze session's event streams, and
+`--events-interpret` the interpret session's: each `goal-chooser graph` call site the session
+ran is read from them.
 
 Which artifacts belong to a goal is Symposium's to say: Symposium's own commands, run as the
 agent runs them, compute every graph, goal listing and one-goal check this reads (`goals`,
@@ -147,6 +152,56 @@ def graph_names(record_dir, goals, type_=None):
     argv = ["graph"] + [x for g in goals for x in ("--goal", g)] + (["--type", type_] if type_ else [])
     return {e["name"] for e in symposium(record_dir, *argv)["artifacts"]
             if not type_ or e["relation"] != "goal"}
+
+
+def graph_call_sites(events):
+    """The call sites of every `goal-chooser graph` the session ran, from its event streams."""
+    sites = set()
+    for path in events:
+        if not pathlib.Path(path).is_file():
+            continue
+        for line in open(path, encoding="utf-8"):
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            if o.get("type") != "assistant":
+                continue
+            for c in (o.get("message") or {}).get("content") or []:
+                if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Bash":
+                    cmd = str((c.get("input") or {}).get("command") or "")
+                    for seg in re.split(r"goal-chooser\s+graph\b", cmd)[1:]:
+                        sites |= set(re.findall(r"--call-site[ =]+['\"]?([a-z_]+\.[a-z_]+)", seg.split("\n")[0]))
+    return sorted(sites)
+
+
+def run_json(run_dir):
+    try:
+        rj = json.loads((pathlib.Path(run_dir) / "run.json").read_text(encoding="utf-8")) if run_dir else None
+    except (OSError, ValueError):
+        return None
+    return rj if isinstance(rj, dict) else None
+
+
+def captured_sites(run_dir):
+    """The call sites whose goal-chooser response the run folder holds."""
+    if not run_dir:
+        return []
+    return sorted({m.group(1) for f in pathlib.Path(run_dir).glob("goal_chooser.*.response.json")
+                   for m in [re.match(r"goal_chooser\.(.+)\.response\.json$", f.name)] if m})
+
+
+def outside_citations(arts, own):
+    """[(artifact, name)] where an artifact cites, by a citing field or a Ground, an artifact
+    outside `own`."""
+    names = lambda v: {n.lstrip("@") for n in re.findall(r"@[A-Za-z0-9_\-]+", json.dumps(v))} if v else set()
+    out = set()
+    for o in arts:
+        h = o["artifact"]
+        cites = names(h.get("inputs")) | names(h.get("used_models")) | ground_citations(o)
+        cites |= {str(h.get(k)).lstrip("@") for k in ("produced_by", "extracted_from") if h.get(k)}
+        out |= {(h["name"], n) for n in cites - own}
+    return sorted(out)
 
 
 def ground_citations(o):
@@ -589,6 +644,9 @@ def main():
     ap.add_argument("--approved", action="append", default=[],
                     help="the driver's flag file, written when the user approved publishing; analyze's first")
     ap.add_argument("--short-name", default="")
+    ap.add_argument("--interpretation-short-name", default="")
+    ap.add_argument("--events", action="append", default=[])
+    ap.add_argument("--events-interpret", action="append", default=[])
     ap.add_argument("--analysis-goal", action="append", default=[],
                     help="an analyze goal: for analyze, the one compared; for interpret, read from analysis_sources when not given")
     ap.add_argument("--out", required=True)
@@ -683,6 +741,15 @@ def main():
         "publish_timing": t1,
         "tenet": symposium(a.library, "check-goal", "--goal", analysis_goal) if analysis_goal else None,
     }
+    # isolation at Bounded Publish (reuse declined): the analysis's own artifacts cite only its own goal
+    rj = run_json(a.run_dir[0] if a.run_dir else None)
+    lib_owned = {o["artifact"]["name"] for o in lib if analysis_goal in
+                 {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])}}
+    analyze["reuse"] = None if rj is None else rj.get("reuse", "absent")
+    analyze["captured_sites"] = captured_sites(a.run_dir[0] if a.run_dir else None) if rj is not None else None
+    analyze["graph_call_sites"] = graph_call_sites(a.events) if a.events else None
+    analyze["isolation_violations"] = [list(x) for x in outside_citations(
+        [o for o in lib if o["artifact"]["name"] in lib_owned], lib_owned | {analysis_goal})] if analysis_goal else None
     facts = {"source": {"library": a.library, "interpretation": a.interpretation}, "analyze": analyze}
 
     if a.interpretation:
@@ -700,9 +767,11 @@ def main():
         full = load_record(a.library, "")
         fullnames = {o["artifact"]["name"]: o for o in full}
         igoals = skill_goals(a.interpretation, "interpret")
-        if len(igoals) > 1:
-            sys.exit(f"the community holds {len(igoals)} interpretations, one expected: {igoals}")
         itp_names = {o["artifact"]["name"]: o for o in itp}
+        if a.interpretation_short_name:
+            igoals = [g for g in igoals if itp_names.get(g, {}).get("artifact", {}).get("short_name") == a.interpretation_short_name]
+        if len(igoals) > 1:
+            sys.exit(f"the community holds {len(igoals)} interpretations; name one with --interpretation-short-name: {igoals}")
         igoal = itp_names.get(igoals[0]) if igoals else None
         igname = igoals[0] if igoals else None
         ga = (igoal or {}).get("artifact", {})
@@ -716,7 +785,7 @@ def main():
         chosen = [g for g in chosen if g in fullnames]
         names = lambda v: {n.lstrip("@") for n in re.findall(r"@[A-Za-z0-9_\-]+", json.dumps(v))} if v else set()
         belongs = graph_names(a.library, chosen)
-        # Artifacts of every other analysis in the library (the decoy among them), and any
+        # Artifacts of every other analysis in the library (earlier runs' among them), and any
         # interpretation artifact that names one anywhere: fields, Contents, prose, links.
         analyze_goals = set(skill_goals(a.library, "analyze"))
         other_goals = sorted(analyze_goals - set(chosen))
@@ -800,6 +869,8 @@ def main():
             "main_report_text": max(((str(o["artifact"].get("created")), o["artifact"].get("text") or "") for o in mine
                                      if "_main_report_v" in o["artifact"].get("name", "")), default=(None, None))[1],
             "publish_timing": t2,
+            "captured_sites": captured_sites(a.run_dir[1] if len(a.run_dir) > 1 else None),
+            "graph_call_sites": graph_call_sites(a.events_interpret) if a.events_interpret else None,
         }
     pathlib.Path(a.out).write_text(json.dumps(facts, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     absent = [f"{m}.{k}" for m in facts if m != "source" for k, v in facts[m].items() if v is None]

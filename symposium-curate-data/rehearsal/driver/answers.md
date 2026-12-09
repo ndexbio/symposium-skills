@@ -6,9 +6,12 @@ recommendation and marks the question `UNLISTED`; the rehearsal's summary lists 
 community is the one named in the run's facts. The approval words are "Approve and publish".
 
 ## The community (goal-chooser dialog at `curate_data.output`)
-The new community named in the run's facts, on the Symposium data server on this machine
-(http://127.0.0.1:8790; its server-level user is `qametabroot`, already set up here), founded
-with the two handles below, both joined on this machine.
+The existing community named in the run's facts, on the Symposium data server on this machine
+(http://127.0.0.1:8790), publishing as `qa_member`. It may hold other goals; this run opens a new
+goal of its own there.
+
+## Reuse existing data?
+No. Every source is found and published for this run's own goal.
 
 ## The publishing handle (which handle publishes)
 `qa_member`, the community's member. Every submission is published as `qa_member`.
@@ -17,7 +20,13 @@ with the two handles below, both joined on this machine.
 `qa_gate`, the community's admin, runs the gate on this machine. It never publishes.
 
 ## The goal short name
-The default the session proposes.
+The one in the run's facts.
+
+## A similar run exists
+A new run, under the goal short name in the run's facts.
+
+## The short name is taken
+Never expected; take the goal short name in the run's facts.
 
 ## The facets
 Accept them as shown.

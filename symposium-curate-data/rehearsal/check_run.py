@@ -17,8 +17,9 @@ kept. `--approved-turn` is the turn whose message approved the review table.
 The milestones, each reached by the run's own state:
   intake     publishing started (`publishing.json` exists)        C1 C2 C3
   published  the record holds the run's goal                      C4 C5
-  finished   `run.json` is finished and closed                     C6 C7 C8 C9 (C11)
-and C10, the run's integrity, at every step's end. A check of a milestone the run did not reach is
+  finished   `run.json` is finished and closed                     C6 C7 C8 C9 C12 (C11)
+and C10, the run's integrity, at every step's end. The run's artifacts are the ones its goal's
+graph owns: the community holds other runs' goals too. A check of a milestone the run did not reach is
 NOT REACHED. Prints one line per check, PASS, FAIL or NOT REACHED, with the evidence under a
 failure; exits 1 unless every check passes.
 
@@ -84,7 +85,9 @@ CHECKS = {
     "C9": "Citations traversed: each source is an origin or names the hop that reached it from an origin, and one came by the hop",
     "C10": "Run integrity: the deployed model, and no file opened in the skill's source, the driver or the plans",
     "C11": "Known answer: the establishing sources present with their identifiers, the retracted and restricted anchors marked",
+    "C12": "Isolation: no reuse (`reuse` none, `curate_data.reuse` never captured, no `goal-chooser graph`), so at Bounded Publish every artifact cites only the run's own goal",
 }
+CITING = ("inputs", "produced_by", "used_models", "extracted_from")
 
 
 # ---- reading ----
@@ -192,9 +195,42 @@ def user_context_of(record):
     return f"{p.parent.parent.name}/{p.parent.name}"
 
 
-def graph(record, goal):
-    out, _ = symposium("graph", "--goal", goal, "--record", str(record), "--user-context", user_context_of(record))
+def graph(record, goal, *more):
+    out, _ = symposium("graph", "--goal", goal, *more, "--record", str(record), "--user-context", user_context_of(record))
     return out
+
+
+def owned_by(record, goal):
+    """(the names the goal's graph owns, every version; the error where the graph could not be read)."""
+    g = graph(record, goal, "--versions")
+    if "error" in g:
+        return set(), g["error"]
+    return {key(e["name"]) for e in g.get("artifacts", []) if e.get("relation") == "owned"}, None
+
+
+def cited(a, objs):
+    """The artifact names an artifact cites: its citing header fields and its Grounds' citations."""
+    found = [a.get(k) for k in CITING]
+    found += [o.get("citation") for o in objs if key(o.get("type")) == "ground"]
+    return {key(x) for x in ADDRESS.findall(json.dumps(found))}
+
+
+def isolation_faults(d, events, goal_name, mine, objects):
+    """No reuse was taken, and every artifact of the run cites only the run's own goal."""
+    problems = []
+    rj = read_json(d / "run.json") or {}
+    if key(rj.get("reuse")) != "none":
+        problems.append(f"`run.json` `reuse` is {rj.get('reuse')!r}, not none")
+    if list(d.glob("goal_chooser.curate_data.reuse.*.json")):
+        problems.append("`curate_data.reuse` was captured, though reuse was declined")
+    if any(re.search(r"goal-chooser\s+graph", t) for t in opened(events)[1]):
+        problems.append("`goal-chooser graph` ran, though the run has no read call site")
+    own = set(mine) | {goal_name}
+    for n, a in sorted(mine.items()):
+        outside = sorted(cited(a, objects.get(n, [])) - own)
+        if outside:
+            problems.append(f"{n} cites outside the run's goal: {outside[:3]}")
+    return problems
 
 
 def parse_name(name, short):
@@ -378,8 +414,8 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
     arts = load_record(record, objects)
     goal = arts.get(goal_name) if goal_name else None
     token = f"_{short}_"
-    mine = {n: a for n, a in arts.items() if goal and n != goal_name
-            and (token in n or goal_name in map(bare, a.get("serves_goals") or []))}
+    own, graph_error = owned_by(record, goal_name) if goal else (set(), None)
+    mine = {n: a for n, a in arts.items() if n in own and n != goal_name}
     if goal is not None:
         rep.add("C4", approval_faults(goal_name, goal, mine, sent, approved_turn))
         rep.add("C5", goal_faults(goal_name, goal, mine, short, hypothesis))
@@ -405,7 +441,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
                 field = "extracted_from" if topic.startswith("arg_") else "import_method"
                 if not {key(x) for x in ADDRESS.findall(json.dumps(a.get(field)))} & set(inputs):
                     problems.append(f"{n}: cites no publication the index names")
-        rep.add("C6", problems if mine else ["nothing published but the goal"])
+        rep.add("C6", problems if mine else [graph_error or "nothing published but the goal"])
         bad = [n for n, a in mine.items() if token not in n
                or [bare(g) for g in (a.get("serves_goals") or [])] != [goal_name]]
         rep.add("C7", [f"{len(bad)} artifacts: {bad[:4]}"] if bad else [])
@@ -416,8 +452,9 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
             rep.add("C8", corpus_faults(record, goal_name, ix, index, inputs, rows, cols, arts, mine, replaced,
                                         objects, short))
             rep.add("C9", hop_faults(rows))
+        rep.add("C12", isolation_faults(d, events, goal_name, mine, objects))
     else:
-        for cid in ("C6", "C7", "C8", "C9"):
+        for cid in ("C6", "C7", "C8", "C9", "C12"):
             rep.add(cid, [], reached=False)
 
     rep.add("C10", integrity_faults(events, model, forbid))
@@ -609,15 +646,10 @@ def known_answer_faults(ka, rows):
 
 
 def is_source(name, a, short):
-    """A source of a corpus. The run's own: a publication (`pub_<key>`) or a deposited dataset
-    (`data_<key>`), as RECORD.md names them. One it reused: a publication, or a `Data` artifact
-    derived from nothing in the record."""
+    """A source of the corpus: a publication (`pub_<key>`) or a deposited dataset (`data_<key>`) the
+    run published, as RECORD.md names them. The rehearsal declines reuse, so it has no other."""
     parsed = parse_name(name, short)
-    if parsed:
-        return bool(re.match(r"(pub|data)_", parsed[1]))
-    if key(a.get("type")) == key("ScientificPublication"):
-        return True
-    return key(a.get("type")) == "data" and not any(a.get(k) for k in ("inputs", "extracted_from", "produced_by"))
+    return bool(parsed) and bool(re.match(r"(pub|data)_", parsed[1]))
 
 
 def main():

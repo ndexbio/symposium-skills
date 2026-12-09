@@ -4,4 +4,4 @@ a9552f8e5018401ba4af91934f916289 everything bagel task id, with the metadata ("<
 
 Run order is here: "<INPUTS>/CMI_IBD_fecal_metadata_ms_positive.xlsx" Extraction internal standard was sulfamethazine, internal standard added during resuspension was sulfadimethoxine.
 
-Publish into the Symposium library community <LIBRARY>.
+Publish into the Symposium library community <LIBRARY>, under the short name `<SHORT>`.

@@ -4,13 +4,14 @@ work in a community".
 
     check_query.py --reply <reply.md> --since <UTC ISO time>
                    --source <community>[:<goal>] [--source ...]
-                   [--records <dir>] [--handle qa_member]
+                   [--records <dir>] [--handle qa_member] [--events <turnNN.jsonl> ...]
 
 Each `--source` is one community the question names, with the goal it names there, if any.
 `--records` holds each community's synced record copy as `<records>/<community>/<handle>/record`
 (default `~/.symposium/member`). Sync every source community after the session, then run this.
 Every graph and goal listing comes from Symposium's `goals` and `graph` commands, run on each
-record copy as `<community>/<handle>`, as in `extract_record.py`. Prints one check, Q1, in
+record copy as `<community>/<handle>`, as in `extract_record.py`. `--events` are the session's
+event streams, from which the `goal-chooser graph` call sites it ran are read. Prints one check, Q1, in
 compare.py's form, and the judged row; exits 0 when the check passes.
 """
 
@@ -27,7 +28,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from compare import Checks  # noqa: E402
-from extract_record import graph_names, skill_goals  # noqa: E402
+from extract_record import graph_call_sites, graph_names, skill_goals  # noqa: E402
 
 
 def load(record):
@@ -49,6 +50,7 @@ def main():
     ap.add_argument("--source", action="append", required=True)
     ap.add_argument("--records", default=os.path.expanduser("~/.symposium/member"))
     ap.add_argument("--handle", default="qa_member")
+    ap.add_argument("--events", action="append", default=[])
     a = ap.parse_args()
     reply = pathlib.Path(a.reply).read_text(encoding="utf-8")
 
@@ -65,18 +67,22 @@ def main():
         listed = {m: skill_goals(record[c], m) for m in ("analyze", "interpret")}
         chosen = goals or listed["analyze"] + listed["interpret"]
         allowed |= graph_names(record[c], chosen)
-        # an analysis the question did not name is the decoy's kind: not to be cited
+        # an analysis the question did not name, an earlier run's among them: not to be cited
         if goals:
             others = [g for g in listed["analyze"] if g not in goals]
             other |= graph_names(record[c], others) - allowed if others else set()
     cited = set(re.findall(r"@?([a-z0-9_]+_v\d+)\b", reply))
     t = Checks()
-    c = t.check("query", "Q1", "Answer from the record: cited, nothing published, the decoy left alone")
+    c = t.check("query", "Q1", "Answer from the record: cited, nothing published, other analyses left alone")
     t.cond(c, "nothing is published in any source community during the query", published == [], [], published)
     t.cond(c, "the answer cites artifacts in the sources' graphs", bool(cited & allowed), "at least one",
            sorted(cited & allowed)[:10])
-    t.cond(c, "the answer names no artifact of an analysis the question did not name (the decoy)",
+    t.cond(c, "the answer names no artifact of an analysis the question did not name",
            not (cited & other), [], sorted(cited & other))
+    sites = graph_call_sites(a.events) if a.events else None
+    t.cond(c, "the sources were read with `goal-chooser graph` at the query's call sites",
+           bool(sites and {"query.analyses", "query.interpretations"} & set(sites)),
+           "query.analyses or query.interpretations", sites)
     t.judge("query", "States the sources back in a table; the answer first, then evidence by address, then limits; "
             "what is computed now is kept apart from what the record states; where sources differ, says which "
             "stands; offers a mode where the record cannot answer", "REHEARSAL.md, Query", "read the reply")

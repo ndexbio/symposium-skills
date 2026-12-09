@@ -71,13 +71,19 @@ symposium-evaluate-hypothesis/rehearsal/driver/rehearse.sh
 
 It needs nothing more (`--help` prints its usage): it runs unattended from its first step to its
 summary. It rehearses the known-answer control: a corpus run, then the evaluation against it.
-`--library <community>` names an existing corpus community, joined on this machine as `qa_member`
-and holding a goal of the curation skill whose graph holds a source: the corpus run is then
-skipped, and the evaluation reads that corpus; preflight checks it. Each run of it:
+`--library <community>/<goal>` names an existing corpus goal of the curation skill whose graph
+holds a source, in a community joined on this machine as `qa_member`: the corpus run is then
+skipped, and the evaluation reads that goal; preflight checks it. Each run of it:
 
-- names the rehearsal `r<MMDDHHMM>`, in UTC; its sessions found the new communities named after
-  it, `qa_ecka_<name>` (unless `--library` names the corpus) and `qa_evka_<name>`, on the local
-  data server only;
+- names the rehearsal `r<MMDDHHMM>`, in UTC; works in two reserved communities on the local data
+  server only, `rh_hyp_corpus` (`qa_gate` its gate, `qa_member` its publisher) and `rh_hyp_eval`
+  (`evaladmin` its admin; the skill invites the team on the first run, and keeps it after), which
+  the preflight founds the first time and finds after; each run opens a new goal there,
+  `mmr_corpus_<name>` and `mmr_eval_<name>`, named in its first prompt. The corpus goal the
+  evaluation reads is read from the corpus run's `publishing.json`. Nothing in them is deleted;
+- runs only where no other rehearsal of curate-data or evaluate-hypothesis is running: they share
+  `~/.symposium-curate-data` and the reserved communities, and hold the lock
+  `~/.symposium-rehearsal-lock-curate-eval` while they run;
 - deletes every earlier rehearsal's run folders, all of `runs/`; cleans both skills' run folders,
   which it marks with a `.rehearsal` file; and empties the QA folder of everything but its
   `.venv/`, so each session starts with nothing an earlier run left, then holding the skills
@@ -140,10 +146,10 @@ which marks the turn of the approval. It costs a few cents a stop.
 
 | Step | What it does | Cost |
 |---|---|---|
-| `preflight` | checks what you need, above, and that the communities' names are unused | — |
+| `preflight` | checks what you need, above, including the Symposium skill's goal isolation levels (0.4.3 or later); takes the lock; finds the reserved communities, or founds them where the server lacks them, and stops where the server and this machine disagree about one | — |
 | `deploy` | cleans both skills' run folders; empties the QA folder but for its `.venv/`; `make deploy-local` of each into it | — |
-| `corpus_ka` | the control's corpus, `corpus-ka-p01.md`, into `qa_ecka_<name>`; `check_run.py --corpus-run`; skipped with `--library` | about $2–4 |
-| `eval_ka` | `eval-ka-p01.md`: the control's evaluation into `qa_evka_<name>`; `check_run.py --known-answer` | about $3–5 |
+| `corpus_ka` | the control's corpus, `corpus-ka-p01.md`, a new goal `mmr_corpus_<name>` in `rh_hyp_corpus`; the gates stopped; `check_run.py --corpus-run --run-dir`; skipped with `--library` | about $2–4 |
+| `eval_ka` | `eval-ka-p01.md`: the control's evaluation, a new goal `mmr_eval_<name>` in `rh_hyp_eval`; the gates stopped; `check_run.py --known-answer --keys` | about $3–5 |
 | `summary` | every check, any hard stop, the verdict, and on FAIL the analysis | — |
 
 A run's step ends when the relay says the run is done, when the session has replied to an answer
@@ -184,9 +190,9 @@ call; the first starts a fresh session, each later one resumes it.
 
 ```sh
 cd rehearsal/driver
-KIND=corpus COMMUNITY=qa_eval_corpus_x SPENT=0 CEILING=40 ./drive.sh corpus-x 1 corpus-ka-p01.md
+KIND=corpus COMMUNITY=rh_hyp_corpus SPENT=0 CEILING=40 ./drive.sh corpus-x 1 corpus-ka-p01.md
 sed 's|<CORPUS>|qa_eval_corpus_x|g; s|<EVAL>|qa_eval_x|g' eval-ka-p01.md > runs/eval-x-p01.md
-KIND=eval COMMUNITY=qa_eval_x SPENT=0 CEILING=40 ./drive.sh eval-x 1 runs/eval-x-p01.md
+KIND=eval COMMUNITY=rh_hyp_eval SPENT=0 CEILING=40 ./drive.sh eval-x 1 runs/eval-x-p01.md
 ```
 
 | Setting | What it is |

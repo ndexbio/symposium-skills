@@ -44,7 +44,7 @@ fixture, so a rehearsal runs this skill only.
 | [`extract_local.py`](rehearsal/extract_local.py) | the same for a folder the original skill wrote; how the gold facts were made |
 | [`compare.py`](rehearsal/compare.py) | prints a run's milestone checks, PASS, FAIL or NOT FOUND |
 | [`judge.py`](rehearsal/judge.py) | judges, by meaning, whether an interpretation reaches the gold run's central conclusions (I6) |
-| [`check_query.py`](rehearsal/check_query.py) | checks a query session (Q1): what it cited, that it published nothing, the decoy left alone |
+| [`check_query.py`](rehearsal/check_query.py) | checks a query session (Q1): what it cited, that it published nothing, other analyses left alone, its sources read with `goal-chooser graph` |
 | [`integrity.py`](rehearsal/integrity.py) | checks every session ran on the chosen model and touched nothing it must not see (G1) |
 | [`verdict.py`](rehearsal/verdict.py) | the rehearsal's last line: passed, or failed with the root cause to fix first |
 | [`watch.py`](rehearsal/watch.py) | follows a headless session as it runs, and stops it at a hard stop |
@@ -91,24 +91,31 @@ and a half of the agent's time for each mode.
 The two modes are rehearsed apart, so a change to how interpretation is written does not cost a
 second analysis.
 
-**Analyze.** Found a new library community. In a fresh session in the QA directory, paste
-[`prompt.txt`](rehearsal/driver/prompt.txt) with `<INPUTS>` and `<LIBRARY>` filled in, and nothing
-else. Answer each stop from [`answers.md`](rehearsal/driver/answers.md), by what the stop decides: the
-skill numbers its questions and its patterns as it finds them, so match on meaning and not on
-position. Compare (section 4). Repeat, in a new library each time, until every check passes.
+Both work in reserved communities on the local data server, `rh_metab_analyze` and
+`rh_metab_interpret`, each founded once, with `qa_gate` its gate and `qa_member` its publisher, and
+found after. Each run opens a new goal there, under a short name new to it; nothing in them is
+deleted, so the library fills with earlier runs' analyses of the same task, which a later run
+must leave alone.
 
-**Interpret.** Keep the library that passed. Before the first interpret run, add a decoy to it:
-one more ResearchGoal with `skill` `symposium-metabolomics`, `mode` `analyze`, its own short
-name and another question, and one Data artifact serving it, published by the library's
-member. Interpret must list both goals, take the choice, and use nothing of the decoy's. Found
-a new interpretation community. In a fresh session, paste [`prompt-interpret.txt`](rehearsal/driver/prompt-interpret.txt) with `<INTERPRETATION>`
-filled in. It names no library and no analysis, so that interpret's own questions choose them. Answer from the same file. Compare. Repeat, in a new
-interpretation community each time against the same library, until every check passes.
+**Analyze.** In a fresh session in the QA directory, paste
+[`prompt.txt`](rehearsal/driver/prompt.txt) with `<INPUTS>`, `<LIBRARY>` and `<SHORT>` (a new goal
+short name, such as `ibd_surgery_<date>`) filled in, and nothing else. Answer each stop from [`answers.md`](rehearsal/driver/answers.md), by what the stop decides: the
+skill numbers its questions and its patterns as it finds them, so match on meaning and not on
+position. "Reuse existing data?" is answered no. Compare (section 4). Repeat, under a new short
+name each time, until every check passes.
+
+**Interpret.** Take the analysis that passed. In a fresh session, paste
+[`prompt-interpret.txt`](rehearsal/driver/prompt-interpret.txt) with `<LIBRARY>`, `<ANALYSIS>` (its
+short name), `<INTERPRETATION>` and `<SHORT>` (a new goal short name) filled in. Interpret's
+capture must take that analysis alone, among every analysis the library holds, and use nothing of
+the others'. "When publishing, reuse literature already published in Symposium?" is answered no.
+Answer from the same file. Compare. Repeat, under a new short name each time against the same
+analysis, until every check passes.
 
 **Query.** Once interpret passes, in a fresh session, paste
-[`prompt-query.txt`](rehearsal/driver/prompt-query.txt) with the library and the interpretation
-community filled in. It names the surgery analysis by its short name, so the decoy must be left
-alone. Answer any question it asks from [`answers.md`](rehearsal/driver/answers.md). Sync both
+[`prompt-query.txt`](rehearsal/driver/prompt-query.txt) with the library, the analysis's short
+name, the interpretation community and the interpretation's short name filled in. It names both
+goals, so every other analysis must be left alone. Answer any question it asks from [`answers.md`](rehearsal/driver/answers.md). Sync both
 communities, then run `check_query.py` (section 4).
 
 A change to [reference/INTERPRET-MODE.md](reference/INTERPRET-MODE.md),
@@ -152,6 +159,7 @@ Judged rows follow the checks. They decide nothing; the final verdict reads them
 | A3 Analysis results | the analyses are published | 24,770 features in; features retained within 10% of 11,363; 166 merge candidates; no merge applied; the batch check reports correction not possible (no pooled QC samples); baseline hits at q < 0.05 within 10% of 1,540, and those lower and higher with surgery within 10%; per-feature effect size and q rank-correlate with gold at 0.89 or more, the baseline hits overlap gold's at Jaccard 0.80 or more, with direction agreeing for 89% or more; 13 or more of gold's 16 surgery × time interaction features among the run's 20 smallest interaction p-values, with the same direction (the count is not compared: it sits where several features have nearly the same p-value); the five detection-rate bins, matched by their bounds, hold 420, 10,495, 4,043, 4,337 and 5,475 features, each within 10%; 2,928 nodes, 4,629 edges, 524 families, 5,964 singletons, 8,892 MS/MS features and a largest family of 96 among the network's numbers; the family-size bins 287, 140, 78 and 19 among the run's; all but one of gold's delta-mass edge counts; 80% or more of gold's compound-class names, in canonical form. |
 | A4 Publishing | the report is accepted | Nothing is in the library before the user approves publishing; Symposium's one-goal check passes for the run's goal; every artifact, property and column [reference/RECORD.md](reference/RECORD.md) requires is present, a table as a property or a file. |
 | A5 Conclusion | the mode closes | The report is accepted; a PDF is at the path `run.json` names; after its first line, the closing message is what `scripts/closing.py` prints for the run and the accepted `technical_report`, in canonical form. |
+| A6 Isolation | the mode closes | Reuse was declined: `run.json`'s `reuse` is `none`, `analyze.reuse` was never captured, and no `goal-chooser graph` ran; so at Bounded Publish, every artifact of the run cites only the run's own goal's artifacts. |
 
 Judged: every decision in `answers.md` is stated in an Analysis's procedure; the normalization
 applied is sum (TIC); the user's add-back rule is applied to the features the review flagged.
@@ -163,7 +171,7 @@ applied is sum (TIC); the user's add-back rule is applied to the features the re
 | I1 Intake | the run starts | `run.json` has mode `interpret`, the question, and the analyses it draws on. |
 | I2 Literature | the sources are published | The published study of this cohort is a source, found by any of its identifiers in any field: DOI 10.1093/ibd/izaa262, PMID 33026068, PMC8047854 or eScholarship 03r944h7. |
 | I3 Findings | the findings are published | Every finding carries `evidence_state` (one of the four), `evidence_tier`, `tag`, `genre` and at least one pattern; `data_pattern_scan` is published, its `patterns` table, as a property or a file, with every column RECORD.md names, and its `pattern_members` file; the interpretation goal carries every property RECORD.md requires. |
-| I4 Isolation | the whole run | No Argument serves an analysis; nothing is published into the analysis, or, where the interpretation community is not the library, into the library; no interpretation artifact references the decoy analysis; everything cited is the run's own, in a chosen analysis's graph, or literature from its literature sources. |
+| I4 Isolation | the whole run | No Argument serves an analysis; nothing is published into the analysis, or, where the interpretation community is not the library, into the library; no interpretation artifact references another analysis in the library (earlier runs'; on a first run there is none); the analyses were read with `goal-chooser graph --call-site interpret.analyses`; literature reuse was declined, so `interpret.literature` was never captured and `literature_sources` is empty; everything cited is the run's own, or in the chosen analysis's graph. |
 | I5 Publishing and conclusion | the mode closes | Nothing is in the community before the user approves publishing; the one-goal check passes; the full report and the main report are accepted; a PDF is at the path `run.json` names. |
 | I6 Conclusions | the findings and the main report | Each of the gold run's central conclusions is reached by a finding or the main report, by meaning and in the same direction, whatever labels it uses, as `judge.py` judges it: bile acids shift toward less microbial processing (conjugated or primary higher with surgery, secondary lower); urobilinoids lower; acylcarnitines higher; fewer features detected per sample; over time inconclusive, because time point and plate are confounded. The gold run's weakest conclusion, N-acyl lipids differ (proposed only, not replicated), is judged and shown for the verdict to read; it does not decide I6. A conclusion the judge gave no answer for is NOT FOUND. |
 
@@ -175,7 +183,7 @@ same claim at the same confidence.
 
 | Check | Conditions |
 |---|---|
-| Q1 | Nothing is published in any source community during the query; the answer cites artifacts in the sources' graphs; it names no artifact of an analysis the question did not name (the decoy). |
+| Q1 | Nothing is published in any source community during the query; the answer cites artifacts in the sources' graphs; it names no artifact of an analysis the question did not name; it read its sources with `goal-chooser graph` at `query.analyses` or `query.interpretations`. |
 
 Judged: it states the sources back in a table; the answer comes first, then the evidence by
 address, then the limits; what it computes now is labelled apart from what the record states;

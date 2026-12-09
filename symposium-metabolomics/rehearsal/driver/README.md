@@ -14,10 +14,9 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE`, `reference
 | `fetch_files.py` | fetches the files a community's record cites, for `extract_record.py` |
 | `sweep.py` | stops a session's process group, and anything running from the skill's run folders or the QA folder (below) |
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
-| `prompt.txt` | the first prompt of analyze, with `<INPUTS>` and `<LIBRARY>` filled in for the run |
-| `prompt-interpret.txt` | the request that starts interpret, with `<INTERPRETATION>` filled in |
-| `prompt-query.txt` | the query prompt, with its communities filled in |
-| `decoy/` | the decoy analysis goal and its Data artifact, published in the library before interpret |
+| `prompt.txt` | the first prompt of analyze, with `<INPUTS>`, `<LIBRARY>` and the goal short name filled in for the run |
+| `prompt-interpret.txt` | the request that starts interpret, with its communities, the analysis and the goal short name filled in |
+| `prompt-query.txt` | the query prompt, with its communities and goals filled in |
 | `runs/` | what each run leaves, one folder per run; `runs/rehearsal/` holds the last rehearsal; kept on this machine and ignored by git |
 
 ## Running a rehearsal, step by step
@@ -66,13 +65,18 @@ symposium-metabolomics/rehearsal/driver/rehearse.sh
 ```
 
 It needs nothing more (`--help` prints its usage): it runs unattended from its first step to its
-summary. `--library <community>` names an existing library community, joined on this machine as
-`qa_member`, holding one analysis by this skill besides the decoy: the library, analyze and decoy
-steps are then skipped, and the rehearsal starts at interpret, into a new interpretation
-community; preflight checks the library. Each run of it:
+summary. `--library <community>/<goal>` names an existing analyze goal of this skill, in a
+library joined on this machine as `qa_member`: the analyze steps are then skipped, and the
+rehearsal starts at interpret; preflight checks the goal. Each run of it:
 
-- names the rehearsal `r<MMDDHHMM>`, in UTC, and its two new communities after it,
-  `qa_mlib_<name>` and `qa_mint_<name>`, on the local data server only;
+- names the rehearsal `r<MMDDHHMM>`, in UTC; works in two reserved communities on the local data
+  server only, `rh_metab_analyze` and `rh_metab_interpret` (`qa_gate` the gate of each, `qa_member`
+  its publisher), which the preflight founds the first time and finds after; each run opens a new
+  goal in each, `ibd_surgery_<name>` and `ibd_interpret_<name>`, named in its prompt. Nothing in
+  them is deleted: the library fills with earlier runs' analyses of the same task, which interpret
+  and the query must leave alone;
+- runs only where no other rehearsal of this skill is running, holding the lock
+  `~/.symposium-rehearsal-lock-metabolomics` while it runs;
 - cleans what is local: the previous rehearsal's folder, `runs/rehearsal/`; the skill's run folders,
   `~/.symposium-metabolomics/`, which it marks with a `.rehearsal` file; and the QA folder, emptied of everything but its
   `.venv/`, so the session starts with nothing an earlier run left. The driver's other `runs/` folders are never touched;
@@ -98,15 +102,13 @@ and publish", only where `answers.md` approves. It costs a few cents a stop.
 
 | Step | What it does | Cost | Budget |
 |---|---|---|---|
-| `preflight` | checks what you need, above, that `~/.symposium-metabolomics` holds only a rehearsal's files, and that the communities' names are unused | — | — |
+| `preflight` | checks what you need, above, including the Symposium skill's goal isolation levels (0.4.3 or later), and that `~/.symposium-metabolomics` holds only a rehearsal's files; takes the lock; finds the reserved communities, or founds them (admin `qa_gate`, the gate; member `qa_member`) where the server lacks them, and stops where the server and this machine disagree about one | — | — |
 | `deploy` | cleans the skill's run folders; empties the QA folder but for its `.venv/`; `make deploy-local` into it, its Python environment where it is missing, and the four inputs from `rehearsal/inputs/` into its `input/` | — | — |
-| `library` | founds the library community, with its admin `qa_gate` (the gate) and its member `qa_member` | — | — |
-| `analyze` | the first prompt, then each stop relayed, until the closing `Report file:` line or the relay finds the session finished | about $7–11 | $22 |
-| `check_analyze` | syncs the library, fetches the files it cites, runs `extract_record.py` and `compare.py --mode analyze`: A1–A5 | — | — |
-| `decoy` | publishes `decoy/` in the library, through its gate | — | — |
-| `interpret` | founds the interpretation community and interprets the analysis into it | about $10–13 | $26 |
-| `check_interpret` | `extract_record.py` over both runs, `judge.py`, `compare.py --mode interpret`: I1–I6 | — | — |
-| `query` | the query, read with `check_query.py`: Q1 | about $1–2 | $4 |
+| `analyze` | a new goal `ibd_surgery_<name>` in `rh_metab_analyze`: the first prompt, then each stop relayed, until the closing `Report file:` line or the relay finds the session finished | about $7–11 | $22 |
+| `check_analyze` | stops the gates; syncs the library, fetches the files the analysis goal's graph cites, runs `extract_record.py` (with the session's events) and `compare.py --mode analyze`: A1–A6 | — | — |
+| `interpret` | interprets that analysis, a new goal `ibd_interpret_<name>` in `rh_metab_interpret` | about $10–13 | $26 |
+| `check_interpret` | fetches the files of the analysis's and the interpretation's graphs; `extract_record.py` over both runs, choosing the interpretation by its short name; `judge.py`, `compare.py --mode interpret`: I1–I6 | — | — |
+| `query` | the query, on the analysis and the interpretation goals, read with `check_query.py --source <community>:<goal>` and the session's events: Q1 | about $1–2 | $4 |
 | `summary` | `integrity.py`: G1; then every check's result and the verdict | — | — |
 
 There are no turn limits: a session takes as many stops as it needs, within its run's budget.

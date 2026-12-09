@@ -137,14 +137,21 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   passed to the user as a warning, and the run goes on.
 - **The README's worked example names the example study's input files**, in `rehearsal/inputs/`.
 - **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
-  arguments, takes every step — checks, deploy, the communities, analyze,
-  the decoy, interpret and the query (with `--library` naming an existing library, from interpret on), each read with its check script — on new
-  throwaway communities on the local data server, printing each prompt it sends; each stop is
+  arguments, takes every step — checks, deploy, analyze, interpret and the query (with
+  `--library <community>/<goal>` naming an existing analysis, from interpret on), each read with
+  its check script — each run a new goal in a reserved community on the local data server,
+  `rh_metab_analyze` and `rh_metab_interpret`, founded by the preflight the first time and found
+  after, the short name carrying the rehearsal's name; one rehearsal of the skill runs at a time,
+  under a lock. The answers decline analyze's reuse and interpret's literature reuse; A6, I4 and
+  Q1 check each run's isolation: the run's `goal-chooser graph` calls, read from its events, and
+  every citation within its levels; the run's artifacts and fetched files are its goal's graph's,
+  and the interpretation is chosen by its short name. The library fills with earlier runs'
+  analyses, which interpret and the query must leave alone; it prints each prompt it sends; each stop is
   relayed from `answers.md` by `answer.py`, a question it does not list marked `UNLISTED`. It
   cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions and their gates,
   and ends with a summary of every check and the verdict. It installs the QA folder
   with `make deploy-local`. `drive.sh` copies the run folder after every turn; `fetch_files.py`
-  fetches the files a record cites; the query prompts take their communities as placeholders.
+  fetches the files the given goals' graphs cite; the prompts take their communities and goals as placeholders.
 - **The skill's tests, in `tests/test_skill.py`, read only the skill's own files**, `SKILL.md` and
   `reference/`; `make test` runs them and `scripts/qcrsc.py selftest`. The rehearsal's checkers
   use Symposium through its `/symposium` commands, as the agent does.

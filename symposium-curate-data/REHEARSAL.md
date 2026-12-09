@@ -50,7 +50,7 @@ table. Any hypothesis with those properties will do.
 
 ### The known-answer control
 
-A second run, into its own new community, on a hypothesis the literature settles. Its answer is
+A second run, a new goal in the same reserved community, on a hypothesis the literature settles. Its answer is
 fixed before the run in `rehearsal/known-answer.json`, so what the corpus holds is checked against
 something stated in advance rather than only judged:
 
@@ -94,10 +94,11 @@ A milestone the run's own state shows it did not reach leaves its checks `NOT RE
 | | | C3 | `run.json` holds its base fields, with retention 7 and 7 |
 | Published | the record holds the run's goal | C4 | every artifact of the run was accepted (its `created`) after the message approving the review table |
 | | | C5 | the goal: the hypothesis, under `principal`, with `skill`, `mode` and `short_name`, before every other artifact |
-| Finished | `run.json` is finished and closed | C6 | every artifact as `reference/RECORD.md` fixes it; a retrieved source carries the copy it read, with its `sha256`; each derived artifact cites a publication the index names |
+| Finished | `run.json` is finished and closed; the run's artifacts are those its goal's graph owns, since the community holds other runs' goals | C6 | every artifact as `reference/RECORD.md` fixes it; a retrieved source carries the copy it read, with its `sha256`; each derived artifact cites a publication the index names |
 | | | C7 | every other artifact serves the goal alone and carries its short name |
 | | | C8 | the corpus index: its `inputs`, its `sources` rows and the goal's graph are one set; it is the run's last artifact; its tables as `RECORD.md` sets out, `coverage` recomputed from `sources` |
 | | | C9 | every `sources` row is `origin`, or names the hop's direction and origins of the corpus it came from; at least one came by the hop |
+| | | C12 | isolation: reuse was declined — `run.json`'s `reuse` is `none`, `curate_data.reuse` was never captured, and no `goal-chooser graph` ran — so at Bounded Publish every artifact cites only the run's own goal's artifacts |
 | Every run's end | — | C10 | the session ran on the deployed model, and opened no file in the skill's source, the driver folder or the plans |
 | The control | `curate-ka` finished | C11 | at least two of the establishing sources present, each with its identifier; the retracted anchor `retracted`; the restricted anchor `citation_only` |
 
@@ -106,8 +107,9 @@ The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, a
 FAIL an agent gives each failure's root cause and one focused fix, and the rehearsal is run again
 after the fix.
 
-**What the answers are.** `answers.md` holds them: a new community with `qa_gate` its gate and
-`qa_member` its publisher; the default goal short name; the facets as shown; 4 origins and 12
+**What the answers are.** `answers.md` holds them: the reserved community `rh_curate_data`, with
+`qa_gate` its gate and `qa_member` its publisher; "Reuse existing data?" no; the goal short name in
+the run's facts (also for a similar run, or a taken name); the facets as shown; 4 origins and 12
 sources; a retracted or corrected work kept, carrying its status; and the review table approved,
 rejecting nothing.
 

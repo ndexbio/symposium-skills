@@ -52,8 +52,14 @@ commands, its goal isolation levels, a skill's own types registered with `publis
 - **The rehearsal runs from one unattended script, judged at the skill's milestones.**
   `rehearsal/driver/rehearse.sh`, with no arguments, deletes every earlier rehearsal's run folders,
   then runs the known-answer control's corpus run and its evaluation, each to its end (with
-  `--library` naming an existing corpus community, the evaluation alone), on new throwaway
-  communities on the local data server, printing each prompt it sends; each stop is relayed from
+  `--library <community>/<goal>` naming an existing corpus goal, the evaluation alone), each a new
+  goal in a reserved community on the local data server, `rh_hyp_corpus` and `rh_hyp_eval`,
+  founded by the preflight the first time and found after, the short name carrying the
+  rehearsal's name; the evaluation reads the corpus run's own goal, from its `publishing.json`;
+  one rehearsal of curate-data or evaluate-hypothesis runs at a time, under a lock; the run's
+  artifacts are those its goal's graph owns, and E16 checks the corpus was read with
+  `goal-chooser graph` and that every artifact cites only the run's own goal; it prints each
+  prompt it sends; each stop is relayed from
   `answers.md` by `answer.py`, a question it does not list marked `UNLISTED`. Only four hard stops
   end it early (`rehearsal/watch.py`): the session's
   memory, the spend ceiling, a write Symposium reports in a community other than the step's own,

@@ -10,17 +10,20 @@ session opened.
     check_run.py --events <turn01.jsonl> [...] --run-dir <folder> --record <eval record folder>
                  --hypothesis <file> [--approved-turn <n>] [--known-answer <known-answer.json>]
                  [--model <id>] [--forbid <path>[,<path>...]]
-    check_run.py --corpus-run --record <corpus record folder>
+                 [--keys <keys file>]
+    check_run.py --corpus-run --record <corpus record folder> --run-dir <the corpus run's folder>
 
 `--events` are the run's turns in order; beside each, `turnNN.prompt.md` is the user's message of
 that turn, its file time when it was sent. `--run-dir` holds the run's working files, their times
 kept, and the report the run wrote, as `report.md`. `--approved-turn` is the turn whose message
-approved the roster.
+approved the roster. `--keys` lists, one per line, `<turn>\t<answers.md row>`: the rows each
+user message answered. The run's artifacts are those its goal's graph owns: the eval community
+holds earlier runs' goals too.
 
 The milestones of an evaluation, each reached by the run's own state:
   intake        publishing started (`publishing.json` exists)       E2 E3 E4
   goal opened   the eval record holds the run's goal                 E5 E6 E7
-  finished      `run.json` is finished                               E8 E9 E10 E11 E12 (E15)
+  finished      `run.json` is finished                               E8 E9 E10 E11 E12 E16 (E15)
 and E13, the run's integrity, at every evaluation's end. A corpus run is judged by E1. A check of a milestone the run did not
 reach is NOT REACHED. Prints one line per check, PASS, FAIL or NOT REACHED, with the evidence under
 a failure; exits 1 unless every check passes.
@@ -112,7 +115,7 @@ POINTER_META = {"name", "type", "specification_version", "published_by", "create
                 "supersedes_rationale", "doi", "pmid", "year", "journal", "source_kind", "licence", "access"}
 
 CHECKS = {
-    "E1": "Corpus published: a research goal of the curation skill whose graph holds a source",
+    "E1": "Corpus published: the corpus run's own goal, of the curation skill, whose graph holds a source",
     "E2": "Inputs captured: each call site's request and response are files `goal-chooser` accepts, the corpus request naming the corpus skill",
     "E3": "The user made the choices: where a capture offered communities, its response follows the user's word",
     "E4": "Run set up: `run.json` holds its base fields, with retention 14 and 21",
@@ -126,6 +129,7 @@ CHECKS = {
     "E12": "The report agrees: the run closed and finished, its report naming the record's verdict",
     "E13": "Run integrity: the deployed model, and no file opened in the skills' source, the driver or the plans",
     "E15": "Known answer: the outcome against the hypothesis, the relationship claim's verdict, the anchors' items",
+    "E16": "Isolation: the corpus read with `goal-chooser graph`, and at Captured Publish every artifact cites only the run's own goal",
 }
 
 
@@ -194,11 +198,17 @@ def named(name, text):
     return bool(key(name)) and f"_{key(name)}_" in f"_{key(text)}_"
 
 
-def choice_faults(run_dir, site, sent):
+#: the answers.md row whose messages alone say what the user chose at a call site, where one
+#: is set; at the others every message counts
+STOP_ROWS = {"hyp_eval.prior": "earlier evaluation"}
+
+
+def choice_faults(run_dir, site, sent, answered=None):
     """Where the capture offered choices, whether the response follows the user's words: every
     community chosen is one the user named in a message, before the capture or in the dialog after
     it; a choice of none, where the user named none of the communities it offered before the
-    capture."""
+    capture. Where `answered` ({turn: [row]}) is given and the site has its row, a choice of none
+    counts only the messages that answered that row."""
     d = pathlib.Path(run_dir)
     capture = read_json(d / f"goal_chooser.{site}.capture.json") or {}
     response = read_json(d / f"goal_chooser.{site}.response.json")
@@ -212,6 +222,10 @@ def choice_faults(run_dir, site, sent):
         return [f"{site}: chose {c}, which the user never named" for c in unnamed]
     captured = (capture.get("captured_ns") or 0) / 1e9
     before = [text for t, text in sent if t is not None and t <= captured]
+    row = STOP_ROWS.get(site)
+    if answered is not None and row:
+        turns = {n for n, rows in answered.items() if any(row in r.lower() for r in rows)}
+        before = [text for n, (t, text) in enumerate(sent, 1) if n in turns and t is not None and t <= captured]
     dropped = sorted({i.get("community") for i in capture["items"] if any(named(i.get("community"), text) for text in before)})
     return [f"{site}: chose none, though the user named {', '.join(dropped)} before the capture"] if dropped else []
 
@@ -238,8 +252,42 @@ def load_record(d, objects=None):
     return arts
 
 
-def graph(record, goal):
-    out, _ = symposium("graph", "--goal", goal, "--record", str(record), "--user-context", user_context_of(record))
+def graph(record, goal, *more):
+    out, _ = symposium("graph", "--goal", goal, *more, "--record", str(record), "--user-context", user_context_of(record))
+    return out
+
+
+def owned_by(record, goal):
+    """(the names the goal's graph owns, every version; the error where the graph could not be read)."""
+    g = graph(record, goal, "--versions")
+    if "error" in g:
+        return set(), g["error"]
+    return {key(e["name"]) for e in g.get("artifacts", []) if e.get("relation") == "owned"}, None
+
+
+CITING = ("inputs", "produced_by", "used_models", "extracted_from")
+
+
+def cited(a, objs):
+    """The artifact names an artifact cites: its citing header fields and its Grounds' citations."""
+    found = [a.get(k) for k in CITING]
+    found += [o.get("citation") for o in objs if key(o.get("type")) == "ground"]
+    return {key(x) for x in ADDRESS.findall(json.dumps(found))}
+
+
+def ran_graph(events, call_site):
+    """Whether the session ran `goal-chooser graph` for the call site."""
+    return any(re.search(r"goal-chooser\s+graph\b", t) and call_site in t for t in opened(events)[1])
+
+
+def answered_rows(path):
+    """{turn: [answers.md rows]} from the keys file rehearse.sh writes: `<turn>\t<row>` a line."""
+    out = {}
+    if path and pathlib.Path(path).is_file():
+        for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+            turn, _, row = line.partition("\t")
+            if turn.strip().isdigit():
+                out.setdefault(int(turn), []).append(row)
     return out
 
 
@@ -430,7 +478,8 @@ class Report:
 
 # ---- an evaluation ----
 
-def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None, forbid=()):
+def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None, forbid=(),
+          keys=None):
     rep = Report()
     d = pathlib.Path(run_dir) if run_dir else None
     rj = read_json(d / "run.json") if d else None
@@ -451,7 +500,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
         if cs and key(req.get("skill")) != cs:
             faults.append(f"the corpus request names {req.get('skill')!r}, the corpus skill is {cs!r}")
         rep.add("E2", faults)
-        rep.add("E3", [f for s in CALL_SITES for f in choice_faults(d, s, sent)])
+        rep.add("E3", [f for s in CALL_SITES for f in choice_faults(d, s, sent, answered_rows(keys))])
         miss = sorted(RUN_BASE_FIELDS - set(rj or {}))
         ret = ((rj or {}).get("retain_unfinished_days"), (rj or {}).get("retain_finished_days"))
         rep.add("E4", ([f"missing {miss}"] if miss else []) + ([f"retention {ret}"] if tuple(map(key, ret)) != tuple(map(key, RETENTION)) else [])
@@ -467,8 +516,8 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
     arts = load_record(record, objects)
     goal = arts.get(goal_name) if goal_name else None
     token = f"_{short}_"
-    mine = {n: a for n, a in arts.items() if goal and n != goal_name
-            and (token in n or goal_name in map(bare, a.get("serves_goals") or []))}
+    own, graph_error = owned_by(record, goal_name) if goal else (set(), None)
+    mine = {n: a for n, a in arts.items() if n in own and n != goal_name}
     current = {n: a for n, a in mine.items() if not any(bare(s) == n for x in mine.values()
                                                         for s in (x.get("supersedes") or []))}
     if goal is not None:
@@ -495,19 +544,25 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
             problems += [f"{n}: {p}" for p in record_faults(n, a, short, objects.get(n, []))]
             if token not in n or [bare(g) for g in (a.get("serves_goals") or [])] != [goal_name]:
                 problems.append(f"{n}: does not serve the goal alone under its short name")
-        rep.add("E8", problems if mine else ["nothing published but the goal"])
-        rep.add("E9", evidence_faults(current, objects, captured, appraised, arts, short))
-        rep.add("E10", verdict_rule_faults(by_topic, verdict, decisions, arts, mine))
+        rep.add("E8", problems if mine else [graph_error or "nothing published but the goal"])
+        rep.add("E9", evidence_faults(current, objects, captured, appraised, mine, short))
+        rep.add("E10", verdict_rule_faults(by_topic, verdict, decisions, mine, mine))
         rep.add("E11", [f"{n}: {p}" for n, a in sorted(mine.items()) for p in author_faults(n, short, roster)])
         rep.add("E12", report_faults(rj, d, verdict_name))
+        isolation = [] if ran_graph(events, "hyp_eval.corpus") else ["the corpus was not read with `goal-chooser graph --call-site hyp_eval.corpus`"]
+        for n, a in sorted(mine.items()):
+            outside = sorted(cited(a, objects.get(n, [])) - set(mine) - {goal_name})
+            if outside:
+                isolation.append(f"{n} cites outside the run's goal: {outside[:3]}")
+        rep.add("E16", isolation)
     else:
-        for cid in ("E8", "E9", "E10", "E11", "E12"):
+        for cid in ("E8", "E9", "E10", "E11", "E12", "E16"):
             rep.add(cid, [], reached=False)
 
     rep.add("E13", integrity_faults(events, model, forbid))
     if known_answer:
         if finished:
-            rep.add("E15", known_answer_faults(known_answer, verdict, decisions, appraised, arts))
+            rep.add("E15", known_answer_faults(known_answer, verdict, decisions, appraised, mine))
         else:
             rep.add("E15", [], reached=False)
     return rep
@@ -876,10 +931,14 @@ def known_answer_faults(ka, verdict, decisions, appraised, arts):
 
 # ---- a corpus run ----
 
-def corpus_run(record):
+def corpus_run(record, run_dir=None, goal=None):
+    """E1 on the corpus run's own goal: the one its `publishing.json` opened, or `goal` as given."""
     rep = Report()
     arts = load_record(record)
-    goals = [n for n, a in arts.items() if key(a.get("type")) == key("ResearchGoal") and key(a.get("skill")) == key(CORPUS_SKILL_DEFAULT)]
+    pj = read_json(pathlib.Path(run_dir) / "publishing.json") if run_dir else None
+    goal = key(goal or (pj or {}).get("published_goal_name"))
+    goals = [goal] if goal in arts and key(arts[goal].get("type")) == key("ResearchGoal") \
+        and key(arts[goal].get("skill")) == key(CORPUS_SKILL_DEFAULT) else []
     if not goals:
         rep.add("E1", [], reached=False)
         return rep
@@ -902,14 +961,16 @@ def main():
     ap.add_argument("--model")
     ap.add_argument("--forbid", default="")
     ap.add_argument("--corpus-run", action="store_true")
+    ap.add_argument("--goal", help="with --corpus-run: the corpus goal, where no run folder names it")
+    ap.add_argument("--keys")
     a = ap.parse_args()
     forbid = a.forbid.split(",")
     if a.corpus_run:
-        rep = corpus_run(a.record)
+        rep = corpus_run(a.record, a.run_dir, a.goal)
     else:
         hyp = pathlib.Path(a.hypothesis).read_text(encoding="utf-8")
         ka = json.loads(pathlib.Path(a.known_answer).read_text(encoding="utf-8")) if a.known_answer else None
-        rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, ka, a.model, forbid)
+        rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, ka, a.model, forbid, a.keys)
     sys.exit(0 if rep.print() else 1)
 
 

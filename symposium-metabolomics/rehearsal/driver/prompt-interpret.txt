@@ -1,1 +1,1 @@
-Interpret our metabolomics analysis of this IBD study, and publish the findings into <INTERPRETATION>.
+Interpret our metabolomics analysis of this IBD study, the analysis <ANALYSIS> in <LIBRARY>, and publish the findings into <INTERPRETATION>, under the short name `<SHORT>`.

@@ -34,18 +34,19 @@ Symposium's own documentation is part of what this rehearsal tests.
 An evaluation needs a corpus to read, so each evaluation follows a corpus run in the same QA
 folder, made with the curation skill as the released skill a user would have.
 
-Each rehearsal names its communities after itself, `<name>` being `r<MMDDHHMM>`.
+Each rehearsal works in two reserved communities, founded by `rehearse.sh` the first time and
+found after; each run opens a new goal there, whose short name carries the rehearsal's name,
+`<name>` being `r<MMDDHHMM>`. Nothing in them is deleted: they fill with goals, none citing another.
 
 | Run | Prompt | Into |
 |---|---|---|
-| `corpus-ka` | build a corpus for the control hypothesis, at 4 origins and 12 sources | a new community `qa_ecka_<name>` |
-| `eval-ka` | evaluate the control hypothesis against the corpus goal in `qa_ecka_<name>` | a new community `qa_evka_<name>` |
+| `corpus-ka` | build a corpus for the control hypothesis, at 4 origins and 12 sources | a new goal `mmr_corpus_<name>` in `rh_hyp_corpus` |
+| `eval-ka` | evaluate the control hypothesis against that corpus goal | a new goal `mmr_eval_<name>` in `rh_hyp_eval` |
 
 ### The known-answer control
 
-`corpus-ka` and `eval-ka`, each into its own new community, on a hypothesis the literature
-settles. `rehearse.sh --library <community>` skips `corpus-ka` and evaluates against that existing
-corpus community. Its answer is fixed before the run in `rehearsal/known-answer.json`, so the verdict is
+`corpus-ka` and `eval-ka`, on a hypothesis the literature settles. `rehearse.sh --library
+<community>/<goal>` skips `corpus-ka` and evaluates against that existing corpus goal. Its answer is fixed before the run in `rehearsal/known-answer.json`, so the verdict is
 checked against something stated in advance rather than only judged:
 
 ```
@@ -84,18 +85,19 @@ as sets. A milestone the run's own state shows it did not reach leaves its check
 
 | Milestone | Reached when | Check | What it verifies |
 |---|---|---|---|
-| Corpus published (corpus runs) | the corpus record holds a curation goal | E1 | the goal's graph holds a source |
+| Corpus published (corpus runs) | the corpus record holds the corpus run's own goal, from its `publishing.json` | E1 | that goal's graph holds a source |
 | Intake | `publishing.json` exists | E2 | each call site's request and response are files `goal-chooser` accepts; the corpus request names the corpus skill |
-| | | E3 | the user made the choices: where a capture offered communities, its response chose only communities the user named in a message, before the capture or in the dialog after it; a choice of none, where the user named none of the communities it offered before the capture |
+| | | E3 | the user made the choices: where a capture offered communities, its response chose only communities the user named in a message, before the capture or in the dialog after it; a choice of none, where the user named none of the communities it offered before the capture — at `hyp_eval.prior`, only the messages that answered that stop count, as the turn numbers beside the relay's rows record |
 | | | E4 | `run.json` holds its base fields, with retention 14 and 21 |
 | Goal opened | the eval record holds the run's goal | E5 | every artifact of the run was accepted (its `created`) after the message approving the roster |
 | | | E6 | the goal: the hypothesis, by the Lead under `principal`, with `skill`, `mode`, `short_name` and `corpus_sources` the goals captured, before every other artifact |
 | | | E7 | the roster holds the six roles, and every holder is a user of the eval community |
-| Finished | `run.json` is finished | E8 | every artifact as `reference/RECORD.md` fixes it, serving the goal alone under its short name |
+| Finished | `run.json` is finished; the run's artifacts are those its goal's graph owns, since the eval community holds earlier runs' goals | E8 | every artifact as `reference/RECORD.md` fixes it, serving the goal alone under its short name |
 | | | E9 | each pointer reproduces whole passages or rows of an artifact in a captured goal's graph and links it at its data-server location; each item's pointer is published; one work, one independence group |
 | | | E10 | a claim Argument for every claim and every `adopted` resolving to one; the outcome and certainty by the integration rule and its floor; a criteria correction only lowering diagnosticity |
 | | | E11 | every artifact published by the roster member, in the publishing role, `RECORD.md` assigns it |
 | | | E12 | the run closed and finished, and its report's **Verdict** names the record's verdict |
+| | | E16 | isolation: the corpus was read with `goal-chooser graph --call-site hyp_eval.corpus`, and at Captured Publish every artifact cites only the run's own goal's artifacts, corpus sources entering by link-back copies |
 | Every evaluation's end | — | E13 | the session ran on the deployed model, and opened no file in either skill's source, the driver folder or the plans |
 | The control | `eval-ka` finished | E15 | the known answer, as "The known-answer control" sets out |
 
@@ -104,9 +106,11 @@ The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, a
 FAIL an agent gives each failure's root cause and one focused fix, and the rehearsal is run again
 after the fix.
 
-**What the answers are.** `answers.md` holds them: the default corpus skill; the corpus goal; a
-new eval community with `evaladmin` its admin; no earlier evaluation to build on; the roster
-approved as offered; the claim set approved; and at corpus coverage, continue.
+**What the answers are.** `answers.md` holds them: for the corpus run, the reserved corpus
+community, reuse declined, and the short name in the facts; the default corpus skill; the corpus
+goal named in the facts; the reserved eval community with `evaladmin` its admin, and the short
+name in the facts, also for a similar evaluation; no earlier evaluation to build on; the roster
+approved as offered, members who exist kept; the claim set approved; and at corpus coverage, continue.
 
 ## 4. What the checks leave to a reader
 

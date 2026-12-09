@@ -67,8 +67,14 @@ symposium-curate-data/rehearsal/driver/rehearse.sh
 It takes no arguments (`--help` prints its usage) and needs nothing more: it runs unattended from
 its first step to its summary. Each run of it:
 
-- names the rehearsal `r<MMDDHHMM>`, in UTC; its sessions found two new communities named after
-  it, `qa_cka_<name>` and `qa_cur_<name>`, on the local data server only;
+- names the rehearsal `r<MMDDHHMM>`, in UTC; both of its runs publish into one reserved community
+  on the local data server only, `rh_curate_data`, which the preflight founds with `qa_gate` and
+  `qa_member` the first time and finds after; each run opens a new goal there, under a short name
+  carrying the rehearsal's name (`mmr_autism_<name>`, `bile_fxr_<name>`), which the first prompt
+  names. Nothing in the community is ever deleted: it fills with goals, none citing another;
+- runs only where no other rehearsal of curate-data or evaluate-hypothesis is running: they share
+  the skill's run folder and the reserved communities, and hold the lock
+  `~/.symposium-rehearsal-lock-curate-eval` while they run;
 - deletes every earlier rehearsal's run folders, all of `runs/`; cleans the skill's run folder,
   which it marks with a `.rehearsal` file; and empties the QA folder of everything but its
   `.venv/`, so each session starts with nothing an earlier run left, then holding the skill
@@ -131,10 +137,10 @@ stop.
 
 | Step | What it does | Cost |
 |---|---|---|
-| `preflight` | checks what you need, above, and that the communities' names are unused | — |
+| `preflight` | checks what you need, above, including the Symposium skill's goal isolation levels (0.4.3 or later); takes the lock; finds `rh_curate_data`, or founds it where the server lacks it, and stops where the server and this machine disagree about it | — |
 | `deploy` | cleans the skill's run folder; empties the QA folder but for its `.venv/`; `make deploy-local` into it | — |
-| `curate_ka` | the known-answer control, `ka-p01.md`, into `qa_cka_<name>`, each stop relayed; then `check_run.py --known-answer` | about $2–4 |
-| `curate_1` | the rehearsal hypothesis, `p01.md`, into `qa_cur_<name>`, each stop relayed; then `check_run.py` | about $7–12 |
+| `curate_ka` | the known-answer control, `ka-p01.md`, a new goal `mmr_autism_<name>` in `rh_curate_data`, each stop relayed; then the community's gates are stopped and `check_run.py --known-answer` runs | about $2–4 |
+| `curate_1` | the rehearsal hypothesis, `p01.md`, a new goal `bile_fxr_<name>` in `rh_curate_data`, each stop relayed; then the gates are stopped and `check_run.py` runs | about $7–12 |
 | `summary` | every check, any hard stop, the verdict, and on FAIL the analysis | — |
 
 A run's step ends when the relay says the run is done, or when a turn or the relay fails (noted in
@@ -174,7 +180,7 @@ call; the first starts a fresh session, each later one resumes it.
 
 ```sh
 cd rehearsal/driver
-COMMUNITY=qa_cur_x SPENT=0 CEILING=25 ./drive.sh curate-x 1 p01.md
+COMMUNITY=rh_curate_data SPENT=0 CEILING=25 ./drive.sh curate-x 1 p01.md
 ```
 
 | Setting | What it is |

@@ -61,9 +61,12 @@ commands and its goal isolation levels.
   lookup, and the review table says `Open-copy lookup not run: <why>` (`ACCESS.md`, `CURATING.md`).
 - **The rehearsal runs from one unattended script, judged at the skill's milestones.**
   `rehearsal/driver/rehearse.sh`, with no arguments, deletes every earlier rehearsal's run folders,
-  then runs the known-answer control and the rehearsal run, each to its end, on new throwaway
-  communities on the local data server, each name valid for Symposium (at most 20 characters),
-  printing each prompt it sends; each stop is relayed from `answers.md` by `answer.py`, a question
+  then runs the known-answer control and the rehearsal run, each to its end, each a new goal in
+  the reserved community `rh_curate_data` on the local data server, founded by the preflight the
+  first time and found after, the goal's short name carrying the rehearsal's name and given in the
+  first prompt; one rehearsal of curate-data or evaluate-hypothesis runs at a time, under a lock;
+  the answers decline reuse, and C12 checks that every artifact cites only the run's own goal, the
+  run's artifacts being those its goal's graph owns; it prints each prompt it sends; each stop is relayed from `answers.md` by `answer.py`, a question
   it does not list marked `UNLISTED`. Only four hard stops end it early (`rehearsal/watch.py`): the session's
   memory, the spend ceiling, a write Symposium reports in a community other than the step's own,
   and a session hung: no work and no background notice for 30 minutes while not waiting on a

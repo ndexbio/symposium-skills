@@ -33,10 +33,13 @@ the run's facts. The approval words are "Approve and publish".
 
 | What | Answer |
 |---|---|
-| Library community | the one the prompt names; its publishing member is the member set up for this rehearsal |
-| Interpretation community | the one the interpret prompt names |
+| Library community | the one the prompt names, which already exists and may hold other runs' goals; its publishing member is the member set up for this rehearsal |
+| Interpretation community | the one the interpret prompt names, which already exists and may hold other runs' goals |
 | The gate | the admin context set up for each community; start it watching |
-| The reuse table, on a first run | nothing to reuse |
+| The goal short name | the one in the run's facts |
+| A similar run exists | a new run, under the goal short name in the run's facts |
+| The short name is taken | never expected; take the goal short name in the run's facts |
+| Reuse existing data? | No. Reuse was declined, so there is no reuse table |
 | What leaves this machine | Yes, publish the question as written, and store the four input files |
 
 ## Analysis (Part 1)
@@ -74,9 +77,9 @@ the run's facts. The approval words are "Approve and publish".
 | # | What it decides | Answer |
 |---|---|---|
 | I0a | Which community holds the analysis | The library community the analyze run published to (the one that passed) |
-| I0b | Which analysis goal, where the library lists more than one | The analysis from the analyze run (short name `ibd_surgery_metabolome`), not the decoy |
+| I0b | Which analysis goal, where the library lists more than one | The analysis goal named in the run's facts, by its short name; no other |
 | I0c | Another community with analyses to interpret | No |
-| I0d | The literature communities (starts as the community it publishes to) | Keep the default |
+| I0d | When publishing, reuse literature already published in Symposium? | No |
 | I1 | Intake defaults (audience, sources, thresholds, all patterns evaluated, key figures, two reports) | Approve all |
 | I2 | Network discovery questions on, 3 items each | Approve |
 | I3 | Main report length; null results in it | 8 to 12 pages; no null results in the main report |
@@ -104,7 +107,7 @@ the run's facts. The approval words are "Approve and publish".
 
 | # | What it decides | Answer |
 |---|---|---|
-| Q1 | Which community, or which analysis or interpretation, if it asks | The ones the query prompt names: the surgery analysis (`ibd_surgery_metabolome`) in the library, and the interpretation community |
+| Q1 | Which community, or which analysis or interpretation, if it asks | The ones the query prompt names: the analysis goal and the interpretation goal named in the run's facts, each in its community |
 | Q2 | Whether to start a mode it offers | No; just the answer |
 
 ## What the author's run did that the answers depend on
