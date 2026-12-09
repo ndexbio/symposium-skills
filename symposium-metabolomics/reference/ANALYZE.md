@@ -1,7 +1,7 @@
 # Analytical Decision Framework
 
 You arrive here with the task's files fetched ([GNPS2-FILES.md](GNPS2-FILES.md)), the question, and
-the reuse table approved where the library already held work on this task. You leave with every
+the reuse table approved where the user chose to reuse and the reuse set held work on this task. You leave with every
 stage worked in the run's folder, its decisions recorded, and a draft technical report
 ([REPORT.md](REPORT.md)). Nothing is published until the user approves that draft and then confirms what leaves this
 machine ([REPORT.md, "The order"](REPORT.md#22-the-order)).

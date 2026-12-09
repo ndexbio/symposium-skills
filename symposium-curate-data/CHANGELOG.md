@@ -8,9 +8,20 @@ frontmatter, as `metadata.version`. The repository's
 
 ## 0.3.0 — 2026-12-02
 
-Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` commands.
+Needs Symposium Skill 0.4.3, with its `run`, `goal-chooser` (with `graph`) and `publishing`
+commands and its goal isolation levels.
 
 ### Added
+
+- **"Reuse existing data?"**, asked every run right after the community is captured, recorded in
+  `run.json` as `reuse`, and one of the skill's stops. No: `curate_data.output` runs at Open Read
+  and Bounded Publish, Symposium's goal isolation levels, and every source is published for the
+  run's own goal. Yes: the new call site `curate_data.reuse` captures one or more curation goals,
+  in any community, a community alone not being a choice; it runs at Open Read, and
+  `curate_data.output` at Open Read and Captured Publish. What may be reused is the set
+  `goal-chooser graph` gives for it; only a publication is reused, and the run still publishes its
+  own passages, tables and Argument for it. The corpus index's "reused" sources, step 7's lookup
+  and the closing report's count apply only with reuse.
 
 - **A goal anchors each corpus.** Each run opens a `ResearchGoal` holding the hypothesis, marked
   with `skill`, `mode: curate_data` and `short_name`; every other artifact serves it alone and
@@ -32,6 +43,9 @@ Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` com
 
 ### Changed
 
+- **A run's isolation is the call sites' levels.** "A run reads only its own community" and
+  "before a community is captured, read nothing in it" give way to the levels each call site
+  states; step 7 syncs and, on resuming, reads only the run's own goal's artifacts.
 - **The skill's tests, in `tests/test_skill.py`, read only the skill's own files; the rehearsal's
   checker uses Symposium through its `/symposium` commands** (`goal-chooser response`, `graph`),
   the command named by `SYMPOSIUM`.

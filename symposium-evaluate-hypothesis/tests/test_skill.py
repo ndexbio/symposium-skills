@@ -101,7 +101,7 @@ def case_the_minimum_symposium_version_and_its_check():
     plain MAJOR.MINOR.PATCH, immediately before the boilerplate, which is word for word the same in
     every skill built on Symposium."""
     s = text("SKILL.md")
-    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`"
+    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.3`"
     p1 = "**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version <min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a skill of the user's or the project's, not a command on the path, so a search of the path or of this project's skills folder does not find it. Only where `/symposium --help` cannot run is the **Symposium skill** missing; it is required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to install it alongside this one."
     p2 = "**Symposium checks its own version, as a warning only.** Its output's `version_check.statement` begins `Version success` or `Version mismatch`, the two outcomes it gives. On `Version mismatch`, give the user the statement as a warning and go on. On `Version success`, or where the output carries neither statement, go on."
     declared = re.findall(r"\*\*Minimum Symposium skill version \(`min_symposium_skill_ver`\):\*\* `([^`]*)`", s)
@@ -148,7 +148,7 @@ def case_corpus_skill_question_and_no_other_skills_properties():
         "Record the answer in `run.json` as `corpus_skill` the moment it is given, before the call site runs: a skill name, or empty.",
         "where the user cleared it, leave `skill` out, and the chooser lists every research goal",
         "`corpus_sources`, a list of `{community, goal, skill}`",
-        "/symposium graph --goal <goal> --user-context <user_context>"])
+        "/symposium goal-chooser graph --skill symposium-evaluate-hypothesis --call-site hyp_eval.corpus"])
     shipped = " ".join(text(p) for p in ["SKILL.md", "reference/HYP-EVAL.md", "reference/EVAL-REPORT.md", "reference/RECORD.md"])
     for foreign in ("curate_data", "corpus_index", "mode: analyze", "pub_<key>", "passages_<key>"):
         if foreign in shipped:
@@ -160,7 +160,7 @@ def case_similar_evaluation_stop():
     m = missing_in("SKILL.md", [
         "### A similar evaluation stops the run",
         "Where one evaluates the same hypothesis — the same statement, or one judged to ask the same thing — or carries the same short name",
-        "- **Build on it** — recorded as `prior_evaluation`",
+        "- **Build on it** — it is captured at `hyp_eval.prior`, and recorded as `prior_evaluation`.",
         "- **A new run, under a short name of its own**",
         "- **Stop.**", "Nothing is read, drafted or published before the user chooses.",
         "The check runs where the eval community already exists; a community the run founds holds no evaluation, and the check does not apply."])
@@ -260,10 +260,14 @@ def case_the_prior_call_site_runs_every_time():
     return not m, m or "phrases present"
 
 
-def case_a_run_reads_only_its_own_communities():
-    """SKILL.md, "What it reads": a run never opens another community's record."""
+def case_each_call_site_states_its_isolation_level():
+    """SKILL.md: each call site states its goal isolation level by name; no earlier evaluation is
+    read before the claim set is preregistered."""
     m = missing_in("SKILL.md", [
-        "A run reads only what its call sites captured: the corpus goals' graphs, the eval community, and the earlier evaluation `hyp_eval.prior` captured, where there is one. It never opens another community's record, its record copy, its member folders or its files, for any purpose: another evaluation seen before the claim set is preregistered would steer it. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from another run's artifacts."])
+        "`hyp_eval.corpus` runs at **Sealed Read**",
+        "`hyp_eval.output` runs at **Sealed Read** and **Captured Publish**",
+        "`hyp_eval.prior` runs at **Sealed Read**",
+        "**No earlier evaluation is read before the claim set is preregistered:**"])
     return not m, m or "phrases present"
 
 
@@ -315,7 +319,7 @@ CASES = [
     ("the inputs ask first; the community is founded after capture, the team after the roster", case_inputs_ask_and_the_team_waits_for_the_roster),
     ("run.json is written as each answer is given", case_run_json_is_written_as_each_answer_is_given),
     ("`hyp_eval.prior` runs in every run, after the similar check", case_the_prior_call_site_runs_every_time),
-    ("a run reads only its own communities", case_a_run_reads_only_its_own_communities),
+    ("each call site states its goal isolation level", case_each_call_site_states_its_isolation_level),
     ("the goal's text is the hypothesis alone; its description the framing", case_the_goal_text_is_the_hypothesis_alone),
     ("the integration rule, the verdict's basis, tiers, booleans and defect names", case_the_integration_rule_and_the_verdict_s_values),
     ("`adopted` names the Argument by its own address", case_adopted_names_the_argument),

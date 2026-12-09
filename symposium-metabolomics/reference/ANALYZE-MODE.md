@@ -24,10 +24,20 @@ approval, closing — is in [SKILL.md](../SKILL.md); this document holds what is
 
 Record them in the working file.
 
-## What is already there is reused
+## Reuse, only where the user chooses it
 
-Analyze reads the graphs of the library's `analyze` goals for the same task before it fetches or
-computes anything, and cites what holds:
+Right after the library is captured, before anything is read or fetched, ask **"Reuse existing
+data?"** The answer sets the levels `analyze.output` runs at ([SKILL.md](../SKILL.md), "Finding
+this skill's work in a community"), and is recorded in `run.json` as `reuse`:
+
+- **No:** nothing published is reused; the run imports and computes everything for its own goal.
+- **Yes:** ask **"Reuse whole communities, or specific analyses within communities?"**, then
+  capture them at `analyze.reuse`: for whole communities, with `goals_per_community` `"none"`; for
+  specific analyses, with the request [SKILL.md](../SKILL.md) states. What may be reused is the set
+  `/symposium goal-chooser graph --skill symposium-metabolomics --call-site analyze.reuse` gives:
+  the chosen analyses' graphs, or everything in the communities taken whole.
+
+With reuse, analyze reads that set before it fetches or computes anything, and cites what holds:
 
 | Thing | The same when | Then |
 |---|---|---|
@@ -36,7 +46,12 @@ computes anything, and cites what holds:
 | an input the user supplied | the same digest | cite the import; the file is stored once |
 | a stage of the analysis | the same inputs by address, and its recorded procedure makes the decisions this run would make | cite its outputs as this run's inputs |
 
-**The reuse table.** Where the library already holds an analysis of this task, show at intake
+What is reused from a community other than the library enters through a pointer in the library
+([RECORD.md](RECORD.md), "Pointers"), as a link-back copy, which copies the imports and stage
+outputs it cites.
+
+**The reuse table**, built only from that set, never from a scan of the library. Where the set
+holds an analysis of this task, show at intake
 each stage, the artifact already there, whether this run reuses it or redoes it, and why. The
 stages that do not turn on the question — quality control, internal standards, feature merges,
 batch correction, detection rate, the molecular network, compound classes — are reused where
@@ -44,12 +59,14 @@ their decisions still hold. The stages that do — group-aware filtering, the st
 comparison, covariates, sensitivity — are run for this question, taking the reused outputs as
 inputs. The user approves or changes the table before any work starts.
 
-**What this cannot catch.** Two members publishing at one moment can each leave an artifact for
-one thing. Where you find such a pair, cite the earlier, and name the pair in the report.
+**What this cannot catch.** With reuse, two members publishing at one moment can each leave an
+artifact for one thing. Where you find such a pair, cite the earlier, and name the pair in the
+report.
 
 ## Where analyze stops and asks
 
-1. **The reuse table**, where the library already holds an analysis of this task.
+1. **"Reuse existing data?"**, and with yes, whole communities or specific analyses, captured at
+   `analyze.reuse`; then **the reuse table**, where that set holds an analysis of this task.
 2. **Each decision the analysis turns on**, gathered into as few stops as the analysis allows,
    each with a recommendation, the alternatives and what each would change.
 3. **The removed-feature review and the technical follow-ups**

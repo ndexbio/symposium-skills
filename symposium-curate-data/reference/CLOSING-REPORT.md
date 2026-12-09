@@ -11,7 +11,7 @@ only works if it is the same shape each run. Fill the skeleton; do not redesign 
 ## What is in the record
 
 <community>, <n> artifacts, gate-accepted, serving the goal <@goal name>.
-The corpus index <@corpus index name> names <n> sources: <n> published by this run, <n> already held.
+The corpus index <@corpus index name> names <n> sources: <n> published by this run<; where the run reused: , <n> reused>.
 
 | Artifact type | Count |
 |---|---|

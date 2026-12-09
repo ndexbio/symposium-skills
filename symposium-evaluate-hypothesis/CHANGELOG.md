@@ -8,11 +8,24 @@ frontmatter, as `metadata.version`. The repository's
 
 ## 0.3.0 — 2026-12-02
 
-Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` commands, a skill's
-own types registered with `publishing start --role-types`, and a goal chooser that lists goals of
-any skill.
+Needs Symposium Skill 0.4.3, with its `run`, `goal-chooser` (with `graph`) and `publishing`
+commands, its goal isolation levels, a skill's own types registered with `publishing start
+--role-types`, and a goal chooser that lists goals of any skill.
 
 ### Added
+
+- **Each call site states its goal isolation level**, Symposium's: `hyp_eval.corpus` and
+  `hyp_eval.prior` at Sealed Read, `hyp_eval.output` at Sealed Read and Captured Publish. The
+  skill's own restatements of isolation give way to them; what stays is its method: the agent's
+  recall adds nothing, and no earlier evaluation is read before the claim set is preregistered.
+- **The corpus is read with one command**, `goal-chooser graph --call-site hyp_eval.corpus`, which
+  syncs each corpus community and gives the corpus as one set, each artifact tagged with its
+  community; the index is built from it. The earlier evaluation, where one is chosen, is read the
+  same way at `hyp_eval.prior`, once the claim set is accepted; a pointer to one of its artifacts
+  names its community and goal.
+- **The similar-evaluation stop lists earlier evaluations by name and properties only**, and opens
+  none of their work; "Build on it" captures the chosen one at `hyp_eval.prior`. Step 4 syncs and,
+  on resuming, reads only the run's own goal's artifacts.
 
 - **A goal anchors each evaluation.** Each run opens a `ResearchGoal`, by the Lead, holding the
   hypothesis, marked with `skill`, `mode: hyp_eval` and `short_name`, and naming the corpus goals

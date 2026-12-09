@@ -22,13 +22,19 @@ response`.
    (--gate-handle <h> | --no-gate)`, which checks that the goal short name is free there; where it
    is taken, ask the user for another, suggesting one, and run it again with
    `--goal-short-name <n>`.
-3. **The literature communities**, at `interpret.literature`, with the community `interpret.output`
-   captured entered already. Tell the user, in plain words: by default each paper is looked for
-   first among the literature this community's interpretations already hold, before any search;
-   removing that entry means no cache, so every paper is searched for and published fresh; adding
-   another community uses the literature of all its interpretations, or of the ones the user picks
-   from its list. Record `literature_sources` from the response: `community` for a community whose
-   goals were all taken, `community:goal` for each goal chosen ([RECORD.md](RECORD.md)).
+3. **"When publishing, reuse literature already published in Symposium?"**, right after
+   `interpret.output` is captured; record the answer in `run.json`. It sets the levels of
+   `interpret.output` ([SKILL.md](../SKILL.md), "Finding this skill's work in a community"):
+   - **No:** `interpret.literature` is skipped, `literature_sources` is empty, and the run is at
+     Open Read and Captured Publish: its artifacts cite only its own goal and the chosen
+     analyses, and every paper is searched for and published fresh.
+   - **Yes:** the literature communities, at `interpret.literature`, with the community
+     `interpret.output` captured entered already: each paper is looked for first among the
+     literature those interpretations hold, before any search; adding another community uses the
+     literature of all its interpretations, or of the ones the user picks from its list. Record
+     `literature_sources` from the response: `community` for a community whose goals were all
+     taken, `community:goal` for each goal chosen ([RECORD.md](RECORD.md)). Chosen goals keep
+     the run at Captured Publish; a community taken whole puts it at Unbounded Publish.
 4. **The question.** It is what the user said when asking for interpretation. Where that states
    none and one analysis was chosen, that analysis's question stands; with several, ask for it.
    Either way, confirm it before starting.
@@ -40,19 +46,15 @@ approval").
 
 ## What interpret reads
 
-Only two things, so no earlier interpretation can steer this one:
+Interpret's input is not a choice: `interpret.analyses` runs at Open Read, with no question to the
+user. It reads:
 
-1. **The chosen analyses' graphs** — have Symposium give them, for the goals in
-   `analysis_sources`. Every table, number, procedure and file used as analysis data is in them;
-   each fact is kept with the analysis it comes from.
-2. **The literature in its literature communities** — the `ScientificPublication` artifacts in the
-   graphs of the interpretation goals each entry names (every `interpret` goal of a community
-   given alone), used as a cache by DOI.
-
-Nothing else in any community: no other interpretation's findings, conjectures, analyses, pointers
-or reports, not another analysis of the same task, not a table whose name looks right. Where
-something the interpretation needs is not in what it may read, say so to the user; do not look
-for it elsewhere.
+1. **The chosen analyses** — the set `/symposium goal-chooser graph --skill
+   symposium-metabolomics --call-site interpret.analyses` gives. Every table, number, procedure and
+   file used as analysis data is in it; each fact is kept with the analysis it comes from.
+2. **With reuse, the literature cache** — the `ScientificPublication` artifacts in the set
+   `goal-chooser graph --call-site interpret.literature --type ScientificPublication` gives, used
+   as a cache by DOI.
 
 ## Where interpret publishes
 
@@ -97,12 +99,12 @@ drew on ([REPORT.md](REPORT.md), "Analysis sources").
 
 Sync the communities in `analysis_sources`. Where an analysis has since been superseded, tell the
 user and ask whether to carry on from the one the run started on or start again from the newer
-one.
+one; the newer one is captured again at `interpret.analyses`.
 
 ## Where interpret stops and asks
 
-1. **Intake**: the analyses, the interpretation community, the literature communities, the
-   question, and the defaults ([INTERPRET.md, "Intake and Standing Preferences"](INTERPRET.md#3a-intake-and-standing-preferences)).
+1. **Intake**: the analyses, the interpretation community, whether to reuse published literature
+   (and with yes, the literature communities), the question, and the defaults ([INTERPRET.md, "Intake and Standing Preferences"](INTERPRET.md#3a-intake-and-standing-preferences)).
 2. **The pattern checkpoint**: every pattern evaluated, and the choice of what to pursue.
 3. **Each group of further analyses**, before it runs.
 4. **The draft reports.**

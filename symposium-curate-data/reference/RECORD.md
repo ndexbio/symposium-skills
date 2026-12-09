@@ -59,8 +59,8 @@ A source with more than one table bearing on the hypothesis takes a word after i
 ## The corpus index
 
 The run's last artifact. Its `inputs` name every source of the corpus by address — those this run
-published and those it reused — so the goal's graph holds every source, and the goal's graph is
-the corpus.
+published, and, where the run reuses, those it reused — so the goal's graph holds every source,
+and the goal's graph is the corpus.
 
 **Table `sources`**, one row per input, in this column order. "As on the source" is the source's
 own property where this run published it, and what curation found for a source it reused:

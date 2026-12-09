@@ -16,7 +16,8 @@ technical report. It stays technical: no biology.
 **Interpret** takes one or more analyses that libraries hold. It evaluates every pattern in
 them, stops for you to choose which to pursue, then follows each through the molecular network,
 the literature and further analyses you approve, and challenges what it finds. It reads only the
-analyses you choose and the literature of the communities you name as its literature cache —
+analyses you choose and, where you choose to reuse published literature, the literature of the
+communities you name as its literature cache —
 never another interpretation's findings, so no earlier interpretation steers it. It leaves in an **interpretation
 community** each finding as an Argument anyone can check or contest, and two reports, a short
 main one and a full one.
@@ -126,7 +127,7 @@ alternatives would change:
 
 | Stop | What you are asked | A typical answer |
 |---|---|---|
-| Reuse | only where the library already holds work on this task: which stages to reuse and which to redo | *Approved.* |
+| Reuse | "Reuse existing data?"; with yes, whole communities or specific analyses, then, where they hold work on this task, which stages to reuse and which to redo | *No.* |
 | Design and data | how the comparison is defined, which samples are in scope, whether the table is raw, which files to use | *1. Approved. 2. Crohn's only. 3. Yes, it is raw.* |
 | Processing | merges, blank filter, prevalence filter, normalization, how zeros are handled | *Go with your recommendations; no internal-standard normalization.* |
 | Review | features removed that may deserve adding back; which technical follow-ups to run | *Add back those removed by the prevalence filter only. Run the first two follow-ups.* |
@@ -153,7 +154,7 @@ Skill  Starting interpret: the surgery analysis in ibd_library, publishing into 
 
 | Stop | What you are asked | A typical answer |
 |---|---|---|
-| Intake | the analyses (another community?); the literature communities, starting as `ibd_surgery`, whose papers it looks in first; the question; the defaults: audience, evidence thresholds, feature scope, report length, the three molecular-network questions | *No other community. Keep the literature default. Approved for all.* |
+| Intake | the analyses (another community?); whether to reuse literature already published, and with yes, the literature communities, starting as `ibd_surgery`, whose papers it looks in first; the question; the defaults: audience, evidence thresholds, feature scope, report length, the three molecular-network questions | *No other community. No. Approved for all.* |
 | Pattern checkpoint | every pattern it found, each evaluated, and which to pursue | *Go with your recommendations, and pursue the detection pattern too.* |
 | Further analyses | each group of analyses a hypothesis calls for, with what each outcome would mean | *Yes to the plate-adjusted model and the anatomy model.* |
 | Draft reports | the main report, shown in full, and the full report; ask for any change | *Approved.* |
@@ -177,11 +178,12 @@ It closes the same way, with the main report in full and two last lines:
   publish to an interpretation community, which may be the library itself. Nothing the
   interpretation publishes belongs to the analysis: the papers it finds, and everything else it
   makes, serve the interpretation alone.
-- **A second question on the same data:** ask analyze for it. It shows you which stages it will
-  reuse from the library and which it will run again for the new comparison, and publishes only
-  what is new.
+- **A second question on the same data:** ask analyze for it, and answer yes to reusing existing
+  data, choosing the first analysis. It shows you which stages it will reuse and which it will run
+  again for the new comparison, and publishes only what is new.
 - **A second interpretation of the same analysis:** ask a different question, under a short name
-  of its own. It reads nothing of the first interpretation but its literature; asking the same
+  of its own. It reads nothing of the first interpretation but, where you choose to reuse it, its
+  literature; asking the same
   question again is stopped as a similar run, with the offer to query the first instead.
 - **Several analyses at once:** name them, or pick them from each community's list. Each is
   interpreted on its own data first, and claims across them are made only on compounds and

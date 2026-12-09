@@ -311,7 +311,7 @@ The skill should therefore maintain an explicit iterative investigation loop.
 
 # 3\. Inputs
 
-**Read only what the run may read.** The analyses chosen at intake, and the literature of the run's literature communities, are all this run reads, as [INTERPRET-MODE.md](INTERPRET-MODE.md), "What interpret reads", sets out: no other interpretation, no other analysis, not a table whose name looks right. Where something the interpretation needs is not there, say so to the user. Nothing this run publishes serves an analysis; literature, data the run fetches, its own analyses, findings and the report go into the interpretation community.
+**Read only what the run may read.** The analyses chosen at intake, and, with reuse, the literature of the run's literature communities, are all this run reads, as [INTERPRET-MODE.md](INTERPRET-MODE.md), "What interpret reads", sets out. Nothing this run publishes serves an analysis; literature, data the run fetches, its own analyses, findings and the report go into the interpretation community.
 
 Read everything in each chosen analysis's graph, and work from its own tables, each found by the name [RECORD.md](RECORD.md) gives it, each fact kept with the analysis it comes from. A table an analysis holds as a file is fetched into the run's folder; nothing is recomputed that the analysis already computed. With more than one analysis, also follow "Interpreting Several Analyses" ([Interpreting Several Analyses](#26a-interpreting-several-analyses)).
 

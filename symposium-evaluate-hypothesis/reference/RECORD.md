@@ -166,7 +166,8 @@ the same type the corpus gave it. It carries:
   This is the pointer's provenance;
 - **`corpus_community`, `corpus_goal` and `corpus_artifact`**: the corpus community, the corpus
   goal whose graph holds the artifact, and the artifact's name, so every fact the evaluation draws
-  stays with the goal it came from;
+  stays with the goal it came from. A pointer to an artifact of the earlier evaluation
+  (`prior_evaluation`) in another community names that evaluation's community and goal here;
 - **`authors`, and the publication's own `identifier`**, so a reader holding no access to the
   corpus can still tell which work it is;
 - **`retraction_status`**, as the corpus artifact states it;

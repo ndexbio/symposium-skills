@@ -7,7 +7,23 @@ frontmatter, as `metadata.version`. The repository's
 
 ## 0.2.0 — 2026-12-03
 
+Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation levels.
+
 ### Added
+
+- **Each call site states its goal isolation level**, Symposium's, and restates none of its rules:
+  `interpret.analyses` at Open Read, fixed; `query.analyses` and `query.interpretations` at Sealed
+  Read; `analyze.output` and `interpret.output` at the levels their reuse answers set. Every read
+  call site's input is the set `goal-chooser graph` gives.
+- **Analyze asks "Reuse existing data?"** before anything is read: no, and it imports and computes
+  everything for its own goal (Open Read, Bounded Publish); yes, then whole communities or
+  specific analyses, captured at the new call site `analyze.reuse` (Unbounded Read with Unbounded
+  Publish, or Open Read with Captured Publish). The reuse table is built only from what
+  `analyze.reuse` captured, never from a scan of the library; work from another community enters
+  through pointers. Recorded in `run.json` as `reuse`.
+- **Interpret asks "When publishing, reuse literature already published in Symposium?"**: no, and
+  `interpret.literature` is skipped and every paper is published fresh; yes, and the literature
+  cache is captured as before. It replaces the cache's own explanation at intake.
 
 - **Analysis scripts run under a memory guard, `scripts/run_limited.py`, on macOS, Linux and
   Windows.** It stops a script and its workers before the machine runs out of memory: below 10%
@@ -23,6 +39,12 @@ frontmatter, as `metadata.version`. The repository's
   guard record.
 
 ### Changed
+
+- **A similar run is found by its goal's name and properties alone**; its report is no longer
+  opened, and a new run cites none of its work unless it is chosen for reuse. Step 4 syncs and, on
+  resuming, reads only the run's own goal's artifacts; a correction's report names the artifact it
+  corrects; a superseded analysis taken up on resuming is captured again at `interpret.analyses`.
+  A query searches nothing outside the record; outside sources are a new request.
 
 - **Interpret stops only where the skillset it was built from stops.** Its stops are intake, the
   pattern checkpoint, each group of further analyses, the draft reports and what leaves this

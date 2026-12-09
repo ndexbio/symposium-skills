@@ -57,14 +57,13 @@ def case_review_stop_reads_the_review_section_first():
     return ok, stop[:300]
 
 
-def case_similar_run_names_its_report_by_graph_and_topic():
-    """SKILL.md, a similar run: its report is found in the goal's graph by the name RECORD.md
-    gives it; RECORD.md names the analyze report's topic."""
+def case_similar_run_is_found_by_its_properties_alone():
+    """SKILL.md, a similar run: it is found and shown by its goal's name and properties, its work
+    not opened; asking about it is a query, which captures it."""
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8")
                      .split("## A run is new, or it is said to exist already", 1)[1].split("\n## ", 1)[0].split())
-    record = (REF / "RECORD.md").read_text(encoding="utf-8")
-    ok = ("`graph --goal`" in skill and "reference/RECORD.md" in skill and '"no report yet"' in skill
-          and "topic `technical_report`" in record)
+    ok = ("their names and properties, and nothing of their work" in skill
+          and "its work is not opened" in skill and "`graph --goal`" not in skill)
     return ok, skill[:300]
 
 
@@ -116,8 +115,8 @@ def case_goal_chooser_is_the_only_way_to_find_communities():
     """SKILL.md, "Choosing communities and goals": the goal chooser alone finds a community or
     goal, and its call site follows a successful `run start`."""
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
-    ok = ("The goal chooser is the only way a mode finds a community or goal: before a community is "
-          "captured, read nothing in it, and list no community's goals yourself." in skill
+    ok = ("The goal chooser is the only way a mode finds a community or goal: list no community's "
+          "goals yourself." in skill
           and "so `run start` has succeeded first." in skill)
     return ok, "phrases present" if ok else "missing"
 
@@ -194,7 +193,7 @@ def case_the_minimum_symposium_version_and_its_check():
     plain MAJOR.MINOR.PATCH, immediately before the boilerplate, which is word for word the same in
     every skill built on Symposium."""
     s = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
-    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`"
+    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.3`"
     p1 = "**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version <min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a skill of the user's or the project's, not a command on the path, so a search of the path or of this project's skills folder does not find it. Only where `/symposium --help` cannot run is the **Symposium skill** missing; it is required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to install it alongside this one."
     p2 = "**Symposium checks its own version, as a warning only.** Its output's `version_check.statement` begins `Version success` or `Version mismatch`, the two outcomes it gives. On `Version mismatch`, give the user the statement as a warning and go on. On `Version success`, or where the output carries neither statement, go on."
     declared = re.findall(r"\*\*Minimum Symposium skill version \(`min_symposium_skill_ver`\):\*\* `([^`]*)`", s)
@@ -209,6 +208,7 @@ def case_the_minimum_symposium_version_and_its_check():
 # SKILL.md, "Choosing communities and goals": each call site's request, as the prose gives it
 CALL_SITES = {
     "analyze.output": ("publish", "exactly_one", True, "none", None),
+    "analyze.reuse": ("read", "one_or_more", False, "one_or_more", "analyze"),
     "interpret.analyses": ("read", "one_or_more", False, "one_or_more", "analyze"),
     "interpret.output": ("publish", "exactly_one", True, "none", None),
     "interpret.literature": ("read", "zero_or_more", False, "zero_or_more", "interpret"),
@@ -248,7 +248,7 @@ CASES = [
     ("REPORT.md closes publishing before the closing message, and keeps it out of it", case_report_order_closes_publishing_before_the_closing_message),
     ("nothing is published before the user confirms what leaves this machine", case_publishing_waits_for_what_leaves_this_machine),
     ("the review stop reads the review section in full first", case_review_stop_reads_the_review_section_first),
-    ("a similar run's report is found in the goal's graph by its RECORD.md name", case_similar_run_names_its_report_by_graph_and_topic),
+    ("a similar run is found by its goal's properties; its work is not opened", case_similar_run_is_found_by_its_properties_alone),
     ("the closing copies the artifact; a correction after approval is approved first", case_closing_copies_the_artifact_and_publishes_what_was_approved),
     ("the closing names parked items only where the working file lists them", case_closing_names_parked_items_only_when_asked),
     ("the mode line is the first text, written before the next tool call where one came first", case_mode_line_is_the_first_text_even_after_a_tool_call),
