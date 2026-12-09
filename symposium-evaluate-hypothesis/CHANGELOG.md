@@ -18,6 +18,9 @@ commands, its goal isolation levels, a skill's own types registered with `publis
   `hyp_eval.prior` at Sealed Read, `hyp_eval.output` at Sealed Read and Captured Publish. The
   skill's own restatements of isolation give way to them; what stays is its method: the agent's
   recall adds nothing, and no earlier evaluation is read before the claim set is preregistered.
+- **The corpus and the prior evaluation are read by iterating** over the set `goal-chooser graph`
+  gives, in batches, as Symposium sets out for reading an input set, so every source is weighed
+  without the whole corpus in context at once.
 - **The corpus is read with one command**, `goal-chooser graph --call-site hyp_eval.corpus`, which
   syncs each corpus community and gives the corpus as one set, each artifact tagged with its
   community; the index is built from it. The earlier evaluation, where one is chosen, is read the

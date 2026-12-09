@@ -15,6 +15,10 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   `interpret.analyses` at Open Read, fixed; `query.analyses` and `query.interpretations` at Sealed
   Read; `analyze.output` and `interpret.output` at the levels their reuse answers set. Every read
   call site's input is the set `goal-chooser graph` gives.
+- **Each read call site reads its set as Symposium sets out for reading an input set**, never
+  the whole set into context at once: query searches it for the question's terms;
+  `interpret.analyses` and `analyze.reuse` iterate over it in batches; the literature cache is
+  looked up by DOI.
 - **Analyze asks "Reuse existing data?"** before anything is read: no, and it imports and computes
   everything for its own goal (Open Read, Bounded Publish); yes, then whole communities or
   specific analyses, captured at the new call site `analyze.reuse` (Unbounded Read with Unbounded

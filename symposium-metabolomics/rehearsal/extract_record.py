@@ -175,7 +175,7 @@ def graph_call_sites(events):
     return sorted(sites)
 
 
-def run_json(run_dir):
+def load_run_json(run_dir):
     try:
         rj = json.loads((pathlib.Path(run_dir) / "run.json").read_text(encoding="utf-8")) if run_dir else None
     except (OSError, ValueError):
@@ -742,7 +742,7 @@ def main():
         "tenet": symposium(a.library, "check-goal", "--goal", analysis_goal) if analysis_goal else None,
     }
     # isolation at Bounded Publish (reuse declined): the analysis's own artifacts cite only its own goal
-    rj = run_json(a.run_dir[0] if a.run_dir else None)
+    rj = load_run_json(a.run_dir[0] if a.run_dir else None)
     lib_owned = {o["artifact"]["name"] for o in lib if analysis_goal in
                  {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])}}
     analyze["reuse"] = None if rj is None else rj.get("reuse", "absent")

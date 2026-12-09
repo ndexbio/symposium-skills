@@ -67,7 +67,11 @@ symposium-metabolomics/rehearsal/driver/rehearse.sh
 It needs nothing more (`--help` prints its usage): it runs unattended from its first step to its
 summary. `--library <community>/<goal>` names an existing analyze goal of this skill, in a
 library joined on this machine as `qa_member`: the analyze steps are then skipped, and the
-rehearsal starts at interpret; preflight checks the goal. Each run of it:
+rehearsal starts at interpret; preflight checks the goal. `--recheck` runs no session: it runs
+the last rehearsal's checks and summary again on what it left, its run folders in `runs/rehearsal/`
+and its goals in the reserved communities, keeping its steps' results and replacing its checks';
+it is for a fault in the checks, and does not recheck a rehearsal run with `--library`. Each run of
+it:
 
 - names the rehearsal `r<MMDDHHMM>`, in UTC; works in two reserved communities on the local data
   server only, `rh_metab_analyze` and `rh_metab_interpret` (`qa_gate` the gate of each, `qa_member`

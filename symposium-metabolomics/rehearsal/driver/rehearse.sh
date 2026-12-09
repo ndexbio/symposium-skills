@@ -2,6 +2,7 @@
 # The whole rehearsal of symposium-metabolomics, unattended, from its first step to its summary.
 #   rehearsal/driver/rehearse.sh                      run it
 #   rehearsal/driver/rehearse.sh --library <community>/<goal>  run it from interpret, on that analysis
+#   rehearsal/driver/rehearse.sh --recheck            run the checks again on the last rehearsal
 #   rehearsal/driver/rehearse.sh --help               this usage
 # Each invocation names itself r<MMDDHHMM> (UTC). It works in two reserved communities on the local
 # data server, founded by this script the first time and found after: rh_metab_analyze, where
@@ -17,6 +18,11 @@
 #
 # --library names an existing analysis goal of this skill, and its library community, that
 # interpret reads: the analyze steps are then skipped and the rehearsal starts at interpret.
+#
+# --recheck runs no session: it runs the last rehearsal's checks again, and its summary, on what
+# that rehearsal left: its run folders in runs/rehearsal/ and its goals in the reserved
+# communities. Its steps' results stay; its checks' results are replaced. For a fault in the
+# checks, not in the skill. A rehearsal run with --library is not rechecked.
 #
 # The settings drive.sh reads (MODEL, QA) pass through. SYMPOSIUM names the
 # Symposium command; SERVER_HANDLE the server-level user that founds communities (default
@@ -34,28 +40,42 @@ records=${RECORDS:-$HOME/.symposium/member}
 skill_home=$HOME/.symposium-metabolomics
 SYMPOSIUM=$sym; export SYMPOSIUM
 
-library=
+library=; recheck=
 usage_error() { echo "rehearse.sh: $1; --help prints its usage" >&2; exit 2; }
 case ${1:-} in
   "") ;;
   -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
   --library) [[ ${2:-} == ?*/?* ]] || usage_error "--library takes <community>/<goal>"; library=$2; [ $# = 2 ] || usage_error "--library <community>/<goal> is its only argument" ;;
+  --recheck) recheck=1; [ $# = 1 ] || usage_error "--recheck is its only argument" ;;
   *) usage_error "unknown argument $1" ;;
 esac
 
-name=r$(date -u +%m%d%H%M)
+RUNS=$here/runs/rehearsal; export RUNS
+if [ -n "$recheck" ]; then  # the last rehearsal's name, from its analyze run folder
+  last=$(ls -d "$RUNS"/analyze-r* 2>/dev/null)
+  [ "$(printf '%s' "$last" | grep -c .)" = 1 ] || usage_error "--recheck needs exactly one analyze-r<name> run folder in $RUNS"
+  name=${last##*/analyze-}
+else
+  name=r$(date -u +%m%d%H%M)
+fi
 # reserved: founded once, then found; each run adds a goal
 lib=${library%%/*}; lib=${lib:-rh_metab_analyze}; int=rh_metab_interpret
 short_an=ibd_surgery_$name; short_int=ibd_interpret_$name
-RUNS=$here/runs/rehearsal; export RUNS
 export BACKGROUND_WAIT_CEILING_MS=${BACKGROUND_WAIT_CEILING_MS:-1800000}  # milliseconds; preflight allows 10 to 60 minutes
 R=$RUNS
 STEPS="preflight deploy analyze check_analyze interpret check_interpret query summary"
 RUN_OF="analyze:analyze-$name interpret:interpret-$name query:query-$name"
 [ -z "$library" ] || STEPS="preflight deploy interpret check_interpret query summary"
+[ -z "$recheck" ] || STEPS="check_analyze check_interpret check_query summary"
 
-# the previous rehearsal's local files go; nothing else under runs/ is touched
-rm -rf "$R"; mkdir -p "$R"
+if [ -n "$recheck" ]; then  # the sessions' steps stay; every check's result goes
+  grep -E '^(preflight|deploy|analyze|interpret)\|' "$R/steps" > "$R/steps.kept" 2>/dev/null
+  mv "$R/steps.kept" "$R/steps"; rm -f "$R/checks" "$R/integrity.txt"
+  printf '\n==== --recheck, %s ====\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$R/log"
+else
+  # the previous rehearsal's local files go; nothing else under runs/ is touched
+  rm -rf "$R"; mkdir -p "$R"
+fi
 
 say() { printf '%s\n' "$*" | tee -a "$R/log"; }
 rule() { say ""; say "== [$1/$2] $3: $(about "$3") =="; }
@@ -372,9 +392,14 @@ check_interpretation() {  # run, interpretation community
 step_check_interpret() { check_interpretation "interpret-$name" "$int"; }
 
 query_run() {  # run, prompt file, then check_query's sources
-  local run=$1 prompt=$2 d=$RUNS/$1; shift 2
+  local run=$1 prompt=$2; shift 2
   drive_run "$run" query "$lib,$int" "$prompt" "$(budget query)"
   stop_gates
+  query_check "$run" "$@"
+}
+
+query_check() {  # run, then check_query's sources
+  local run=$1 d=$RUNS/$1; shift
   sync "$lib"; sync "$int"
   # shellcheck disable=SC2046
   python3 "$reh/check_query.py" --reply "$(closing "$run")" --since "$(cat "$d/since")" $(events "$run") "$@" > "$d/check.txt" 2>&1 \
@@ -390,6 +415,11 @@ step_query() {
   query_run "query-$name" "$R/prompt-query.md" --source "$lib:$(analysis)" --source "$int:$(interpretation)"
 }
 
+step_check_query() {  # --recheck: the query's check alone, on its run folder
+  [ -f "$RUNS/query-$name/since" ] || { result "$step" "NOT REACHED" "no query run"; return 0; }
+  query_check "query-$name" --source "$lib:$(analysis)" --source "$int:$(interpretation)"
+}
+
 step_summary() {  # G1: every session on the chosen model; nothing forbidden touched
   python3 "$reh/integrity.py" --runs "$RUNS" --model "${MODEL:-claude-sonnet-5-5}" \
     --forbid "$here,$(cd "$skill_repo/.." && pwd),$HOME/.claude/plans" > "$R/integrity.txt" 2>&1
@@ -402,6 +432,7 @@ about() {  # what each step does, with its estimate
     deploy) echo "clean the skill's run folders; empty the QA folder $qa but for its .venv; install a fresh build there with make deploy-local, its Python environment and its inputs" ;;
     analyze) echo "the GNPS2 task, a new goal $short_an in $lib, each stop answered (about \$7–11, 1–1.5 h; budget \$$(budget analyze))" ;;
     check_analyze) echo "check the analysis against the gold run" ;;
+    check_query) echo "check the query's answer, on its run folder" ;;
     interpret) echo "interpret the analysis, a new goal $short_int in $int (about \$10–13, 1.5–3 h; budget \$$(budget interpret))" ;;
     check_interpret) echo "check the interpretation against the gold run" ;;
     query) echo "query the analysis and the interpretation (about \$1–2; budget \$$(budget query))" ;;
@@ -415,6 +446,7 @@ say "It runs unattended; Ctrl-C stops it. Its log and run folders are in $R."
 say "Steps: $STEPS"
 say "Estimate for the whole rehearsal: about \$28–42, 3.5–5 h."
 i=0
+[ -z "$recheck" ] || take_lock
 for step in $STEPS; do
   i=$((i + 1))
   rule "$i" "$total" "$step"

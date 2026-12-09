@@ -140,10 +140,12 @@ submission.
 2. Take the folder of each corpus copy from Symposium's listing of the user contexts on this
    machine. Each accepted artifact is one file there, in the community's canonical form; the
    community's documents define that form, and you read them for it rather than inferring it.
-3. Build **one index** in the run's folder from that set: for each artifact, its community and the
+3. Build **one index** in the run's folder from that set, reading it by iterating, as Symposium
+   sets out for reading an input set, so that every source is weighed: for each artifact, its community and the
    corpus goal whose graph holds it, its name, type, title, authors, what each Argument and each
    data artifact cites, and which artifact supersedes which.
-4. Hand sub-agents the index and the paths they own. Nobody scans a copy twice.
+4. Hand sub-agents the index and the paths they own; each reads its part by iterating the same
+   way. Nobody scans a copy twice.
 
 A source the corpus holds as a citation alone, or whose narrative it declares ungroundable, carries
 no evidence. Enter it in the index as a **corpus gap**.

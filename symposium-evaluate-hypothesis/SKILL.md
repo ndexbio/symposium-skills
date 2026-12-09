@@ -229,7 +229,8 @@ the user names none, the response captures no community:
 
 `hyp_eval.prior` runs at **Sealed Read**. A goal captured here is recorded as `prior_evaluation`
 (`{community, goal}`). It is read only once the claim set is accepted, with `/symposium
-goal-chooser graph --skill symposium-evaluate-hypothesis --call-site hyp_eval.prior`. The new
+goal-chooser graph --skill symposium-evaluate-hypothesis --call-site hyp_eval.prior`, by
+iterating over it, as Symposium sets out for reading an input set. The new
 evaluation cites its artifacts — directly in the same community, by pointer from another — and
 publishes only for its own goal.
 

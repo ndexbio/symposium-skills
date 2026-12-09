@@ -50,11 +50,12 @@ Interpret's input is not a choice: `interpret.analyses` runs at Open Read, with 
 user. It reads:
 
 1. **The chosen analyses** — the set `/symposium goal-chooser graph --skill
-   symposium-metabolomics --call-site interpret.analyses` gives. Every table, number, procedure and
-   file used as analysis data is in it; each fact is kept with the analysis it comes from.
+   symposium-metabolomics --call-site interpret.analyses` gives, read by iterating over it, as
+   Symposium sets out for reading an input set. Every table, number, procedure and file used as
+   analysis data is in it; each fact is kept with the analysis it comes from.
 2. **With reuse, the literature cache** — the `ScientificPublication` artifacts in the set
    `goal-chooser graph --call-site interpret.literature --type ScientificPublication` gives, used
-   as a cache by DOI.
+   as a cache by DOI: each paper is looked up there by its DOI, a search of that set.
 
 ## Where interpret publishes
 

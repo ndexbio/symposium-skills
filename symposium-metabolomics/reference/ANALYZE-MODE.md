@@ -37,7 +37,8 @@ this skill's work in a community"), and is recorded in `run.json` as `reuse`:
   `/symposium goal-chooser graph --skill symposium-metabolomics --call-site analyze.reuse` gives:
   the chosen analyses' graphs, or everything in the communities taken whole.
 
-With reuse, analyze reads that set before it fetches or computes anything, and cites what holds:
+With reuse, analyze reads that set before it fetches or computes anything, by iterating over it,
+as Symposium sets out for reading an input set, and cites what holds:
 
 | Thing | The same when | Then |
 |---|---|---|

@@ -42,8 +42,9 @@ The query's call sites run at Sealed Read ([SKILL.md](../SKILL.md), "Finding thi
 a community"). The sources are the set `/symposium goal-chooser graph --skill
 symposium-metabolomics --call-site query.analyses --call-site query.interpretations` gives, for
 the call sites that captured anything; a community given without goals gives every goal of that
-kind in it. Read the artifacts in that set: their properties, each Analysis's
-`procedure`, the tables they embed, the findings, conjectures and reports. An interpretation's
+kind in it. Search that set for the question's terms, as Symposium sets out for reading an input
+set, and read the artifacts that match: their properties, each Analysis's `procedure`, the tables
+they embed, the findings, conjectures and reports. An interpretation's
 graph includes the analysis tables it cites; a question about interpretations alone may draw on
 them, labelled as cited. A table held as a file is fetched into a temporary folder under
 `<user home>/.symposium-metabolomics/` and removed when the answer is given. How a cited artifact
