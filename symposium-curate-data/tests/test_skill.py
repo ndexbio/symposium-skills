@@ -128,7 +128,7 @@ def case_goal_and_corpus_index_are_stated():
     """SKILL.md, "What the run publishes, and under which names", and step 7: the goal and its
     properties, `serves_goals`, the names, the corpus index, and the publishing order."""
     m = missing_in("SKILL.md", [
-        "Each run opens one `ResearchGoal`, publishing role `principal`, topic `goal`, its text the hypothesis word for word",
+        "Each run opens one `ResearchGoal`, publishing role `principal`, topic `goal`, its `text` the hypothesis word for word and nothing else",
         "| `skill` | `symposium-curate-data` |", "| `mode` | `curate_data` |",
         "**Every other artifact names that goal alone in `serves_goals`**",
         "**Every artifact is named `<account>_<role>_<short name>_<topic>_v<N>`**",

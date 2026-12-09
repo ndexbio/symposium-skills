@@ -44,6 +44,9 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
 
 ### Changed
 
+- **A goal's `text` is the question word for word and nothing else.** What Symposium's
+  `ResearchGoal` and the principal's charter ask a goal to state, its scope, what would count as
+  success and that a bounded negative is a complete result, goes in its `description`.
 - **A similar run is found by its goal's name and properties alone**; its report is no longer
   opened, and a new run cites none of its work unless it is chosen for reuse. Step 4 syncs and, on
   resuming, reads only the run's own goal's artifacts; a correction's report names the artifact it

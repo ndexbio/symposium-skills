@@ -33,8 +33,10 @@ Within an artifact, a table held in a property is reached through a Content name
 
 ## The goal identifies the run
 
-Each mode opens with one ResearchGoal, role `principal`, topic `goal`. Beside its text, the
-question word for word, it carries these properties:
+Each mode opens with one ResearchGoal, role `principal`, topic `goal`. Its `text` is the question
+word for word and nothing else. What Symposium's `ResearchGoal` and the principal's charter ask a
+goal to state, its scope, what would count as success and that a bounded negative is a complete
+result, it states in its `description`. It carries these properties:
 
 | Property | Analyze | Interpret |
 |---|---|---|

@@ -34,7 +34,7 @@ Within an artifact, a table held in a property is reached through a Content name
 
 | Artifact | Type | Role | Topic | Always there |
 |---|---|---|---|---|
-| Goal | `ResearchGoal` | `principal` | `goal` | its text, the hypothesis word for word; `skill: symposium-curate-data`, `mode: curate_data`, `short_name` (the goal short name) |
+| Goal | `ResearchGoal` | `principal` | `goal` | `text`, the hypothesis word for word and nothing else; `description`, the scope, what would count as success and that a bounded negative is a complete result; `skill: symposium-curate-data`, `mode: curate_data`, `short_name` (the goal short name) |
 | Source | `ScientificPublication`, as the importer's charter sets out | `importer` | `pub_<key>` | `identifier`, `source_kind`, `licence`, `retraction_status`, `access`; a `download` Content carrying its canonical location; where retrieved, a Content for the copy read, carrying that copy's location and `sha256`, or, for a file the user supplied, its name and `sha256` in `import_method` |
 | Passages | `Data` with a groundable `text_span`, as the extraction procedure sets out | `importer` | `passages_<key>` | its publication by address, `@<name>`, in `import_method` |
 | Table | `Data` with a groundable `csv`, as the import-fidelity policy sets out | `importer` | `table_<key>` | its publication by address, `@<name>`, in `import_method` |

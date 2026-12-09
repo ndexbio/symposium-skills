@@ -43,6 +43,9 @@ commands and its goal isolation levels.
 
 ### Changed
 
+- **A goal's `text` is the hypothesis word for word and nothing else.** What Symposium's
+  `ResearchGoal` and the principal's charter ask a goal to state, its scope, what would count as
+  success and that a bounded negative is a complete result, goes in its `description`.
 - **A run's isolation is the call sites' levels.** "A run reads only its own community" and
   "before a community is captured, read nothing in it" give way to the levels each call site
   states; step 7 syncs and, on resuming, reads only the run's own goal's artifacts.

@@ -189,7 +189,10 @@ another document of this skill disagree on a name, it is right.
 another run's artifacts.
 
 **The goal anchors the corpus.** Each run opens one `ResearchGoal`, publishing role `principal`,
-topic `goal`, its text the hypothesis word for word, carrying these properties:
+topic `goal`, its `text` the hypothesis word for word and nothing else. What Symposium's
+`ResearchGoal` and the principal's charter ask a goal to state, its scope, what would count as
+success and that a bounded negative is a complete result, it states in its `description`. It
+carries these properties:
 
 | Property | Value |
 |---|---|

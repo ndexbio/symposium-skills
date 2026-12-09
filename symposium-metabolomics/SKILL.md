@@ -289,7 +289,7 @@ concepts here makes this skill legible; it stands in for none of that reading.
 
 | Publishing role | For |
 |---|---|
-| `principal` | the goal: the question the run serves, in the user's words |
+| `principal` | the goal: its `text` the question the run serves, in the user's words and nothing else; its scope in its `description` |
 | `importer` | each input brought in from GNPS2 or from the user; each literature source; each pointer |
 | `analyst` | each stage of the analysis, and each table it produces |
 | `researcher` | each finding argued from the tables, and the analyses a hypothesis calls for |
