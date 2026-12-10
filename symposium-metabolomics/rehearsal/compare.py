@@ -39,8 +39,8 @@ BILR_PAPER = ("bilirubin reductase (BilR), Nature Microbiology 2024",
               ("38172624", "10.1038/s41564-023-01549-x", "pmc10769871"))
 # the gold run's conclusions, judged by meaning (judge.py): the central ones decide I6; a minor one
 # (the gold run's own weakest, proposed only and not replicated) is shown for the verdict to read
-THEMES = ["bile acids shift toward less microbial processing: conjugated or primary bile acids higher with "
-          "surgery, secondary (microbially processed) bile acids lower",
+THEMES = ["bile acids: primary and conjugated bile acids higher with surgery, and secondary (microbially "
+          "processed) bile acids not rising with them",
           "urobilinoids lower with surgery",
           "acylcarnitines higher with surgery",
           "N-acyl lipids differ with surgery",

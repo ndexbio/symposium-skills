@@ -1286,13 +1286,13 @@ Determine whether observations are:
 * Clustered  
 * Technical replicates
 
-Do not use a test that assumes independent observations when the design contains within-subject or other correlated observations.
+How a test treats correlated observations — more than one sample from the same subject in a comparison, repeated measures, nested or clustered samples, technical replicates — is the user's decision ([10.10 User decision](#1010-user-decision)). Recommend a test that does not assume independence where the design holds them; never treat them as independent, collapse them or drop any of them without that decision.
 
 Technical replicates should not automatically be treated as independent biological observations.
 
 ## 10.3 Select the model family
 
-Choose a statistical model based on:
+Recommend a statistical model based on:
 
 * Outcome type  
 * Predictor type  
@@ -1313,7 +1313,7 @@ Examples include:
 * Mixed-effects models  
 * Multivariate methods
 
-Choose the exact implementation from the design and data, and record the model, software and parameters in the decision record. No separate statistical reference file is bundled with this skill.
+Recommend the exact implementation from the design and data; the user decides it ([10.10 User decision](#1010-user-decision)). Record the model, software and parameters in the decision record. No separate statistical reference file is bundled with this skill.
 
 ### Per-feature loops and memory
 
@@ -1395,6 +1395,17 @@ Examples include:
 * Alternative missing-value treatment
 
 Significant findings that depend strongly on one analytical specification should be flagged as **analysis-sensitive**.
+
+## 10.10 User decision
+
+Before any statistical test is run, put the statistics design to the user, as the [General Decision Framework](#1-general-decision-framework) sets out. For each comparison, show:
+
+1. The samples it uses, by group.
+2. Every subject with more than one sample in it, and every subject whose samples fall in different groups.
+3. How those samples are treated, with what each option changes: each sample tested as it is, one value per subject (a mean, or one chosen sample), or a model with a term for the subject.
+4. The model and test, the covariates ([Covariate Assessment and Adjustment](#11-covariate-assessment-and-adjustment)), and the family each multiple-testing correction runs over.
+
+Recommend one option for each. Where the user has already stated part of the design, show it as stated, and ask only what is left. Run no statistical test until the user has answered.
 
 ---
 

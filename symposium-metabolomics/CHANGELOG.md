@@ -44,6 +44,13 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
 
 ### Changed
 
+- **The statistics design is the user's decision** (ANALYZE.md, "10.10 User decision"): before any
+  test runs, analyze shows each comparison's samples, every subject with more than one sample or
+  with samples in different groups, how those samples are treated, the model and test, covariates
+  and the testing family, each with a recommendation. Correlated observations are never treated
+  as independent, collapsed or dropped without that decision.
+- **The rehearsal's bile-acid conclusion is the gold run's own** (I6): primary and conjugated bile
+  acids higher with surgery, and secondary bile acids not rising with them.
 - **A goal's `text` is the question word for word and nothing else.** What Symposium's
   `ResearchGoal` and the principal's charter ask a goal to state, its scope, what would count as
   success and that a bounded negative is a complete result, goes in its `description`.
