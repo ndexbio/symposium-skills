@@ -124,7 +124,7 @@ Do not overwhelm the user with methodological alternatives that are irrelevant t
 
 Allow the user to select, modify, or reject the recommendation.
 
-**Required chat format.** Whenever decisions are presented in the chat, use two parts in this order:
+**Required chat format.** Whenever decisions are presented in the chat, use two parts in this order, except at the draft stop and in the closing message, which follow [REPORT.md](REPORT.md):
 
 1. **Breakdown:** what the data show, the patterns observed, why each decision matters, the options, and the recommendation for each.  
 2. **Things I need from you:** a closing list that restates, in one place, every recommendation to approve (with the recommended default and the main alternative) and every question that must be answered before execution.
@@ -2109,7 +2109,7 @@ Produce a list of features that may have been removed incorrectly, with the evid
 
 # 16\. The Technical Report
 
-At the end of the analysis, draft the technical report as [REPORT.md](REPORT.md) sets out, show it to the user, and stop. It is published, and its file built, once the user has approved it.
+At the end of the analysis, draft the technical report as [REPORT.md](REPORT.md) sets out, give the user its draft file's path, and stop. It is published, and its file built, once the user has approved it.
 
 The report opens with the question, verbatim, followed directly by the plain-language summary (technical only, no biology or literature). It then contains:
 

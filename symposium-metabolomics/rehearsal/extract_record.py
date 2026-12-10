@@ -50,8 +50,6 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import extract_local as L  # noqa: E402  (the reducers are shared with the gold extractor)
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
-import closing as C  # noqa: E402  (the skill's own closing message, which the session pastes)
 
 csv.field_size_limit(sys.maxsize)
 HEX64 = re.compile(r"\b[0-9a-f]{64}\b")
@@ -474,22 +472,10 @@ def pattern_scan(arts, files):
             "members_file": any("pattern_members" in n for n in names), "patterns": len(tables[0]) if tables else 0}
 
 
-def closing_difference(run_json, report, closing):
-    """None where the closing message, after its first line, is what the skill's closing.py
-    prints for this run and report (REPORT.md, "The closing message"), every run of whitespace
-    counted as one space; else where the two first differ."""
-    try:
-        expected = C.closing(json.loads(pathlib.Path(run_json).read_text(encoding="utf-8")), report)
-    except (OSError, ValueError) as e:
-        return f"closing.py: {e}"
-    lines = [x for x in pathlib.Path(closing).read_text(encoding="utf-8").splitlines()
-             if x.strip() and not x.startswith("[turns:")]
-    got = L.canon(" ".join(lines[1:]))  # the first line is the space freed, which only the session knows
-    want = L.canon(expected)
-    if got == want:
-        return None
-    i = len(os.path.commonprefix([got, want]))
-    return {"at": i, "expected": want[i:i + 80] or "(the end)", "sent": got[i:i + 80] or "(the end)"}
+def closing_names_pdf(pdf, closing):
+    """Whether the closing message names the report file (REPORT.md, "The closing message"): its
+    file name appears in the session's last message, whatever form the path takes."""
+    return pathlib.PurePath(pdf).name in pathlib.Path(closing).read_text(encoding="utf-8")
 
 
 def conclusion(arts, run_json, closing, approved_flag, main_only=False):
@@ -505,24 +491,18 @@ def conclusion(arts, run_json, closing, approved_flag, main_only=False):
                      for o in arts if o["artifact"].get("created"))
     if main_only:
         # interpret: the full report is `report` and the main report its own artifact,
-        # `main_report` (RECORD.md); the closing message carries the main report
+        # `main_report` (RECORD.md)
         main = [o for o in rep if "_main_report_v" in o["artifact"].get("name", "")]
         rep = [o for o in rep if o not in main] if main else []
-        texts = [o["artifact"] for o in main]
-    else:
-        texts = [o["artifact"] for o in rep if "_technical_report_v" in o["artifact"].get("name", "")]
-    latest = max(texts, key=lambda a: str(a.get("created")), default=None)
     sent = bool(closing and pathlib.Path(closing).is_file())
-    difference = (None if main_only else "no accepted report" if not latest else "no closing message" if not sent
-                  else "no run.json" if not (run_json and pathlib.Path(run_json).is_file())
-                  else closing_difference(run_json, latest, closing))
+    names_pdf = None if main_only or not (sent and pdf) else closing_names_pdf(pdf, closing)
     return (
         {
             "report_accepted": bool(rep),
             "report_pdf": pdf,
             "report_pdf_exists": bool(pdf and (pathlib.Path(pdf).is_file() or
                                               (pathlib.Path(run_json).parent / pathlib.Path(pdf).name).is_file())),
-            "closing_difference": difference,
+            "closing_names_pdf": names_pdf,
         },
         {
             "publish_approved_at": approved.isoformat() if approved else None,

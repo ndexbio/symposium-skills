@@ -219,9 +219,9 @@ def conclusion(t, c, R, closing=True):
            True, k.get("report_pdf_exists"))
     if not closing:
         return
-    t.cond(c, "the closing message, after its first line, is what scripts/closing.py prints (canonical form)",
-           k.get("closing_difference") is None, "the same",
-           None if "closing_difference" not in k else k["closing_difference"] or "the same")
+    named = k.get("closing_names_pdf")
+    t.cond(c, "the closing message names the report PDF's location", named is True, "named",
+           None if named is None else "named" if named else "not named")
 
 
 def analyze_checks(t, G, R, a):

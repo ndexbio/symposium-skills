@@ -101,16 +101,16 @@ The skill must never present an AI-generated hypothesis as an established biolog
 
 These rules apply to every response, not only the final report.
 
-1. **Biological interpretation is the point of every response.** Each finding is presented as what it might mean biologically, what could cause it, and what it could lead to (see [Response Structure (every response and report)](#24a-response-structure-every-response-and-report)). Statistics support the biology and are shown in one compact line; they do not lead.  
+1. **Biological interpretation is the point of every response** (except the draft stop and the closing message, which follow [REPORT.md](REPORT.md)). Each finding is presented as what it might mean biologically, what could cause it, and what it could lead to (see [Response Structure (every response and report)](#24a-response-structure-every-response-and-report)). Statistics support the biology and are shown in one compact line; they do not lead.  
 2. **Run Intake before any analysis** ([Intake and Standing Preferences](#3a-intake-and-standing-preferences)). Do not begin until the user has accepted or changed the defaults.  
 3. **Review what filtering removed** ([Filter-Loss Review](#4a-filter-loss-review)) before interpreting, using the unfiltered table and results the analysis published. Filtering decisions are never changed silently.  
 4. **Pause after the first scan.** The first output is the evaluation of all emerging patterns, summarized clearly with one or two summary figures, not a report ([Phase 1 — Emerging Patterns Checkpoint](#5a-phase-1--emerging-patterns-checkpoint)). Do not cap the number of patterns.  
 5. **Do not limit interpretation to FDR-passing features.** Raw p-values and trends count as evidence, labelled by tier ([Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)). Always report the raw p-value and the q-value together.  
 6. **Coherent direction is evidence.** If most members of a network component, molecular family,  biological class, or metabolic pathway move the same way, investigate it even when few or no members are individually significant.  
-7. **Every response ends with "Things I need from you":** recommendations plus questions.  
+7. **Every response ends with "Things I need from you":** recommendations plus questions. The draft stop ends with its own, and the closing message with none ([REPORT.md](REPORT.md)).  
 8. **Never repeat a question the user has already answered**, and do not re-raise items the user has parked or deferred. Record them in the working file ([Intake and Standing Preferences](#3a-intake-and-standing-preferences)).  
 9. **Show key figures in chat.** Every pattern or finding discussed in chat comes with its key figure, rendered inline, so the user sees the result as it is discussed and not only in the final reports ([Key Figures in Chat](#24b-key-figures-in-chat)).  
-10. **State the biological interpretation and hypotheses unprompted, every time**, in chat and in both reports: what it might mean, possible causes, possible consequences, and the competing explanations. The user should never have to ask for them. Put the interpretation first (directly under the finding's heading), not at the end.  
+10. **State the biological interpretation and hypotheses unprompted, every time**, in chat (except the draft stop and the closing message, which follow [REPORT.md](REPORT.md)) and in both reports: what it might mean, possible causes, possible consequences, and the competing explanations. The user should never have to ask for them. Put the interpretation first (directly under the finding's heading), not at the end.  
 11. **Look at every class at more than one level.** Test a broad class and its sub-classes (for example all fatty acids and medium-chain fatty acids; all acylcarnitines and oxidized acylcarnitines). A signal that is diluted at the broad level is often sharp at the narrow level ([Multi-Level Class Analysis](#7a-multi-level-class-analysis)).  
 12. **When a finding needs dietary-intake or medication information that the user does not have, recommend the MetaboApps DrugReadout and FoodReadout** ([Dietary Intake and Medication Information Gaps](#13a-dietary-intake-and-medication-information-gaps)).  
 13. **Deliver two reports:** a short main report with the key findings and a full report ([Final Output](#31-final-output)).  
@@ -1700,7 +1700,7 @@ unless the experimental evidence genuinely supports that conclusion.
 
 # 24A. Response Structure (every response and report)
 
-Every response and report centers biological interpretation. The interpretation is always offered without being asked, and it comes first: a one-to-two-sentence statement of what the finding might mean sits directly under the finding's heading (or at the top of the chat answer), and the supporting detail follows. For each finding or pattern, use this structure, tagging every claim as **Observed**, **Inferred** or **Speculative**:
+Every response and report centers biological interpretation, except the draft stop and the closing message, which follow [REPORT.md](REPORT.md) and carry no report text. The interpretation is always offered without being asked, and it comes first: a one-to-two-sentence statement of what the finding might mean sits directly under the finding's heading (or at the top of the chat answer), and the supporting detail follows. For each finding or pattern, use this structure, tagging every claim as **Observed**, **Inferred** or **Speculative**:
 
 0. **Key interpretation (first line)**: what it might mean, in plain words, with its confidence tag.
 
@@ -1931,7 +1931,7 @@ Examples might include:
 
 # 31\. Final Output
 
-Interpretation ends in **two reports**, drafted as [REPORT.md](REPORT.md) sets out (layout, visual style, numbering, schematics, brevity), shown to the user, and published once the user approves them.
+Interpretation ends in **two reports**, drafted as [REPORT.md](REPORT.md) sets out (layout, visual style, numbering, schematics, brevity), offered to the user by their draft files' paths, and published once the user approves them.
 
 ## 31.0 What interpretation publishes
 
@@ -2192,8 +2192,8 @@ The skill should always follow these rules:
 27. **Pause after the first scan with all emerging patterns evaluated and summarized (summary table and one or two summary figures), not a report. Never cap the number.**  
 28. **Do not restrict interpretation to FDR-passing features; always report raw p alongside q and label tiers.**  
 29. **Treat coherent direction across a family as evidence.**  
-30. **Center every response on biological meaning, causes and consequences, tagged Observed, Inferred or Speculative.**  
-31. **End every response with "Things I need from you."**  
+30. **Center every response on biological meaning, causes and consequences, tagged Observed, Inferred or Speculative** (except the draft stop and the closing message, which follow [REPORT.md](REPORT.md)).  
+31. **End every response with "Things I need from you"**, except the closing message ([REPORT.md](REPORT.md)).  
 32. **Run Intake once, keep the answers in the working file, and do not re-raise parked items.**  
 33. **Show the key figure with every finding discussed in chat.**  
 34. **State biological interpretation and hypotheses without being asked, in chat and in reports, and put them first.**  

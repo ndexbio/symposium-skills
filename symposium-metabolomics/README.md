@@ -131,16 +131,16 @@ alternatives would change:
 | Design and data | how the comparison is defined, which samples are in scope, whether the table is raw, which files to use | *1. Approved. 2. Crohn's only. 3. Yes, it is raw.* |
 | Processing | merges, blank filter, prevalence filter, normalization, how zeros are handled | *Go with your recommendations; no internal-standard normalization.* |
 | Review | features removed that may deserve adding back; which technical follow-ups to run | *Add back those removed by the prevalence filter only. Run the first two follow-ups.* |
-| Draft report | the technical report, shown in full; ask for any change | *Approved.* |
+| Draft report | the technical report's draft file, by its path; ask for any change | *Approved.* |
 | What leaves this machine | your question as it will be published, and each file of yours that will be stored with the community | *Yes, publish.* |
 
 When you approve, it publishes to the library and closes:
 
 ```
-Skill  # Technical report: surgery and the stool metabolome (MSV000082221)
-       …the report, in full…
+Skill  The run's folder freed about 818 MB.
 
-       Interpretation of this analysis is available when you ask for it.
+       Interpretation of these results is available on request.
+
        Report file: /Users/you/.symposium-metabolomics/runs/ibd_surgery_metabolome_20261117T170000Z/ibd_surgery_metabolome_analysis_20261117T181502Z_ibd_library.pdf
 ```
 
@@ -157,10 +157,10 @@ Skill  Starting interpret: the surgery analysis in ibd_library, publishing into 
 | Intake | the analyses (another community?); whether to reuse literature already published, and with yes, the literature communities, starting as `ibd_surgery`, whose papers it looks in first; the question; the defaults: audience, evidence thresholds, feature scope, report length, the three molecular-network questions | *No other community. No. Approved for all.* |
 | Pattern checkpoint | every pattern it found, each evaluated, and which to pursue | *Go with your recommendations, and pursue the detection pattern too.* |
 | Further analyses | each group of analyses a hypothesis calls for, with what each outcome would mean | *Yes to the plate-adjusted model and the anatomy model.* |
-| Draft reports | the main report, shown in full, and the full report; ask for any change | *Approved.* |
+| Draft reports | the main and the full report's draft files, by their paths; ask for any change | *Approved.* |
 | What leaves this machine | your request as it will be published | *Yes, publish.* |
 
-It closes the same way, with the main report in full and two last lines:
+It closes the same way, with its two report files' paths as the last two lines:
 
 ```
        Full report file: /Users/you/.symposium-metabolomics/runs/ibd_surgery_metabolome_interpretation_20261118T080000Z/ibd_surgery_metabolome_interpretation_full_20261118T093011Z_ibd_surgery.pdf

@@ -67,12 +67,12 @@ def case_similar_run_is_found_by_its_properties_alone():
     return ok, skill[:300]
 
 
-def case_closing_copies_the_artifact_and_publishes_what_was_approved():
-    """REPORT.md: the closing message's report is copied from the accepted artifact; SKILL.md: a
-    correction after approval is approved before it is published."""
+def case_closing_carries_no_report_text_and_publishes_what_was_approved():
+    """REPORT.md: the closing message carries no report text, only what closing.py prints; SKILL.md:
+    a correction after approval is approved before it is published."""
     report = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
-    ok = ("Paste it character for character; do not write it again, reword it, reformat its links or add to it." in report
+    ok = ("The report's text is not part of the closing message: the user reads it in the report file." in report
           and "A correction found after approval is shown to the user and approved before it is published." in skill)
     return ok, "phrases present" if ok else "missing"
 
@@ -141,7 +141,7 @@ def case_scripts_are_kept_in_the_run_code_folder():
 
 def case_record_states_types_and_the_main_report():
     """RECORD.md and REPORT.md: the rule for types, the report and hand-off as NonGroundable, the
-    main report as its own artifact copied by the closing, and genre for findings."""
+    main report as its own artifact checked by the closing, and genre for findings."""
     rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
     rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
     need = [
@@ -151,7 +151,7 @@ def case_record_states_types_and_the_main_report():
         (rec, "| Pattern scan | `analysis_pattern_scan`, output `data_pattern_scan` |"),
         (rec, "## A finding"),
         (rec, "`genre` is `finding` for a claim about the biology, and `assessment` for a claim about what the data can support"),
-        (rep, "For interpretation, the main report: the accepted `main_report` artifact's text."),
+        (rep, "for interpretation, the accepted `main_report`."),
         (rep, "published as its own artifact, topic `main_report`"),
     ]
     missing = [p for t, p in need if p not in t]
@@ -159,7 +159,7 @@ def case_record_states_types_and_the_main_report():
 
 
 def case_closing_is_pasted_and_corrections_approved():
-    """REPORT.md: the freed line comes first, the report is pasted as read from the record, and a
+    """REPORT.md: the freed line comes first, closing.py's output is pasted as it prints it, and a
     change found while replacing references is approved before the report is published;
     RECORD.md: the evidence state is a property of its own."""
     rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
@@ -174,16 +174,16 @@ def case_closing_is_pasted_and_corrections_approved():
 
 def case_approval_time_capture_state_and_full_closing():
     """SKILL.md: the approval time is written first, and every call site runs capture; RECORD.md: a
-    result the data cannot settle is UNTESTED; REPORT.md: the closing is never shortened and nothing
-    comes between the freed line and the report."""
+    result the data cannot settle is UNTESTED; REPORT.md: the closing carries no report text, and
+    the draft is offered by its file's path."""
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
     rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
     rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
     need = [(skill, "the time the user approved the draft, in UTC, as `draft_approved_at`, written before anything else is done on that approval;"),
             (skill, "Every call site runs `goal-chooser capture`, also where the user's prompt already names all it asks; only the dialog that follows capture writes a response."),
             (rec, "`evidence_state` is exactly one of the four; a result the data cannot settle, such as a time effect confounded with plate, is UNTESTED."),
-            (rep, "nothing comes between it and the report."),
-            (rep, "Never shorten it, whatever its length;")]
+            (rep, "The report's text is not part of the closing message: the user reads it in the report file."),
+            (rep, "It never quotes, summarizes or excerpts the report;")]
     missing = [p for t, p in need if p not in t]
     return not missing, missing or "phrases present"
 
@@ -249,7 +249,7 @@ CASES = [
     ("nothing is published before the user confirms what leaves this machine", case_publishing_waits_for_what_leaves_this_machine),
     ("the review stop reads the review section in full first", case_review_stop_reads_the_review_section_first),
     ("a similar run is found by its goal's properties; its work is not opened", case_similar_run_is_found_by_its_properties_alone),
-    ("the closing copies the artifact; a correction after approval is approved first", case_closing_copies_the_artifact_and_publishes_what_was_approved),
+    ("the closing carries no report text; a correction after approval is approved first", case_closing_carries_no_report_text_and_publishes_what_was_approved),
     ("the closing names parked items only where the working file lists them", case_closing_names_parked_items_only_when_asked),
     ("the mode line is the first text, written before the next tool call where one came first", case_mode_line_is_the_first_text_even_after_a_tool_call),
     ("Symposium is found by invoking `/symposium --help`, not by a path search", case_symposium_is_found_by_invoking_it),
@@ -258,7 +258,7 @@ CASES = [
     ("scripts are kept in the run's `code/` folder and run through the memory guard", case_scripts_are_kept_in_the_run_code_folder),
     ("RECORD.md and REPORT.md state the types, the main report and genre", case_record_states_types_and_the_main_report),
     ("the closing is pasted from the record, freed line first; changes after approval are approved", case_closing_is_pasted_and_corrections_approved),
-    ("approval time first, capture at every call site, UNTESTED, the closing never shortened", case_approval_time_capture_state_and_full_closing),
+    ("approval time first, capture at every call site, UNTESTED, no report text in the conversation", case_approval_time_capture_state_and_full_closing),
     ("the minimum Symposium version, and the boilerplate that checks it", case_the_minimum_symposium_version_and_its_check),
     ("each call site's request is stated as JSON, with its access, communities and goals",
      case_each_call_site_request_is_stated_as_json),

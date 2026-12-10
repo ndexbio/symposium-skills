@@ -44,6 +44,12 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
 
 ### Changed
 
+- **Reports reach the user as file paths.** No report's text is put in the conversation. The
+  draft stop offers each draft by its file in the run's folder, under a fixed name
+  (REPORT.md, "The report file", "Draft files"); the closing message is the space freed, then what
+  `scripts/closing.py` prints: the interpretation line or the parked items, and the report files'
+  paths, `Report file:` last; a finished run is offered by its paths. The draft stop and the
+  closing message follow REPORT.md alone, not the response structure of every other message.
 - **The statistics design is the user's decision** (ANALYZE.md, "10.10 User decision"): before any
   test runs, analyze shows each comparison's samples, every subject with more than one sample or
   with samples in different groups, how those samples are treated, the model and test, covariates

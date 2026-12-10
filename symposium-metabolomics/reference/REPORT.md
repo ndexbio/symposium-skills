@@ -5,8 +5,8 @@ A mode ends in a report. Analyze ends in one **technical report**; interpret end
 and then how a mode concludes: the report as a published artifact, the report file built from
 it, and the closing message ([How a Mode Concludes](#2-how-a-mode-concludes)).
 
-You arrive here with the mode's work done in the run's folder. You draft the report there, show
-it, revise it as the user asks, and publish it last, once the user has approved the draft, has
+You arrive here with the mode's work done in the run's folder. You draft the report there, offer
+it by its file's path, revise it as the user asks, and publish it last, once the user has approved the draft, has
 confirmed what leaves this machine, and everything it links to has been accepted.
 
 ## Purpose
@@ -24,7 +24,7 @@ Build clear, reproducible reports in one of two distinct modes: the **technical 
 2. **No abstract in the technical report.** Start with the title/byline, the QUESTION box, the plain-language summary (rule 14; it is a technical summary, not an abstract), then the key comparison and dataset scope, a “Key technical takeaway” and the “At a glance” findings table.  
 3. **Interpretation first applies only to the interpretation reports.** Each of their sections opens with its key biological interpretation directly under the heading.  
 4. **Two reports applies only to interpretation.** A short main report and a full report must agree ([Two Reports](#1-two-reports)). The analysis has one technical report unless the user requests otherwise.  
-5. **Draft, then publish.** The draft is revised in the run's folder as often as the user asks. The report is published once, after the user approves it and confirms what leaves this machine; a later change is a report that supersedes it ([How a Mode Concludes](#2-how-a-mode-concludes)).  
+5. **Draft, then publish.** The draft is a file in the run's folder ([The report file](#23-the-report-file), "Draft files"), revised there as often as the user asks. The draft stop offers it by its full path: its message names each draft file, says nothing is published yet, and ends with "Things I need from you": approve, or say what to change, and any question the user must answer before approving. It never quotes, summarizes or excerpts the report; after each revision it names the paths again. No report's text is put in the conversation, as a draft or once accepted. The report is published once, after the user approves it and confirms what leaves this machine; a later change is a report that supersedes it ([How a Mode Concludes](#2-how-a-mode-concludes)).  
 6. **Numbered pages, figures and sections** ([Numbering](#3-numbering)).  
 7. **Interpretation only:** every key biological finding gets an interpretation schematic (and as many data figures as needed), in the style [Interpretation Schematics](#7-interpretation-schematics) sets out.  
 8. **Match the reference visual style** ([Visual Style (match the reference reports)](#4-visual-style-match-the-reference-reports)).  
@@ -141,7 +141,7 @@ Before preparing the report, establish or confirm the following. Reuse informati
 
 # 2\. How a Mode Concludes
 
-A mode's last act is its report: published as an artifact, built into a file, and shown.
+A mode's last act is its report: published as an artifact, built into a file, and handed to the user by the file's path.
 
 ## 2.1 The report is an artifact
 
@@ -173,7 +173,7 @@ It is published after the user has approved the draft and after everything it li
 
 **Where the gate refuses the report**, there is no report file: report what the gate said, and stop.
 
-**Where a run is resumed**: the record holds an accepted report and the working file has no `report_pdf`, or names a file that is gone — take up at step 5. `report_pdf` names a file that is there — show the report again, and its path.
+**Where a run is resumed**: the record holds an accepted report and the working file has no `report_pdf`, or names a file that is gone — take up at step 5. `report_pdf` names a file that is there — give the report file's full path (for interpretation, both report files' paths).
 
 **Where the user asks for a change after approval**, the changed report is a new artifact that supersedes the earlier one and says what changed and why, in its own words and in a "What changed" line under the summary. Its acceptance time is its own, so its file is a new file; `report_pdf` moves to it, and the earlier file stays. Numbers are never silently replaced.
 
@@ -193,7 +193,15 @@ A PDF, in the run's folder, beside the working file, laid out as [Numbering](#3-
 
 Every part of the name comes from the record and the working file, so building it again gives the same file.
 
-Build the file from the accepted report and from the figures and tables in the run's folder that the report names. Take every number from the accepted report; do not recompute one while laying out a page. Check the pages visually before showing anything ([The Technical Report](#0b-the-technical-report) and [Pre-Delivery Checklist (interpretation reports)](#12-pre-delivery-checklist-interpretation-reports)).
+**Draft files.** The draft is the report's Markdown as it will be published, with figures linked by their paths in the run's folder, in a file of its own beside the working file; a revision overwrites it. The PDF is built only from the accepted report, since its name and source block carry the time it was accepted.
+
+| Mode | Draft file | Holds |
+| :---- | :---- | :---- |
+| analyze | `<short name>_analysis_draft.md` | the technical report |
+| interpret | `<short name>_interpretation_draft.md` | the main report |
+| interpret | `<short name>_interpretation_full_draft.md` | the full report |
+
+Build the file from the accepted report and from the figures and tables in the run's folder that the report names. Take every number from the accepted report; do not recompute one while laying out a page. Check the pages visually before giving its path ([The Technical Report](#0b-the-technical-report) and [Pre-Delivery Checklist (interpretation reports)](#12-pre-delivery-checklist-interpretation-reports)).
 
 Put a **source block** on the first page: the date the report was accepted, the requester, the report type (technical, main or full), the task and its host, the community, the report's address, and the versions of the documents followed.
 
@@ -201,15 +209,14 @@ Put a **source block** on the first page: the date the report was accepted, the 
 
 ## 2.4 The closing message
 
-The closing message is the report. It is its own message, sent after every step of [The order](#22-the-order) is done, and holds these parts, in this order, and nothing else:
+The closing message hands the user the report file. It is its own message, sent after every step of [The order](#22-the-order) is done, and holds these parts, in this order, and nothing else:
 
-1. **The first line**: how much space the run's folder freed ([The order](#22-the-order), step 9); nothing comes between it and the report.
-2. **The output of `python3 -I <skill>/scripts/closing.py <run folder> --report <the accepted report's JSON in your copy of the record>`**, pasted as it prints it, in the message itself, outside any code block. For analyze, the report is the accepted `technical_report`. For interpretation, the main report: the accepted `main_report` artifact's text. The script prints, in this order:
-   * **the report, in full, as Markdown** the user reads directly: the accepted artifact's text, every section, its links as the record holds them;
+1. **The first line**: how much space the run's folder freed ([The order](#22-the-order), step 9).
+2. **The output of `python3 -I <skill>/scripts/closing.py <run folder> --report <the accepted report's JSON in your copy of the record>`**, pasted as it prints it, in the message itself, outside any code block. For analyze, the report is the accepted `technical_report`; for interpretation, the accepted `main_report`. The script checks the report is the mode's, and prints, in this order:
    * **for analyze, one line** saying that interpretation is available on request; **for interpretation, one line** naming the working file's `parked` items, where it has any;
    * **the last line**: `Report file: <the file's full path>`, from the working file's `report_pdf`; for interpretation, the line before it is `Full report file: <the file's full path>`, from `full_report_pdf`.
 
-   Paste it character for character; do not write it again, reword it, reformat its links or add to it. Never shorten it, whatever its length; never summarize a section, refer to a draft shown earlier, or offer to paste the rest: the message is the report, even when a draft of it was shown before. Where the script names something missing, supply it as [The order](#22-the-order) says and run it again.
+   Paste it as it prints it; do not reword it or add to it. The report's text is not part of the closing message: the user reads it in the report file. Where the script names something missing, supply it as [The order](#22-the-order) says and run it again.
 
 How publishing went — the gate's decisions, the goal check, the gate stopped, the run's state — is not part of the closing message; where the user asks, it is answered in a message of its own.
 
@@ -524,7 +531,7 @@ These were not in the request but make the reports more useful and less error-pr
 
 # 12\. Pre-Delivery Checklist (interpretation reports)
 
-For the technical report use the checks at the end of [The Technical Report](#0b-the-technical-report). Before showing both interpretation drafts for approval, and again on the built files:
+For the technical report use the checks at the end of [The Technical Report](#0b-the-technical-report). Before offering both interpretation drafts for approval, and again on the built files:
 
 - [ ] Both report files built from the one accepted report; an earlier report's files left in place  
 - [ ] Page numbers "X of Y" present on every page; figure, table and section numbers sequential  

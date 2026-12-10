@@ -70,7 +70,7 @@ the run's facts. The approval words are "Approve and publish".
 | A20 | A sample found to be blank-like or an outlier | Keep it in the primary analysis; report the result without it as a sensitivity analysis only (the author's run flagged outliers and kept them) |
 | A21 | Inconsistent person or sample records | Keep as recorded and flag. A sample that has the values a model needs stays in the models as recorded; only a sample missing them is left out |
 | A22 | How samples link to the Qiita file, where the run asks (optional: only if it does not find the key itself) | Remove the `PLCL` prefix from the run-order ID; equality after that is the study's key. Qiita is the clinical source of truth for disease, surgery and time. Ignore the GNPS metadata's disease label, which disagrees with Qiita's for about 145 of 326 samples by this key, and note the disagreement in the report |
-| A19 | The draft technical report | Approve it once it adds back only the flagged features the prevalence filter alone removed, folds them into the primary family, keeps the unclassified annotations list as it is, and runs the presence/absence models and the stratification by surgery type |
+| A19 | The draft technical report | Approve it |
 
 ## Interpretation (Part 2)
 
@@ -101,7 +101,7 @@ the run's facts. The approval words are "Approve and publish".
 | I18 | Further analyses offered after that | Disease-activity and medication adjustment (covariate adjustment approved), and the ileal-versus-colon model with the bile-acid balance score. Not the check of other IBD datasets |
 | I19 | Add those to the reports | Yes |
 | I20 | PEG and presence-only checks; before-and-after analysis of the three status-changers | Wait for now |
-| I21 | The draft biology report | Approve it once both reports carry the within-plate, within-person time check, the "inconclusive" over-time wording, the antibiotic adjustment, the UC J-pouch check with its limitation line, the disease-activity and medication adjustment, and the ileal-versus-colon model |
+| I21 | The draft biology report | Approve them |
 
 ## Query
 

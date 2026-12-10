@@ -79,7 +79,7 @@ Choose the mode from what the user asked for and supplied, and start nothing sil
 the communities and goals the user chooses, and publishes nothing. Where a question
 needs new work, it says which mode would do it and offers it.
 
-**Analyze never starts interpret.** Its closing message ends by saying interpretation is
+**Analyze never starts interpret.** Its closing message says interpretation is
 available. Interpret starts when the user asks for it, in this session or a later one; asked in
 the session that ran the analysis, it begins a new run with the library already known. An
 analysis still in draft is in no record, so there is nothing to interpret until its user has
@@ -242,7 +242,7 @@ interpret run also publishes through Symposium's `publishing` commands. What is 
   `run.json`, `publishing.json`, the goal-chooser files and the report file
   ([reference/REPORT.md](reference/REPORT.md), "How a Mode Concludes").
 - **A finished run** is one whose report file is built; `/symposium run finish` marks it.
-  Choosing it shows the report again. A query run is finished once its answer is given.
+  Choosing it gives its report file's path (both, for interpret). A query run is finished once its answer is given.
 
 Record each answer the user gives once, and reuse it. Ask nothing twice.
 
@@ -331,8 +331,10 @@ a mode keeps its work out of the record until the user has approved it.
 
 1. **Work in the run's folder.** Inputs fetched, tables, figures, code, the draft report.
    Record each decision in the working file as it is made.
-2. **Show the draft report** in the conversation, as Markdown, and stop. The user revises as
-   often as they like. Every revision is made in the run's folder and shown again.
+2. **Offer the draft report by its file's path**, and stop: the draft is a file in the run's
+   folder, never put in the conversation ([reference/REPORT.md](reference/REPORT.md), "Draft, then
+   publish"). The user revises as often as they like. Every revision is made in that file and
+   offered the same way.
 3. **Confirm what leaves this machine**, as a stop of its own after the draft is approved, before
    storing or publishing anything; approving the draft is not approval to publish: the question as
    it will be published, word for word, since it may hold paths and names. The question is the
@@ -387,8 +389,8 @@ files. In this skill's terms:
 The report is published last, as an artifact. Once the gate has accepted it, build the report
 file from the accepted artifact, as a PDF, in the run's folder, and run `/symposium publishing
 finish --skill symposium-metabolomics --publisher-handle <handle>`, which checks the run's goal
-and closes its publishing. Close the mode by showing the report in full in the conversation, with
-the report file's full path as the last line.
+and closes its publishing. Close the mode with the closing message, whose last line is the report
+file's full path; no report's text is put in the conversation.
 [reference/REPORT.md](reference/REPORT.md) fixes the report's skeleton, the file's name and the
 closing message. Analyze's closing message says, before that last line, that interpretation is
 available.
@@ -423,7 +425,7 @@ says when it runs. [scripts/check_stages.py](scripts/check_stages.py) checks, be
 report, that every stage has written what it publishes
 ([reference/ANALYZE.md, "Stages"](reference/ANALYZE.md#stages)).
 [scripts/closing.py](scripts/closing.py) prints the closing message after its first line, from
-the accepted report and the working file
+the working file, once it has checked the report is the mode's
 ([reference/REPORT.md, "The closing message"](reference/REPORT.md#24-the-closing-message)).
 
 **Run every script through the memory guard**, from the run's folder:

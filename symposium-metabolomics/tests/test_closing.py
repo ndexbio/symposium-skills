@@ -1,5 +1,6 @@
-"""Tests of scripts/closing.py: it prints the closing message after its first line, from the
-accepted report and the run's working file, and names what is missing.
+"""Tests of scripts/closing.py: it prints the closing message after its first line, from the run's
+working file, never the report's text; it checks the report is the mode's, and names what is
+missing.
 
     python3 -I tests/test_closing.py
 
@@ -38,17 +39,16 @@ def run(run_json, rep):
         return code, out.getvalue(), err.getvalue()
 
 
-def case_analyze_prints_the_report_the_interpretation_line_and_the_file():
+def case_analyze_prints_the_interpretation_line_and_the_file():
     code, out, err = run(ANALYZE, report("technical_report"))
-    want = TEXT.rstrip("\n") + "\n\n" + closing.INTERPRETATION_AVAILABLE + f"\n\nReport file: {ANALYZE['report_pdf']}\n"
+    want = closing.INTERPRETATION_AVAILABLE + f"\n\nReport file: {ANALYZE['report_pdf']}\n"
     return code == 0 and out == want, out or err
 
 
-def case_interpret_keeps_links_names_parked_items_and_both_files():
+def case_interpret_names_parked_items_and_both_files():
     code, out, err = run(dict(INTERPRET, parked=["DrugReadout and FoodReadout", "MASST", "MassQL"]), report("main_report"))
     lines = out.rstrip("\n").splitlines()
-    ok = (code == 0 and out.startswith(TEXT.rstrip("\n"))
-          and "(<@qa_member_scout_x_finding_v1>)" in out
+    ok = (code == 0 and "Bile acids" not in out
           and "Parked, as you asked me to remind you: DrugReadout and FoodReadout, MASST and MassQL." in out
           and lines[-2] == f"Full report file: {INTERPRET['full_report_pdf']}"
           and lines[-1] == f"Report file: {INTERPRET['report_pdf']}")
@@ -76,8 +76,8 @@ def case_a_missing_file_path_is_named():
 
 
 CASES = [
-    ("analyze: the report, the interpretation line, the report file", case_analyze_prints_the_report_the_interpretation_line_and_the_file),
-    ("interpret: links as written, parked items, both report files", case_interpret_keeps_links_names_parked_items_and_both_files),
+    ("analyze: the interpretation line and the report file", case_analyze_prints_the_interpretation_line_and_the_file),
+    ("interpret: parked items and both report files", case_interpret_names_parked_items_and_both_files),
     ("interpret: no parked line without parked items", case_interpret_without_parked_items_has_no_parked_line),
     ("the report must be the mode's", case_the_report_must_be_the_modes),
     ("parked holds item names only", case_parked_must_be_item_names),

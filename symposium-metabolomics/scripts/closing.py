@@ -4,9 +4,9 @@
     python3 -I <skill>/scripts/closing.py <run folder> --report <accepted report JSON>
 
 `--report` is the accepted report's artifact in your copy of the record: for analyze the
-`technical_report`, for interpretation the `main_report`. Prints, in this order:
+`technical_report`, for interpretation the `main_report`; it is checked to be the mode's report.
+The report's text is never printed: the report reaches the user as its file. Prints, in this order:
 
-  * the report's text, as the record holds it, links and all;
   * for analyze, the line saying interpretation is available on request; for interpretation, a line
     naming the working file's `parked` items, where it has any;
   * for interpretation, `Full report file: <full_report_pdf>`; last, `Report file: <report_pdf>`,
@@ -32,16 +32,14 @@ def closing(run: dict, report: dict) -> str:
     if mode not in TOPIC:
         raise ValueError(f"run.json's mode is {mode!r}, not analyze or interpret")
     art = report.get("artifact", report)
-    name, text = art.get("name", ""), art.get("text")
+    name = art.get("name", "")
     if f"_{TOPIC[mode]}_v" not in name:
         raise ValueError(f"{name or 'the --report file'} is not a {TOPIC[mode]} artifact, the {mode} report")
-    if not isinstance(text, str) or not text.strip():
-        raise ValueError(f"{name} has no text")
     keys = (["full_report_pdf"] if mode == "interpret" else []) + ["report_pdf"]
     missing = [k for k in keys if not run.get(k)]
     if missing:
         raise ValueError(f"run.json has no {' or '.join(missing)}: record the report file's path first")
-    parts = [text.rstrip("\n")]
+    parts = []
     if mode == "analyze":
         parts.append(INTERPRETATION_AVAILABLE)
     elif run.get("parked"):
