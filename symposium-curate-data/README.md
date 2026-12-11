@@ -57,10 +57,10 @@ Say what you want — a hypothesis, and that you want a corpus for it in Symposi
    source serving that goal, and a corpus index naming every source. The goal is how a later
    evaluation finds the corpus.
 
-## The three places it stops
+## The four places it stops
 
-**The community**, chosen with Symposium's goal chooser, and **the scale**, both before anything
-is searched. **The table**, before anything is published. Nothing reaches the record until you
+**The community**, chosen with Symposium's goal chooser; **"Reuse existing data?"**, and with
+yes, the curations to reuse from; and **the scale**, all before anything is searched. **The table**, before anything is published. Nothing reaches the record until you
 approve that table.
 
 ## What it asks of you

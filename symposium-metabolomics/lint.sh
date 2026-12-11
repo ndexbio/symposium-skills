@@ -16,7 +16,7 @@ if [ "${1:-}" = "--zip" ]; then
 	zip=$2
 	names=$(python3 -m zipfile -l "$zip" | awk 'NR>1 {print $1}')
 	zfail=0
-	for want in SKILL.md LICENSE scripts/qcrsc.py; do
+	for want in SKILL.md LICENSE scripts/qcrsc.py scripts/run_limited.py; do
 		printf '%s\n' "$names" | grep -qx "symposium-metabolomics/$want" ||
 			{ printf 'FAIL: %s does not hold %s\n' "$zip" "$want" >&2; zfail=1; }
 	done
@@ -119,6 +119,48 @@ for doc in $(find . -name '*.md' -not -path './dist/*' -not -path './.venv/*' -n
 	done
 done
 
+# A link to a section names a heading that is there: renaming a heading would
+# otherwise leave its links pointing nowhere, with nothing to say so. Anchors
+# are the headings slugged the way GitHub renders them.
+anchors=$(python3 -I - <<'EOF'
+import pathlib, re
+
+def slugs(path):
+    found, seen, fenced = set(), {}, False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("\x60" * 3):  # a code fence
+            fenced = not fenced
+            continue
+        m = None if fenced else re.match(r"#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if not m:
+            continue
+        slug = re.sub(r"[^\w\- ]", "", m.group(1).lower()).replace(" ", "-")
+        n = seen.get(slug, 0)
+        seen[slug] = n + 1
+        found.add(slug if n == 0 else f"{slug}-{n}")
+    return found
+
+skip = ("dist", ".venv")
+for doc in sorted(pathlib.Path(".").rglob("*.md")):
+    if doc.parts[0] in skip or "runs" in doc.parts:
+        continue
+    text = doc.read_text(encoding="utf-8")
+    for target, anchor in re.findall(r"\]\(([^)#\s]*)#([^)\s]+)\)", text):
+        if re.match(r"[a-z][a-z0-9+.-]*:", target):
+            continue
+        dest = (doc.parent / target) if target else doc
+        if dest.suffix != ".md" or not dest.is_file():
+            continue
+        if anchor not in slugs(dest):
+            print(f"{doc} links to a section {target or doc.name} does not have: #{anchor}")
+EOF
+)
+if [ -n "$anchors" ]; then
+	while IFS= read -r line; do bad "$line"; done <<ANCHORS
+$anchors
+ANCHORS
+fi
+
 # ------------------------------------------------- no reach into another skill
 #
 # Shipped prose reaches Symposium by saying what it is doing, in the record's
@@ -178,9 +220,6 @@ for ref in reference/*.md; do
 	grep -q "$ref" SKILL.md || bad "$ref is not linked from SKILL.md"
 done
 
-# ---------------------------------------------------------------------- done
-
-[ "$fail" -eq 0 ] || exit 1
 # A section is named by its title, and linked by it: "Section 13A" or "§3" tells a reader nothing.
 for doc in SKILL.md README.md reference/*.md; do
 	hits=$(grep -nE '\bSections? [0-9]|§' "$doc" || true)
@@ -194,4 +233,7 @@ done
 lines=$(wc -l <SKILL.md | tr -d ' ')
 [ "$lines" -le 500 ] || bad "SKILL.md is $lines lines; keep it under 500 and move detail to reference/"
 
+# ---------------------------------------------------------------------- done
+
+[ "$fail" -eq 0 ] || exit 1
 say "lint: frontmatter, foreign references, links, local files, section titles, length, orphans"

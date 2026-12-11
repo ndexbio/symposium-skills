@@ -25,7 +25,7 @@ STEP_DOCS = ["SEARCHING.md", "TRAVERSING.md", "ACCESS.md", "CURATING.md"]
 REVIEW_HEADER = "| # | Source | Bears on | Stance | Type | Status | Note |"
 # reference/RECORD.md: the corpus index's columns, the clauses and the values
 INDEX_COLUMNS = ["address", "identifier", "title", "source_kind", "clauses", "independence_group",
-                 "retraction_status", "access", "status"]
+                 "retraction_status", "access", "status", "reached_by"]
 COVERAGE_COLUMNS = ["clause", "sources", "retrieved"]
 CLAUSES = ["cause", "effect", "rationale"]
 VALUES = {"source_kind": ["primary_research", "review", "preprint", "dataset"],
@@ -81,7 +81,7 @@ def case_the_minimum_symposium_version_and_its_check():
     plain MAJOR.MINOR.PATCH, immediately before the boilerplate, which is word for word the same in
     every skill built on Symposium."""
     s = text("SKILL.md")
-    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`"
+    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.3`"
     p1 = "**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version <min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a skill of the user's or the project's, not a command on the path, so a search of the path or of this project's skills folder does not find it. Only where `/symposium --help` cannot run is the **Symposium skill** missing; it is required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to install it alongside this one."
     p2 = "**Symposium checks its own version, as a warning only.** Its output's `version_check.statement` begins `Version success` or `Version mismatch`, the two outcomes it gives. On `Version mismatch`, give the user the statement as a warning and go on. On `Version success`, or where the output carries neither statement, go on."
     declared = re.findall(r"\*\*Minimum Symposium skill version \(`min_symposium_skill_ver`\):\*\* `([^`]*)`", s)
@@ -98,7 +98,7 @@ def case_goal_chooser_is_the_only_way():
     capture runs also where the prompt names it, and the one request it states carries the fields
     the prose sets out."""
     m = missing_in("SKILL.md", [
-        "**The goal chooser is the only way the run finds its community:** before a community is captured, read nothing in it.",
+        "**The goal chooser is the only way the run finds its community and what it reuses.**",
         "It runs `goal-chooser capture` also where the user's prompt already names the community; only the dialog that follows capture writes a response.",
         "`/symposium goal-chooser capture --skill symposium-curate-data --call-site curate_data.output`"])
     raw = (ROOT / "SKILL.md").read_text(encoding="utf-8")
@@ -128,7 +128,7 @@ def case_goal_and_corpus_index_are_stated():
     """SKILL.md, "What the run publishes, and under which names", and step 7: the goal and its
     properties, `serves_goals`, the names, the corpus index, and the publishing order."""
     m = missing_in("SKILL.md", [
-        "Each run opens one `ResearchGoal`, publishing role `principal`, topic `goal`, its text the hypothesis word for word",
+        "Each run opens one `ResearchGoal`, publishing role `principal`, topic `goal`, its `text` the hypothesis word for word and nothing else",
         "| `skill` | `symposium-curate-data` |", "| `mode` | `curate_data` |",
         "**Every other artifact names that goal alone in `serves_goals`**",
         "**Every artifact is named `<account>_<role>_<short name>_<topic>_v<N>`**",
@@ -267,11 +267,12 @@ def case_traversing_runs_the_hop():
 
 
 def case_step_four_reads_the_hop():
-    """SKILL.md, "Step 4 — Expand one hop": the hop read from a citation index, and every work
-    beyond the origins from it."""
-    p = ("Read each origin's references and citers from a citation index, as `TRAVERSING.md`, "
-         "\"Running the hop\", sets out; every work beyond the origins comes from that hop.")
-    return p in section("SKILL.md", "Step 4 — Expand one hop"), f"missing: {p}"
+    """SKILL.md, "Step 4 — Expand one hop": TRAVERSING.md read in full before the first citation
+    call, and every work beyond the origins from the hop."""
+    s = section("SKILL.md", "Step 4 — Expand one hop")
+    m = [p for p in ["**Read `TRAVERSING.md` in full before the first citation call.**",
+                     "Every work beyond the origins comes from that hop."] if p not in s]
+    return not m, m or "stated"
 
 
 def case_curating_note_names_the_link():
@@ -309,10 +310,20 @@ def case_index_fields_come_with_their_documentation():
     return not bad, bad or "each named with its documentation"
 
 
-def case_a_run_reads_only_its_own_community():
-    """SKILL.md, "What the run publishes": a run never opens another community's record."""
+def case_reuse_sets_the_isolation_levels():
+    """SKILL.md, "Where the corpus is published": "Reuse existing data?" sets the goal isolation
+    levels of each call site, named and not restated; reuse is of chosen goals only."""
     m = missing_in("SKILL.md", [
-        "**A run reads only its own community.** It never opens another community's record, its record copy, its member folders or its files, for any purpose. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from another run's artifacts."])
+        '**Then ask: "Reuse existing data?"**',
+        "**No:** `curate_data.output` runs at **Open Read** and **Bounded Publish**.",
+        "`curate_data.reuse` runs at **Open Read**, and `curate_data.output` at **Open Read** and **Captured Publish**.",
+        "The user chooses at least one goal; a community alone is not a choice.",
+        "`/symposium goal-chooser graph --skill symposium-curate-data --call-site curate_data.reuse`"])
+    raw = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    reqs = [json.loads(b) for b in re.findall(r"```json\n(.*?)```", raw, re.S)]
+    reuse = [q for q in reqs if q.get("call_site") == "curate_data.reuse"]
+    if len(reuse) != 1 or reuse[0].get("access") != "read" or reuse[0].get("goals_per_community") != "one_or_more":
+        m.append(f"one read request for curate_data.reuse, one or more goals: {reuse}")
     return not m, m or "stated"
 
 
@@ -335,7 +346,7 @@ CASES = [
     ("ACCESS.md looks up each source's open copies first; a mirror's server error goes to the other", case_access_looks_up_open_copies),
     ("the user's OpenAlex key is offered, read inside each request and never written; a spent budget is said", case_the_openalex_key_is_offered_and_kept_private),
     ("an index's field is named only with its own documentation to confirm it", case_index_fields_come_with_their_documentation),
-    ("a run reads only its own community", case_a_run_reads_only_its_own_community),
+    ("\"Reuse existing data?\" sets the goal isolation levels; reuse is of chosen goals", case_reuse_sets_the_isolation_levels),
 ]
 
 

@@ -13,6 +13,23 @@ and the policies on embedding, fidelity and discourse ([SKILL.md](../SKILL.md), 
 reaches Symposium"). Which type each structure of the evaluation becomes, its name, and what is
 always in it, is this document's.
 
+## What a run reads while it builds the record
+
+A run's data is its input set: the composite graph `goal-chooser graph` gives for every goal the
+user chose at `hyp_eval.corpus` ([SKILL.md](../SKILL.md)), and the artifacts the run builds for
+its own goal, in its run folder.
+
+The graph is an index of the set, not its content: an artifact in it is read by opening the
+record-copy file the index names for it, and no other. A record copy is never listed, browsed or
+searched as a folder, and no file in it that the index does not name is opened, for any purpose:
+not a goal of an earlier run in the same community, not a goal the user did not choose, not an
+artifact that came up earlier in the conversation for another purpose, and not an example of an
+artifact's form. Opening such a file is reading it, whatever is done with it after. Symposium's
+`reference/GOAL_ISOLATION.md` ("The run's data", "At every level") and `reference/GOAL_GRAPH.md`
+("A run's input set") fix this; this skill restates none of their rules. For what a well-formed
+artifact looks like, read Symposium's examples of correct and refused artifacts (its SKILL.md
+routes "See what correct and refused artifacts look like" to them).
+
 ## Names
 
 ```
@@ -30,6 +47,17 @@ always in it, is this document's.
 
 Every table is CSV text in its property, reached through a Content named `<property>_csv`.
 
+How each artifact is sized when published is [size_classes.json](size_classes.json), under the
+rules of Symposium's `reference/SIZING.md`. What a Ground cites — the claim set, the pointers, the
+appraised items, the verdict — always stays embedded; one over the size the community's embedding
+policy asks review at is refused, to be narrowed to what the judgments rely on. A table of the
+proposed tests over its limit is moved by `publishing publish` into a file, reached through
+`<property>_download` in place of `<property>_csv`; the report's text over its limit is moved the
+same way into `text_download`, and its `text` becomes its summary, the file written beside the
+report's artifact file, `<artifact name>.summary.md` beside `<artifact name>.json`; the summary
+is never a property, and nothing else of an artifact changes when it is published. A reader
+takes a table or the report's text in either form.
+
 ## The artifacts
 
 | Artifact | Type | Member, role | Topic | Always there |
@@ -45,7 +73,7 @@ Every table is CSV text in its property, reached through a Content named `<prope
 | The Adjudicator's own reading | `Argument` | Adjudicator, `researcher` | `adjudication_<id>` | as for a claim Argument |
 | Verdict | `Argument` | Adjudicator, `researcher` | `verdict` | `outcome`, `certainty`, `relation_decided`, `mechanism_decided`, `basis`, `claims_tested`, `claims_total`; the table `decisions`; its Grounds cite each adopted Argument's primary Assertion |
 | Proposed tests | `NonGroundable` | Methodologist, `hypothesize` | `proposed_tests` | the tables `gaps`, `tests` and `abstentions`; `recommendation` |
-| Report | `NonGroundable`, as [EVAL-REPORT.md](EVAL-REPORT.md) sets out | Adjudicator, `scout` | `report` | — |
+| Report | `NonGroundable`, as [EVAL-REPORT.md](EVAL-REPORT.md) sets out | Adjudicator, `scout` | `report` | its summary file beside its artifact file, as [EVAL-REPORT.md](EVAL-REPORT.md) sets out |
 
 A criteria correction is a superseding `ClaimSet`, `claim_set_v2`, naming in its
 `supersedes_rationale` the claim, the rating as fixed, the corrected rating, and the item that
@@ -166,7 +194,8 @@ the same type the corpus gave it. It carries:
   This is the pointer's provenance;
 - **`corpus_community`, `corpus_goal` and `corpus_artifact`**: the corpus community, the corpus
   goal whose graph holds the artifact, and the artifact's name, so every fact the evaluation draws
-  stays with the goal it came from;
+  stays with the goal it came from. A pointer to an artifact of the earlier evaluation
+  (`prior_evaluation`) in another community names that evaluation's community and goal here;
 - **`authors`, and the publication's own `identifier`**, so a reader holding no access to the
   corpus can still tell which work it is;
 - **`retraction_status`**, as the corpus artifact states it;

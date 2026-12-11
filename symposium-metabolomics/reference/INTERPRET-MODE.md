@@ -19,16 +19,23 @@ response`.
    created. Where it is to be created, found and join it, as Symposium documents. Then settle with
    the user where its gate runs, and run `/symposium publishing start --skill
    symposium-metabolomics --community <interpretation community> --goal-name-property short_name
-   (--gate-handle <h> | --no-gate)`, which checks that the goal short name is free there; where it
+   (--gate-handle <h> | --no-gate) --size-classes <skill>/reference/size_classes.json`, which
+   checks that the goal short name is free there; where it
    is taken, ask the user for another, suggesting one, and run it again with
    `--goal-short-name <n>`.
-3. **The literature communities**, at `interpret.literature`, with the community `interpret.output`
-   captured entered already. Tell the user, in plain words: by default each paper is looked for
-   first among the literature this community's interpretations already hold, before any search;
-   removing that entry means no cache, so every paper is searched for and published fresh; adding
-   another community uses the literature of all its interpretations, or of the ones the user picks
-   from its list. Record `literature_sources` from the response: `community` for a community whose
-   goals were all taken, `community:goal` for each goal chosen ([RECORD.md](RECORD.md)).
+3. **"When publishing, reuse literature already published in Symposium?"**, right after
+   `interpret.output` is captured; record the answer in `run.json`. It sets the levels of
+   `interpret.output` ([SKILL.md](../SKILL.md), "Finding this skill's work in a community"):
+   - **No:** `interpret.literature` is skipped, `literature_sources` is empty, and the run is at
+     Open Read and Captured Publish: its artifacts cite only its own goal and the chosen
+     analyses, and every paper is searched for and published fresh.
+   - **Yes:** the literature communities, at `interpret.literature`, with the community
+     `interpret.output` captured entered already: each paper is looked for first among the
+     literature those interpretations hold, before any search; adding another community uses the
+     literature of all its interpretations, or of the ones the user picks from its list. Record
+     `literature_sources` from the response: `community` for a community whose goals were all
+     taken, `community:goal` for each goal chosen ([RECORD.md](RECORD.md)). Chosen goals keep
+     the run at Captured Publish; a community taken whole puts it at Unbounded Publish.
 4. **The question.** It is what the user said when asking for interpretation. Where that states
    none and one analysis was chosen, that analysis's question stands; with several, ask for it.
    Either way, confirm it before starting.
@@ -40,19 +47,16 @@ approval").
 
 ## What interpret reads
 
-Only two things, so no earlier interpretation can steer this one:
+Interpret's input is not a choice: `interpret.analyses` runs at Open Read, with no question to the
+user. It reads:
 
-1. **The chosen analyses' graphs** — have Symposium give them, for the goals in
-   `analysis_sources`. Every table, number, procedure and file used as analysis data is in them;
-   each fact is kept with the analysis it comes from.
-2. **The literature in its literature communities** — the `ScientificPublication` artifacts in the
-   graphs of the interpretation goals each entry names (every `interpret` goal of a community
-   given alone), used as a cache by DOI.
-
-Nothing else in any community: no other interpretation's findings, conjectures, analyses, pointers
-or reports, not another analysis of the same task, not a table whose name looks right. Where
-something the interpretation needs is not in what it may read, say so to the user; do not look
-for it elsewhere.
+1. **The chosen analyses** — the set `/symposium goal-chooser graph --skill
+   symposium-metabolomics --call-site interpret.analyses` gives, read by iterating over it, as
+   Symposium sets out for reading an input set. Every table, number, procedure and file used as
+   analysis data is in it; each fact is kept with the analysis it comes from.
+2. **With reuse, the literature cache** — the `ScientificPublication` artifacts in the set
+   `goal-chooser graph --call-site interpret.literature --type ScientificPublication` gives, used
+   as a cache by DOI: each paper is looked up there by its DOI, a search of that set.
 
 ## Where interpret publishes
 
@@ -69,11 +73,14 @@ A Ground cites an address in its own record. Where an analysis is in the interpr
 a Ground cites the analysis's embedded tables directly. Every other table a finding or an analysis
 uses — one the analysis holds as a file, or one in another community — is brought in as a
 **pointer**, as [RECORD.md](RECORD.md), "Pointers", sets out. Copy by script, and compare the copy
-with its source before submitting.
+with its source before submitting. A table or a report body the analysis holds as a file is found
+as its `<part>_download` Content and fetched as Symposium's `reference/SIZING.md`, "Reading", sets
+out; read either form. A pointer copies only the rows a finding turns on: one that would copy a
+whole large table is refused when published.
 
 ## Literature
 
-Interpret searches the literature as [INTERPRET.md](INTERPRET.md), "Literature Interrogation",
+Interpret searches the literature as [INTERPRET.md, "Literature Interrogation"](INTERPRET.md#11-literature-interrogation)
 sets out, in the course of the work. For each source a finding needs:
 
 1. **The run's own community holds it** in its literature cache (the same DOI; without one, the
@@ -90,26 +97,35 @@ one thing; where you find such a pair, cite the earlier, and name the pair in th
 ## Several analyses
 
 Each analysis is interpreted on its own data first, and claims across analyses follow
-[INTERPRET.md](INTERPRET.md), "Interpreting Several Analyses". The report lists every analysis it
+[INTERPRET.md, "Interpreting Several Analyses"](INTERPRET.md#26a-interpreting-several-analyses). The report lists every analysis it
 drew on ([REPORT.md](REPORT.md), "Analysis sources").
 
 ## On resuming
 
 Sync the communities in `analysis_sources`. Where an analysis has since been superseded, tell the
 user and ask whether to carry on from the one the run started on or start again from the newer
-one.
+one; the newer one is captured again at `interpret.analyses`.
 
 ## Where interpret stops and asks
 
-1. **Intake**: the analyses, the interpretation community, the literature communities, the
-   question, and the defaults ([INTERPRET.md](INTERPRET.md), "Intake and Standing Preferences").
+1. **Intake**: the analyses, the interpretation community, whether to reuse published literature
+   (and with yes, the literature communities), the question, and the defaults ([INTERPRET.md, "Intake and Standing Preferences"](INTERPRET.md#3a-intake-and-standing-preferences)).
 2. **The pattern checkpoint**: every pattern evaluated, and the choice of what to pursue.
 3. **Each group of further analyses**, before it runs.
 4. **The draft reports.**
-5. **What leaves this machine**, before publishing.
+5. **What leaves this machine**, before publishing: a stop of its own, after the draft is
+   approved, since approving the draft is not approval to publish
+   ([REPORT.md, "The order"](REPORT.md#22-the-order)).
+
+These are interpret's only stops. A paper that cannot be fully accessed is put to the user at the
+next of them, with its link, asking for a copy
+([INTERPRET.md, "Literature Interrogation"](INTERPRET.md#11-literature-interrogation)); until one
+comes, it is cited at the access level reached. Everything else is yours to decide by these
+documents, carrying on and saying what you decided at the next stop and in the reports.
 
 ## Carry out interpret
 
-1. → **[INTERPRET.md](INTERPRET.md)** — read the analyses, evaluate every emerging pattern, stop
-   for the user to choose, then pursue, challenge and refine.
+1. → **[INTERPRET.md, "Sections"](INTERPRET.md#sections)** — read the analyses, evaluate every
+   emerging pattern, stop for the user to choose, then pursue, challenge and refine. Read each
+   section whole at the point that list gives.
 2. → **[REPORT.md](REPORT.md)** — the main and the full report, and how the mode concludes.

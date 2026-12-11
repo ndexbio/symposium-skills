@@ -3,12 +3,76 @@
 You arrive here with the library community, the analysis in it to interpret, the interpretation
 community, and the question. You leave with every pattern evaluated, the findings the user chose
 pursued, challenged and refined in the run's folder, and draft reports ([REPORT.md](REPORT.md)).
-Nothing is published until the user approves those drafts.
+Nothing is published until the user approves those drafts and then confirms what leaves this
+machine ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
 The analysis is read from the library's record, as its publisher left it: the question it
-served, each stage's procedure, the result tables, the hand-off note and the technical report.
+served, each stage's procedure, the result tables, and the technical report with its "Hand-off note"
+section.
 [ANALYZE.md](ANALYZE.md) says what each of those holds. Only the analysis chosen at intake is
 read, as [Inputs](#3-inputs) sets out.
+
+## Sections
+
+This document is too long to read in one piece. Read each section listed here whole, from its
+heading to the next top-level heading, at the point this list gives: the rules before intake, each
+workflow step before carrying it out, a situational section when its situation arises, and the
+output sections before writing the reports. A step is left out only for a reason its own section
+gives, and the reports name it with that reason.
+
+**Rules, read before intake; they apply to every response**
+
+- [Operating Rules (read first)](#0-operating-rules-read-first)
+- [Scope](#1-scope)
+- [Core Principles](#2-core-principles)
+- [Evidence Hierarchy](#21-evidence-hierarchy)
+- [Pattern-Level Biological Reasoning](#22-pattern-level-biological-reasoning)
+- [Evidence and Provenance](#23-evidence-and-provenance)
+- [Confidence and Language](#24-confidence-and-language)
+- [Response Structure (every response and report)](#24a-response-structure-every-response-and-report)
+- [Key Figures in Chat](#24b-key-figures-in-chat)
+- [Biological Pattern Versus Mechanistic Claim Versus Biological Impact](#25-biological-pattern-versus-mechanistic-claim-versus-biological-impact)
+- [Negative and Contradictory Evidence](#27-negative-and-contradictory-evidence)
+- [What the Skill Should Add Beyond Conventional Analysis](#30-what-the-skill-should-add-beyond-conventional-analysis)
+- [Final Interpretation Principles](#37-final-interpretation-principles)
+
+**The workflow, in order** ([Core Iterative Workflow](#5-core-iterative-workflow) draws it)
+
+- [Inputs](#3-inputs)
+- [Intake and Standing Preferences](#3a-intake-and-standing-preferences)
+- [Reading the Analysis](#4-reading-the-analysis)
+- [Filter-Loss Review](#4a-filter-loss-review)
+- [Core Iterative Workflow](#5-core-iterative-workflow)
+- [Step 1 — Identify Interesting Signals](#6-step-1--identify-interesting-signals) and [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)
+- [Phase 1 — Emerging Patterns Checkpoint](#5a-phase-1--emerging-patterns-checkpoint) and [Molecular-Network Discovery Questions (asked against the question)](#5b-molecular-network-discovery-questions-asked-against-the-question): a stop for the user to choose
+- [Step 2 — Search for Coordinated Patterns](#7-step-2--search-for-coordinated-patterns) and [Multi-Level Class Analysis](#7a-multi-level-class-analysis)
+- [Step 3 — Interrogate the FBMN](#8-step-3--interrogate-the-fbmn)
+- [Step 4 — Generate Biological Hypotheses](#9-step-4--generate-biological-hypotheses) and [Hypothesis Categories](#10-hypothesis-categories)
+- [Literature Interrogation](#11-literature-interrogation)
+- [Repository-Level Context](#12-repository-level-context)
+- [Hypothesis Expansion](#17-hypothesis-expansion)
+- [Hypothesis Challenge](#18-hypothesis-challenge)
+- [Iterative Investigation and Hypothesis Queue](#19-iterative-investigation-and-hypothesis-queue)
+- [Prioritization](#29-prioritization)
+- [Stopping Criteria](#28-stopping-criteria)
+
+**When the situation arises**
+
+- Information the analysis did not publish: [Additional Analysis Requests](#13-additional-analysis-requests), [Additional Analysis Proposal Protocol](#14-additional-analysis-proposal-protocol), [Executing an Approved Additional Analysis](#15-executing-an-approved-additional-analysis), [Analysis → Interpretation Loop](#16-analysis--interpretation-loop) and [When to Return to the Analytical Layer](#20-when-to-return-to-the-analytical-layer)
+- A finding that needs diet or medication information: [Dietary Intake and Medication Information Gaps](#13a-dietary-intake-and-medication-information-gaps)
+- A notable class: [Class Balance Score (proposed follow-up for notable classes)](#13b-class-balance-score-proposed-follow-up-for-notable-classes)
+- A feature worth following outside this dataset: [Downstream Follow-Up Tools (MASST family, MassQL, Conjugated Metabolome Explorer)](#13c-downstream-follow-up-tools-masst-family-massql-conjugated-metabolome-explorer)
+- More than one dataset or analysis: [Cross-Cohort Interpretation](#26-cross-cohort-interpretation) and [Interpreting Several Analyses](#26a-interpreting-several-analyses)
+
+**The output, read before writing the reports**
+
+- [Final Output](#31-final-output)
+- [Unannotated Feature Report](#32-unannotated-feature-report)
+- [Biological Pattern Summary](#33-biological-pattern-summary)
+- [Exploratory Hypotheses](#34-exploratory-hypotheses)
+- [Recommended Follow-Up](#35-recommended-follow-up)
+- [Human Review](#36-human-review)
+- [Conceptual Output](#38-conceptual-output)
 
 ## Purpose
 
@@ -38,16 +102,16 @@ The skill must never present an AI-generated hypothesis as an established biolog
 
 These rules apply to every response, not only the final report.
 
-1. **Biological interpretation is the point of every response.** Each finding is presented as what it might mean biologically, what could cause it, and what it could lead to (see [Response Structure (every response and report)](#24a-response-structure-every-response-and-report)). Statistics support the biology and are shown in one compact line; they do not lead.  
+1. **Biological interpretation is the point of every response** (except the draft stop and the closing message, which follow [REPORT.md](REPORT.md)). Each finding is presented as what it might mean biologically, what could cause it, and what it could lead to (see [Response Structure (every response and report)](#24a-response-structure-every-response-and-report)). Statistics support the biology and are shown in one compact line; they do not lead.  
 2. **Run Intake before any analysis** ([Intake and Standing Preferences](#3a-intake-and-standing-preferences)). Do not begin until the user has accepted or changed the defaults.  
 3. **Review what filtering removed** ([Filter-Loss Review](#4a-filter-loss-review)) before interpreting, using the unfiltered table and results the analysis published. Filtering decisions are never changed silently.  
 4. **Pause after the first scan.** The first output is the evaluation of all emerging patterns, summarized clearly with one or two summary figures, not a report ([Phase 1 — Emerging Patterns Checkpoint](#5a-phase-1--emerging-patterns-checkpoint)). Do not cap the number of patterns.  
 5. **Do not limit interpretation to FDR-passing features.** Raw p-values and trends count as evidence, labelled by tier ([Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)). Always report the raw p-value and the q-value together.  
 6. **Coherent direction is evidence.** If most members of a network component, molecular family,  biological class, or metabolic pathway move the same way, investigate it even when few or no members are individually significant.  
-7. **Every response ends with "Things I need from you":** recommendations plus questions.  
+7. **Every response ends with "Things I need from you":** recommendations plus questions. The draft stop ends with its own, and the closing message with none ([REPORT.md](REPORT.md)).  
 8. **Never repeat a question the user has already answered**, and do not re-raise items the user has parked or deferred. Record them in the working file ([Intake and Standing Preferences](#3a-intake-and-standing-preferences)).  
 9. **Show key figures in chat.** Every pattern or finding discussed in chat comes with its key figure, rendered inline, so the user sees the result as it is discussed and not only in the final reports ([Key Figures in Chat](#24b-key-figures-in-chat)).  
-10. **State the biological interpretation and hypotheses unprompted, every time**, in chat and in both reports: what it might mean, possible causes, possible consequences, and the competing explanations. The user should never have to ask for them. Put the interpretation first (directly under the finding's heading), not at the end.  
+10. **State the biological interpretation and hypotheses unprompted, every time**, in chat (except the draft stop and the closing message, which follow [REPORT.md](REPORT.md)) and in both reports: what it might mean, possible causes, possible consequences, and the competing explanations. The user should never have to ask for them. Put the interpretation first (directly under the finding's heading), not at the end.  
 11. **Look at every class at more than one level.** Test a broad class and its sub-classes (for example all fatty acids and medium-chain fatty acids; all acylcarnitines and oxidized acylcarnitines). A signal that is diluted at the broad level is often sharp at the narrow level ([Multi-Level Class Analysis](#7a-multi-level-class-analysis)).  
 12. **When a finding needs dietary-intake or medication information that the user does not have, recommend the MetaboApps DrugReadout and FoodReadout** ([Dietary Intake and Medication Information Gaps](#13a-dietary-intake-and-medication-information-gaps)).  
 13. **Deliver two reports:** a short main report with the key findings and a full report ([Final Output](#31-final-output)).  
@@ -248,7 +312,7 @@ The skill should therefore maintain an explicit iterative investigation loop.
 
 # 3\. Inputs
 
-**Read only what the run may read.** The analyses chosen at intake, and the literature of the run's literature communities, are all this run reads, as [INTERPRET-MODE.md](INTERPRET-MODE.md), "What interpret reads", sets out: no other interpretation, no other analysis, not a table whose name looks right. Where something the interpretation needs is not there, say so to the user. Nothing this run publishes serves an analysis; literature, data the run fetches, its own analyses, findings and the report go into the interpretation community.
+**Read only what the run may read.** The analyses chosen at intake, and, with reuse, the literature of the run's literature communities, are all this run reads, as [INTERPRET-MODE.md](INTERPRET-MODE.md), "What interpret reads", sets out. Nothing this run publishes serves an analysis; literature, data the run fetches, its own analyses, findings and the report go into the interpretation community.
 
 Read everything in each chosen analysis's graph, and work from its own tables, each found by the name [RECORD.md](RECORD.md) gives it, each fact kept with the analysis it comes from. A table an analysis holds as a file is fetched into the run's folder; nothing is recomputed that the analysis already computed. With more than one analysis, also follow "Interpreting Several Analyses" ([Interpreting Several Analyses](#26a-interpreting-several-analyses)).
 
@@ -281,7 +345,7 @@ Required inputs include:
 * GNPS2 task information  
 * relevant source files or task identifiers  
 * each stage's procedure (the decisions made, by whom, with what parameters)  
-* the hand-off note and the technical report
+* the technical report, and its "Hand-off note" section: the open items, next steps and areas of interest analyze left. The report's body is its `text_download` where it was held as a file (Symposium's `reference/SIZING.md`, "Reading")
 
 Optional inputs may include:
 
@@ -334,7 +398,7 @@ Before any analysis, state the defaults below in a short block and ask the user 
 
 Ask the user explicitly, in this same intake and before any figure or report is made, whether 8 to 12 pages is acceptable for the main report, whether any null results should appear in the main report, and which colors to use for the groups. Do not assume answers; record them in the log. Ask also whether they approve the molecular-network discovery questions ([Molecular-Network Discovery Questions (asked against the question)](#5b-molecular-network-discovery-questions-asked-against-the-question)) as a default alongside the emerging patterns, and whether 3 items per question is right. Tell them that every emerging pattern the scan finds will be evaluated (no cap on the number) and then summarized, and ask only whether any area should be left out. Ask also whether the p-value thresholds above are acceptable, and whether they want to limit to features with MS/MS (recommended). That limit applies to the features a report highlights and to the unannotated features proposed for structure or follow-up; set statistics, tiers and pattern counts are computed over all members whatever the answer. If applicable, ask the user if they want to focus on adjusted or unadjusted data first, or look at both at the same time.
 
-If the user changes a default, update the working file. If the user parks or defers an item, do not raise it again unless the user does.
+If the user changes a default, update the working file. If the user parks or defers an item, record it in the working file's `parked` list, one entry per item, its name in a few words as a plain string, and do not raise it again unless the user does; the closing message names it ([REPORT.md, "The closing message"](REPORT.md#24-the-closing-message)).
 
 ---
 
@@ -474,11 +538,14 @@ The first output of an interpretation is **not a report**. It is a clear summary
 * feature-level and family-level screening using the tiers in [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)  
 * coherent-direction checks within network components and chemical or biological classes  
 * informative unknowns ([Unannotated features are evidence](#22-unannotated-features-are-evidence))  
+* the search for the study's own publications ([Literature Interrogation](#11-literature-interrogation)), before any other literature search; the output names what it found or, where it found none, the searches run
 * targeted literature searches to test the emerging patterns against known biology (cited inline)
 
 **What the output is**
 
 **Evaluate every emerging pattern.** Collect every pattern the scan surfaces (from the feature-level and family-level screening, the coherent-direction checks, the informative unknowns and the filter-loss review). Give each a pattern ID (P1, P2, ...) and run the same evaluation on all of them: the evidence in brief, the evidence tier ([Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)), the biological meaning, a targeted literature check and the competing explanations. Do not drop a pattern because the list is long. Patterns that are weak, redundant or explained by a technical factor stay in the evaluation with that verdict, so the user can see what was considered and why it ranks where it does. Patterns that overlap (for example the same family seen at feature level and at class level) are merged under one ID with the overlap stated. State the total number of patterns evaluated.
+
+**Write the scan's tables as it is made.** At this checkpoint, before the summary is shown, write the evaluation into the run's folder as the two tables the record publishes ([RECORD.md, "Interpret"](RECORD.md#interpret), the row "Pattern scan"), from the scan's own numbers: `patterns.csv`, one row per pattern evaluated, with the columns `pattern_id`, `theme`, `title`, `members` (the number of member features), `lower` and `higher` (how many members are lower or higher in the main contrast), `mean_log2fc`, `tier`, `tag`, `verdict` and `meaning`; and `pattern_members.csv`, columns `pattern_id` and `row_id`, one row per member feature of each pattern. `data_pattern_scan` is built from these two files when the record is published, never from a report or a summary written later. A pattern merged or re-tiered after the checkpoint is changed in both files.
 
 **Then summarize clearly.** Present the result in this order:
 
@@ -1636,7 +1703,7 @@ unless the experimental evidence genuinely supports that conclusion.
 
 # 24A. Response Structure (every response and report)
 
-Every response and report centers biological interpretation. The interpretation is always offered without being asked, and it comes first: a one-to-two-sentence statement of what the finding might mean sits directly under the finding's heading (or at the top of the chat answer), and the supporting detail follows. For each finding or pattern, use this structure, tagging every claim as **Observed**, **Inferred** or **Speculative**:
+Every response and report centers biological interpretation, except the draft stop and the closing message, which follow [REPORT.md](REPORT.md) and carry no report text. The interpretation is always offered without being asked, and it comes first: a one-to-two-sentence statement of what the finding might mean sits directly under the finding's heading (or at the top of the chat answer), and the supporting detail follows. For each finding or pattern, use this structure, tagging every claim as **Observed**, **Inferred** or **Speculative**:
 
 0. **Key interpretation (first line)**: what it might mean, in plain words, with its confidence tag.
 
@@ -1867,7 +1934,7 @@ Examples might include:
 
 # 31\. Final Output
 
-Interpretation ends in **two reports**, drafted as [REPORT.md](REPORT.md) sets out (layout, visual style, numbering, schematics, brevity), shown to the user, and published once the user approves them.
+Interpretation ends in **two reports**, drafted as [REPORT.md](REPORT.md) sets out (layout, visual style, numbering, schematics, brevity), offered to the user by their draft files' paths, and published once the user approves them.
 
 ## 31.0 What interpretation publishes
 
@@ -2128,8 +2195,8 @@ The skill should always follow these rules:
 27. **Pause after the first scan with all emerging patterns evaluated and summarized (summary table and one or two summary figures), not a report. Never cap the number.**  
 28. **Do not restrict interpretation to FDR-passing features; always report raw p alongside q and label tiers.**  
 29. **Treat coherent direction across a family as evidence.**  
-30. **Center every response on biological meaning, causes and consequences, tagged Observed, Inferred or Speculative.**  
-31. **End every response with "Things I need from you."**  
+30. **Center every response on biological meaning, causes and consequences, tagged Observed, Inferred or Speculative** (except the draft stop and the closing message, which follow [REPORT.md](REPORT.md)).  
+31. **End every response with "Things I need from you"**, except the closing message ([REPORT.md](REPORT.md)).  
 32. **Run Intake once, keep the answers in the working file, and do not re-raise parked items.**  
 33. **Show the key figure with every finding discussed in chat.**  
 34. **State biological interpretation and hypotheses without being asked, in chat and in reports, and put them first.**  

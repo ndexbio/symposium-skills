@@ -1,0 +1,13 @@
+{
+  "$schema": "symposium-size-classes/1",
+  "skill": "symposium-curate-data",
+  "rules": [
+    { "topic": "goal",          "property": "*", "class": "other" },
+    { "topic": "pub_*",         "property": "*", "class": "cited" },
+    { "topic": "passages_*",    "property": "*", "class": "cited" },
+    { "topic": "table_*",       "property": "*", "class": "cited" },
+    { "topic": "data_*",        "property": "*", "class": "cited" },
+    { "topic": "arg_*",         "property": "*", "class": "other" },
+    { "topic": "corpus_index",  "property": "*", "class": "cited" }
+  ]
+}

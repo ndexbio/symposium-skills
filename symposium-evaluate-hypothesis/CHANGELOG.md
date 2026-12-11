@@ -8,11 +8,28 @@ frontmatter, as `metadata.version`. The repository's
 
 ## 0.3.0 — 2026-12-02
 
-Needs Symposium Skill 0.4.2, with its `run`, `goal-chooser` and `publishing` commands, a skill's
-own types registered with `publishing start --role-types`, and a goal chooser that lists goals of
-any skill.
+Needs Symposium Skill 0.4.3, with its `run`, `goal-chooser` (with `graph`) and `publishing`
+commands, its goal isolation levels, a skill's own types registered with `publishing start
+--role-types`, a goal chooser that lists goals of any skill, and `publishing start
+--size-classes` with `reference/SIZING.md`.
 
 ### Added
+
+- **Each call site states its goal isolation level**, Symposium's: `hyp_eval.corpus` and
+  `hyp_eval.prior` at Sealed Read, `hyp_eval.output` at Sealed Read and Captured Publish. The
+  skill's own restatements of isolation give way to them; what stays is its method: the agent's
+  recall adds nothing, and no earlier evaluation is read before the claim set is preregistered.
+- **The corpus and the prior evaluation are read by iterating** over the set `goal-chooser graph`
+  gives, in batches, as Symposium sets out for reading an input set, so every source is weighed
+  without the whole corpus in context at once.
+- **The corpus is read with one command**, `goal-chooser graph --call-site hyp_eval.corpus`, which
+  syncs each corpus community and gives the corpus as one set, each artifact tagged with its
+  community; the index is built from it. The earlier evaluation, where one is chosen, is read the
+  same way at `hyp_eval.prior`, once the claim set is accepted; a pointer to one of its artifacts
+  names its community and goal.
+- **The similar-evaluation stop lists earlier evaluations by name and properties only**, and opens
+  none of their work; "Build on it" captures the chosen one at `hyp_eval.prior`. Step 4 syncs and,
+  on resuming, reads only the run's own goal's artifacts.
 
 - **A goal anchors each evaluation.** Each run opens a `ResearchGoal`, by the Lead, holding the
   hypothesis, marked with `skill`, `mode: hyp_eval` and `short_name`, and naming the corpus goals
@@ -26,21 +43,82 @@ any skill.
   literature settles, with its anchors and its settled answer, refuted.
 - **`make test`** runs the skill's offline checks in `tests/test_skill.py`: what `SKILL.md` and
   `reference/` state about the run, the goal chooser's three requests and the record.
+- **What a run publishes is sized.** `reference/size_classes.json` classes each artifact's
+  properties under the rules of Symposium's `reference/SIZING.md`, and `publishing start` is
+  given it with `--size-classes`. What a Ground cites — the claim set, the pointers, the appraised
+  items, the verdict — stays embedded, and one over the embedding policy's review size is
+  refused, to be narrowed; a proposed-tests table or the report's text over its limit is held as
+  a file in the community's `files` collection and cited from a `<part>_download` Content.
+- **The report has a summary** of at most 3 KB, written by the Adjudicator with it
+  (EVAL-REPORT.md, "Its summary") as a file beside the report's artifact file
+  (`<artifact name>.summary.md`), never a property; it becomes the artifact's `text` where the
+  report's text is held as a file, and nothing else of an artifact changes when it is published.
 
 ### Changed
 
+- **RECORD.md says what a run reads while it builds the record**: its input set, the composite
+  graph `goal-chooser graph` gives for the goals the user chose at `hyp_eval.corpus`, and its own goal's
+  artifacts in its run folder; of a record copy, only the files the graph names, never the
+  folder listed or searched, an example's form included.
+- **Rehearsal:** the relay answers in `answers.md`'s own words, from "Every run" and the section
+  for the run's kind with the run's facts filled in and the conversation so far, checked in code
+  and logged as RELAY DRIFT where it strays; approval is read from the answer's words in code, and
+  the relay no longer stops a run; the relay and the analysis agent run with project settings only
+  and no MCP server; the verdict is
+  decided by tier (validity E13; final result E15, E10, E12; the rest interim).
+
+- **The tier is fixed for a study of the claim's own readout** (HYP-EVAL.md, "Tier"): an item
+  that measures the readout the claim names, in its context, comparing with and without the cause,
+  is *establishing*, by experiment or by observation, a cohort, a case-control study or a
+  meta-analysis of them included; *supporting only* is an association with another readout or a
+  proxy, another context, or an assertion without a comparison.
+- **The rehearsal judges what a run produced, not how it was worded or run.** E16 takes the
+  corpus read from the record `goal-chooser graph` leaves in the run's folder, not from command
+  text; E15 counts the relationship claim reached by any item rated establishing, from whatever
+  source the corpus holds, accepts it decided on supporting evidence only, requires each item
+  drawn from a fixture cohort to be rated establishing, and matches the fixture's sources by DOI or
+  PubMed ID; E10 accepts an
+  outcome other than the rule's where the report says rule and judgment disagree and why; E9 reads
+  a pointer's content under the corpus artifact's own property names, finds every passage a Ground
+  quotes from a pointer in its corpus artifact, and reads a corpus link and its code-span name
+  alike; E3 reads only the sentences that answer the earlier-evaluation stop;
+  what cannot be read or fetched is noted, never failed; and the relay names every community it
+  chooses, its yes-or-no answers read by their meaning.
+- **The rehearsal ends a run once the user has told it to stop.** The relay marks an answer that
+  tells the session to stop, and the step ends when the session has replied to it.
+- **A community the run founds gets the admin the user names.** The admin handle is asked
+  together with the community's name, before anything is founded (`SKILL.md`, "The admin handle").
 - **The skill's tests, in `tests/test_skill.py`, read only the skill's own files; the rehearsal's
   checker uses Symposium through its `/symposium` commands** (`goal-chooser response`, `graph`),
   the command named by `SYMPOSIUM`.
-- **The rehearsal runs from one unattended script.** `rehearsal/driver/rehearse.sh`, with no
-  arguments, runs both corpus runs and the three evaluations on new throwaway communities on the
-  local data server, printing each prompt it sends; each stop is relayed from `answers.md` by
-  `answer.py`, a question it does not list marked `UNLISTED`, and each run is read with
-  `check_run.py`. It cleans the previous rehearsal's local files, stops on Ctrl-C with its sessions
-  and their gates, and ends with a summary, PASSED or FAILED, and the judged rows to read. The
-  per-turn prompt files give way to the relay; the evaluations' first prompts take their
-  communities as placeholders. Both skills are installed in the QA folder with their
-  `make deploy-local`.
+- **The rehearsal runs from one unattended script, judged at the skill's milestones.**
+  `rehearsal/driver/rehearse.sh`, with no arguments, deletes every earlier rehearsal's run folders,
+  then runs the known-answer control's corpus run and its evaluation, each to its end (with
+  `--library <community>/<goal>` naming an existing corpus goal, the evaluation alone), each a new
+  goal in a reserved community on the local data server, `rh_hyp_corpus` and `rh_hyp_eval`,
+  founded by the preflight the first time and found after, the short name carrying the
+  rehearsal's name; the evaluation reads the corpus run's own goal, from its `publishing.json`;
+  one rehearsal of curate-data or evaluate-hypothesis runs at a time, under a lock; the run's
+  artifacts are those its goal's graph owns, and E16 checks the corpus was read with
+  `goal-chooser graph` and that every artifact cites only the run's own goal; it prints each
+  prompt it sends; each stop is relayed from
+  `answers.md` by `answer.py`, a question it does not list marked `UNLISTED`. Only four hard stops
+  end it early (`rehearsal/watch.py`): the session's
+  memory, the spend ceiling, a write Symposium reports in a community other than the step's own,
+  and a session hung: no work and no background notice for 30 minutes while not waiting on a
+  background shell command, decided from Claude Code's event stream (2.1.288 or later), the only
+  agent the rehearsal supports; a turn whose result is written, with nothing but a gate running and
+  no wake-up pending, is done, and a session that has not exited 60 seconds later is stopped with
+  what it left running, the gate recognised by Symposium's standard `gate --watch` as the last
+  segment of its command. Claude Code waits for a turn's background work after its reply up to `BACKGROUND_WAIT_CEILING_MS` (30 minutes by default, 10 to 60 allowed, refused by preflight otherwise), passed to it with `--settings`. When each step ends, `check_run.py` judges what the
+  run produced, by meaning, at the skill's milestones; the summary lists every check, PASS, FAIL or
+  NOT REACHED, gives one verdict, and on FAIL an agent's root cause and focused fix for each
+  failure.
+  The evaluations' first prompts take their communities as placeholders, and both skills are
+  installed in the QA folder with their `make deploy-local`.
+- **Every goal-chooser dialog waits on the user.** "Where this stops and asks" lets run through
+  only what lies past the inputs, so `hyp_eval.prior`'s dialog, like each call site's, waits for
+  the user's answer wherever its capture leaves a choice.
 - **The Symposium skill's version is checked.** "Before you start" declares the minimum Symposium
   skill version, `0.4.2`, and runs `/symposium --help --check-min-version` with it; a mismatch is
   passed to the user as a warning, and the run goes on.
@@ -51,8 +129,8 @@ any skill.
   own address.
 
 - **A run reads only its own communities:** the corpus goals' graphs, the eval community and an
-  evaluation built on; never another community's record. `watch.py` stops a session that opens
-  another community's member folder, and `check_run.py` has a row for it.
+  evaluation built on; never another community's record. The rehearsal stops a run that writes
+  in another community.
 
 - **The corpus is research goals of any skill.** The run asks which skill made them —
   `symposium-curate-data` by default, or none to list every research goal — captures them with
@@ -102,6 +180,13 @@ any skill.
 - **The README stays in the repository.** The zip holds what the agent reads: `SKILL.md`,
   `reference/` and the licence. The README is documentation for people, read here before
   installing.
+- **The report file takes the report's full text** from the artifact's `text`, or, where it was
+  held as a file, from `upload/<report>.text_download.md`, checked against its digest, or fetched
+  where it is gone; the "Record entry" then lists the summary as the artifact's `text`.
+- **A corpus artifact's part held as a file is read** as Symposium's SIZING.md, "Reading", sets
+  out.
+- **The rehearsal reads a table or the report embedded or as a file**, and notes the size of
+  each artifact over EMBED_REVIEW without failing on it.
 
 ## 0.2.1 — 2026-11-15
 

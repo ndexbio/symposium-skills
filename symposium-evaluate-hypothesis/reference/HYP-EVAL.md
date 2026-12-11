@@ -10,14 +10,16 @@ reasons for, and a report.
 ## Four rules stand for the whole run
 
 **Evidence comes from the corpus.** What the corpus record embeds — quoted passages, data tables,
-extracted Arguments — is the evidence base. A location that leads outside the data server stays
-unfollowed, and a search of the web or of your own recall adds nothing an Argument may rest on. An
-evaluation is a statement about what this body of evidence supports, and it only means that while
-the body is fixed.
+extracted Arguments — is the evidence base. The corpus is read at Sealed Read, as the skill's call
+sites state it, and beyond what that level allows, the agent's own recall adds nothing here, not
+even labelled: an evaluation is a statement about what this body of evidence supports, and it only
+means that while the body is fixed.
 
-**The corpus is read, and only the corpus.** Sync each corpus community as the user context its
-call site captured, and read the corpus goals' graphs and nothing else there. Everything this run
-publishes, and every Message it sends, goes to the eval community.
+**The corpus is read, and only the corpus**, as `goal-chooser graph` gives it for `hyp_eval.corpus`.
+A part of a corpus artifact held as a file, a `<part>_download` Content, is read as Symposium's
+`reference/SIZING.md`, "Reading", sets out: fetched by its location and checked against its
+digest. Read either form.
+Everything this run publishes, and every Message it sends, goes to the eval community.
 
 **Every submission names its member.** You and your sub-agents publish as the member whose role
 the work belongs to, with `publishing publish --publisher-handle <member>`.
@@ -134,24 +136,25 @@ submission.
 
 ## Read the corpus once
 
-1. For each corpus community, sync as the `user_context` its call site captured.
-2. For each corpus goal, ask Symposium for its graph: `/symposium graph --goal <goal>
-   --user-context <user_context>`. The corpus is the union of those graphs; an artifact outside
-   them is not read.
-3. Take the folder of each corpus copy from Symposium's listing of the user contexts on this
+1. Run `/symposium goal-chooser graph --skill symposium-evaluate-hypothesis --call-site
+   hyp_eval.corpus`. It syncs each corpus community and prints the corpus: every artifact of the
+   corpus goals' graphs, each by its current version, tagged with its community. That set is the
+   corpus; an artifact outside it is not read.
+2. Take the folder of each corpus copy from Symposium's listing of the user contexts on this
    machine. Each accepted artifact is one file there, in the community's canonical form; the
    community's documents define that form, and you read them for it rather than inferring it.
-4. Build **one index** in the run's folder: for each artifact in the corpus, its community and the
+3. Build **one index** in the run's folder from that set, reading it by iterating, as Symposium
+   sets out for reading an input set, so that every source is weighed: for each artifact, its community and the
    corpus goal whose graph holds it, its name, type, title, authors, what each Argument and each
-   data artifact cites, and which artifact supersedes which. Where one supersedes another, the
-   index keeps the superseding one.
-5. Hand sub-agents the index and the paths they own. Nobody scans a copy twice.
+   data artifact cites, and which artifact supersedes which.
+4. Hand sub-agents the index and the paths they own; each reads its part by iterating the same
+   way. Nobody scans a copy twice.
 
 A source the corpus holds as a citation alone, or whose narrative it declares ungroundable, carries
 no evidence. Enter it in the index as a **corpus gap**.
 
-Follow addresses inside the copy to walk from an extracted Argument to the publication it was read
-out of. The corpus's Arguments are a guide to what each source claims and where; what you rest a
+Follow addresses inside the corpus to walk from an extracted Argument to the publication it was
+read out of; an address that leads outside the set is not followed. The corpus's Arguments are a guide to what each source claims and where; what you rest a
 judgment on is the passage or the table they point to.
 
 ## Citing the corpus
@@ -397,9 +400,12 @@ dose–response gradient, or where the plausible biases would have run against w
 
 **Two fixed labels.**
 
-- **Tier** — *establishing*, where the item observes the readout the claim names, in the context
-  the claim names; *supporting only*, where it shows an association, a context, or a reviewer's
-  assertion.
+- **Tier** — *establishing*, where the item measures the readout the claim names, in the context
+  the claim names, comparing with and without the cause (exposed and unexposed), whether by
+  experiment or by observation: a cohort or case-control study of the claim's own readout, or a
+  meta-analysis of such studies, is establishing; *supporting only*, where it shows an association
+  with another readout or a proxy, a context other than the claim's, or a reviewer's assertion
+  without a comparison.
 - **Contrast** — whether the item compares with and without the cause, or observes one condition;
   and whether, in the population it studied, the effect could have been seen at all.
 

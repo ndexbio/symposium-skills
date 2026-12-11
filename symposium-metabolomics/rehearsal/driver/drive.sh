@@ -5,17 +5,19 @@
 # Every turn runs on the model MODEL names (default claude-sonnet-5-5), whatever the user's default is.
 # First turn clears ~/.symposium-metabolomics, leaving its .rehearsal marker, and creates the session;
 # later turns resume it. RUNS is where the runs are kept (default runs/ beside this script).
-# A watcher follows each turn and stops the session at the first tripwire; the reason is in
-# turnNN.abort and turnNN.watch. Each turn's full event stream is kept
+# A watcher follows each turn and stops the session at a hard stop (rehearsal/watch.py: memory,
+# the run's spend, publishing into a community the rehearsal did not create), with its process
+# group and anything running from the run folders or the QA folder; the reason is in
+# turnNN.abort and turnNN.watch. MAX_USD is what is left of the run's budget, as the watcher
+# estimates spend (about half the real figure). Each turn's full event stream is kept
 # in runs/<run-name>/turnNN.jsonl and its final reply in runs/<run-name>/turnNN.reply.md.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 # this folder is rehearsal/driver/ in the skill; the session may not read the repository it sits in
+# (integrity.py checks that it did not)
 skill_repo=${SKILL_REPO:-$(cd "$here/../.." && pwd)}
-repo=$(cd "$skill_repo/.." && pwd)
 qa=${QA:-$HOME/dev/qa-metabolomics}
 run=$1; n=$(printf '%02d' "$2"); prompt=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
-case $run in interpret*) max_minutes=${MAX_MINUTES:-180} ;; *) max_minutes=${MAX_MINUTES:-90} ;; esac
 dir=${RUNS:-$here/runs}/$run; mkdir -p "$dir"
 cd "$qa"
 export PATH="$qa/.venv/bin:$PATH"
@@ -42,26 +44,28 @@ if [ -f "$dir/session-id" ] && pgrep -f "claude -p .*$(cat "$dir/session-id")" >
 fi
 cp "$prompt" "$dir/turn$n.prompt.md"
 model=${MODEL:-claude-sonnet-5-5}
-# the approval to publish is a turn of its own; from it on, publishing is expected
-grep -qi 'approve and publish' "$prompt" && touch "$dir/approved"
-claude -p "$@" --model "$model" --allowedTools Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch NotebookEdit --permission-mode acceptEdits --output-format stream-json --verbose < "$prompt" > "$dir/turn$n.jsonl" 2> "$dir/turn$n.stderr" &
-cpid=$!
-# the watcher stops the session at the first tripwire (rehearsal/watch.py); COMMUNITY names the
-# communities this run may act in, comma-separated; READ_ONLY those it may only read (the
-# library, for interpret into another community; unset when interpret publishes into the library)
-python3 -I "${WATCH:-$skill_repo/rehearsal/watch.py}" \
-  --events "$dir/turn$n.jsonl" --pid "$cpid" --model "$model" --community "${COMMUNITY:?set COMMUNITY}" \
-  --approved "$dir/approved" --read-only "${READ_ONLY:-}" --abort-file "$dir/turn$n.abort" \
-  --forbid "$here,$repo,$HOME/.claude/plans" \
-  --max-usd "${MAX_USD:-10}" --max-minutes "$max_minutes" > "$dir/turn$n.watch" 2>&1 &
+# the approval to publish is a turn of its own; from it on, publishing is expected. The flag is
+# written once, so its time is the first approval's, which the publish-timing check reads
+grep -qi 'approve and publish' "$prompt" && [ ! -e "$dir/approved" ] && touch "$dir/approved"
+# the rehearsal run's session leads a process group of its own, so the watcher can stop it whole
+# BACKGROUND_WAIT_CEILING_MS (rehearse.sh): how long the turn waits for its background work after its
+# reply, passed under the one name Claude Code reads it by
+python3 -c 'import os,sys; os.setpgrp(); os.execvp(sys.argv[1], sys.argv[1:])' \
+  claude -p "$@" --model "$model" --allowedTools Bash Read Write Edit Glob Grep WebSearch WebFetch Skill ToolSearch NotebookEdit --permission-mode acceptEdits --output-format stream-json --verbose --settings "{\"env\":{\"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS\":\"$BACKGROUND_WAIT_CEILING_MS\"}}" < "$prompt" > "$dir/turn$n.jsonl" 2> "$dir/turn$n.stderr" &
+cpid=$!  # also the session's process group
+# what a stop also ends, wherever it runs: the skill's run folders and the QA folder. It is passed
+# in the environment, not on the command line, so the watcher never matches itself.
+sweep_match="$HOME/.symposium-metabolomics/runs/,$qa"
+# the watcher stops the rehearsal run's session at a hard stop, and is the sole idle stop
+# (rehearsal/watch.py); COMMUNITY names the communities this rehearsal created, comma-separated;
+# IDLE_MINUTES is how long the session's stream may be silent before the rehearsal run is hung
+# (no result yet) or its turn ended (result written), with every process it left running
+SWEEP_MATCH=$sweep_match python3 -I "${WATCH:-$skill_repo/rehearsal/watch.py}" \
+  --events "$dir/turn$n.jsonl" --pid "$cpid" --community "${COMMUNITY:?set COMMUNITY}" \
+  --abort-file "$dir/turn$n.abort" --max-usd "${MAX_USD:-10}" --idle-minutes "${IDLE_MINUTES:-30}" \
+  --pgid "$cpid" > "$dir/turn$n.watch" 2>&1 &
 wpid=$!
-# a session that has written its result and then writes nothing for three minutes is held open by
-# a background gate: held.py ends it and stops the gates it started, so the turn closes
-python3 -I "$here/held.py" --events "$dir/turn$n.jsonl" --pid "$cpid" --idle "${HELD_IDLE:-180}" \
-  >> "$dir/turn$n.stderr" 2>&1 &
-hpid=$!
 wait "$cpid" || echo "exit $?" >> "$dir/turn$n.stderr"
-kill "$hpid" 2>/dev/null || true
 wait "$wpid" 2>/dev/null || true
 [ -f "$dir/turn$n.abort" ] && cat "$dir/turn$n.abort" >> "$dir/turn$n.stderr"
 # the run's folder files (run.json, publishing.json, the goal-chooser files, the report PDFs),

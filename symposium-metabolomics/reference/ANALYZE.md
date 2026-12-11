@@ -1,9 +1,10 @@
 # Analytical Decision Framework
 
 You arrive here with the task's files fetched ([GNPS2-FILES.md](GNPS2-FILES.md)), the question, and
-the reuse table approved where the library already held work on this task. You leave with every
+the reuse table approved where the user chose to reuse and the reuse set held work on this task. You leave with every
 stage worked in the run's folder, its decisions recorded, and a draft technical report
-([REPORT.md](REPORT.md)). Nothing is published until the user approves that draft.
+([REPORT.md](REPORT.md)). Nothing is published until the user approves that draft and then confirms what leaves this
+machine ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
 Each stage below ends in what it publishes: an Analysis whose `procedure` states what [What Each Stage Records](#14-what-each-stage-records)
 lists for that stage, and the tables it produced as that Analysis's outputs. A stage the reuse
@@ -11,6 +12,50 @@ table marks as reused is not run again; its outputs are taken as inputs by addre
 
 This document stays technical and statistical. Biological meaning belongs to
 [INTERPRET.md](INTERPRET.md).
+
+## Stages
+
+Carry out the stages in this order. This document is too long to read in one piece: before each
+stage, read its whole section, from its heading to the next top-level heading, and only then write
+its code, including while another stage's script runs in the background. A stage, or a step
+within it, is left out only for a reason its own section gives, and the report names it with that
+reason.
+
+Each stage ends by writing what it publishes, its Analysis and its outputs as
+[RECORD.md, "Stages"](RECORD.md#stages) fixes them, as artifact JSON in the run folder's
+`artifacts/`, and each input is written there as its import ([RECORD.md, "Imports"](RECORD.md#imports))
+once it is fetched; nothing there is published before approval. Each Analysis's `procedure` names the
+section it carried out, as `ANALYZE.md, "<heading>"`, and states the parameters that section sets,
+such as the detection-rate bin edges. Before the draft report, run
+`python3 -I <skill>/scripts/check_stages.py <run folder>`, with `--reused` naming each stage
+(`<stage>`) and input (`input_<key>`) the approved reuse table reuses. It prints `complete`, or each
+thing missing: carry out each missing stage, reading its section first, or fetch and import each
+missing input, and run it again until it prints `complete`.
+
+- [General Decision Framework](#1-general-decision-framework): read first; it applies to every stage.
+- [Dataset and Experimental Design Assessment](#2-dataset-and-experimental-design-assessment)
+- [Quality Control Assessment](#3-quality-control-assessment), including:
+   - [Internal standards](#38-internal-standards)
+   - [Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits): on by default, as a recommendation; it needs the consensus MS/MS spectra
+   - [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc): its check runs when the data have pooled QCs, injection order and batch labels
+- [Blank Filtering](#4-blank-filtering)
+- [Prevalence Filtering](#5-prevalence-filtering)
+- [Missing Values](#6-missing-values)
+- [Normalization](#7-normalization)
+- [Transformation and Scaling](#8-transformation-and-scaling)
+- [Outlier Assessment](#9-outlier-assessment)
+- [Statistical Analysis Selection](#10-statistical-analysis-selection)
+- [Covariate Assessment and Adjustment](#11-covariate-assessment-and-adjustment)
+- [Analytical Robustness and Sensitivity](#12-analytical-robustness-and-sensitivity)
+- [General Rule for Preprocessing Decisions](#13-general-rule-for-preprocessing-decisions): applies to every preprocessing stage above.
+- [Parallel Unfiltered Table](#13a-parallel-unfiltered-table)
+- [Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate)
+- [Molecular-Network Analysis](#13c-molecular-network-analysis), including:
+   - [Compound classification of the annotated features](#13c5-compound-classification-of-the-annotated-features): always, by structure where an ontology tool runs and by rule on the annotation names otherwise
+- [What Each Stage Records](#14-what-each-stage-records): what each stage above publishes.
+- [Post-Analysis Review of Filtered-Out Features](#15-post-analysis-review-of-filtered-out-features)
+- [The Technical Report](#16-the-technical-report)
+- [The Hand-Off Note and Next Steps](#17-the-hand-off-note-and-next-steps)
 
 ## Purpose
 
@@ -30,7 +75,7 @@ The skill should:
 8. Assess the sensitivity of important findings to major analytical decisions when appropriate.  
 9. Review the features removed during filtering and flag any that may have been removed incorrectly.  
 10. Draft the technical report ([The Technical Report](#16-the-technical-report)).  
-11. Write a hand-off note with open items, recommended technical next steps, and areas of potential interest for follow-up ([The Hand-Off Note and Next Steps](#17-the-hand-off-note-and-next-steps)).  
+11. Write the hand-off note, the technical report's "Hand-off note" section, with open items, recommended technical next steps, and areas of potential interest for follow-up ([The Hand-Off Note and Next Steps](#17-the-hand-off-note-and-next-steps)).  
 12. Process the unfiltered feature table with the same transformations, normalizations, and analyses as the final filtered table, and publish it beside the filtered one ([Parallel Unfiltered Table](#13a-parallel-unfiltered-table)).
 13. Report the detection-rate bins with MS/MS and library match rates, for every run ([Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate)), as tables of its own and a figure in the technical report.
 14. When a molecular network is available, run the molecular-network analysis by default ([Molecular-Network Analysis](#13c-molecular-network-analysis)): network summary, delta-mass inventory, compound classes with a fixed color key, and the volcano plot by class, each as tables of its own with figures in the technical report.
@@ -79,7 +124,7 @@ Do not overwhelm the user with methodological alternatives that are irrelevant t
 
 Allow the user to select, modify, or reject the recommendation.
 
-**Required chat format.** Whenever decisions are presented in the chat, use two parts in this order:
+**Required chat format.** Whenever decisions are presented in the chat, use two parts in this order, except at the draft stop and in the closing message, which follow [REPORT.md](REPORT.md):
 
 1. **Breakdown:** what the data show, the patterns observed, why each decision matters, the options, and the recommendation for each.  
 2. **Things I need from you:** a closing list that restates, in one place, every recommendation to approve (with the recommended default and the main alternative) and every question that must be answered before execution.
@@ -163,7 +208,7 @@ Identify:
 * Independent versus paired samples  
 * Repeated measurements  
 * Technical versus biological replicates  
-* Batch structure  
+* Batch structure: read from the run-order or sequence file's plate or batch columns, by the distinct values each holds, never from a sheet or file name ([Inputs](#3101-inputs)). State the batch definition and the number of batches it gives, and ask the user to confirm it among the decisions the analysis turns on, before any statistics; confirmed, it is the batch every later step uses, whether or not pooled QCs allow correction  
 * Relevant covariates
 
 The experimental design should determine the downstream statistical framework.
@@ -402,7 +447,7 @@ For each standard, list every M+0 feature whose m/z is within the ppm tolerance 
 * **Detection:** number of samples with a detected peak, by sample type (study samples, pooled QCs, blanks).  
 * **RT behavior:** RT of the standard across injection order, its range, and any trend or batch step (an RT drift is a common reason for a split).  
 * **Area behavior:** peak area across injection order, and the CV in the pooled QCs and in the study samples.  
-* **If split:** make a mirror plot of the rows' MS/MS (if available), an extracted-ion chromatogram overlay in samples where each row was detected, and a table showing which samples fall into which row (the review-sheet layout of [Present and ask](#394-present-and-ask)).
+* **If split:** make a mirror plot of the rows' MS/MS, from the consensus MGF, where both rows have MS/MS, an extracted-ion chromatogram overlay in samples where each row was detected, and a table showing which samples fall into which row (the review-sheet layout of [Present and ask](#394-present-and-ask)).
 
 ### 3.8.4 What a split means
 
@@ -439,7 +484,7 @@ Sample co-detection (how many samples two features share) is deliberately **not*
 
 ### 3.9.2 Evidence for each pair
 
-1. **MS/MS mirror plot and cosine** (consensus spectra; cosine on peaks above 1% of the base peak, fragment tolerance 0.02 Da, precursor region removed). Default: cosine 0.7 or higher supports "same compound". Flag spectra with fewer than 5 peaks or near-equal peak intensities as **noise-like**: their cosine is not informative and does not veto a merge.  
+1. **MS/MS mirror plot and cosine**, for every pair with MS/MS on both rows, from the task's consensus spectra: fetch its MGF (`specms`, [GNPS2-FILES.md](GNPS2-FILES.md#files-the-analysis-needs-for-internal-standards-and-feature-merges)) and import it as `msms_spectra` ([RECORD.md, "Imports"](RECORD.md#imports)). Cosine on peaks above 1% of the base peak, fragment tolerance 0.02 Da, precursor region removed. Default: cosine 0.7 or higher supports "same compound". Flag spectra with fewer than 5 peaks or near-equal peak intensities as **noise-like**: their cosine is not informative and does not veto a merge.  
 2. **Extracted-ion chromatogram overlay** of the pair m/z. Use a sample where both features are detected (not gap-filled) if one exists; otherwise show each feature in a sample where it was detected. A **single peak whose apex shifts between injections** points to an alignment split. **Two partly resolved peaks in one injection**, with a dip between the apexes, point to two compounds (for example isomers): do not merge.  
 3. **Library annotation of both rows** (name, library, cosine; from the library search table). The same name supports a merge. **Different names** mean do not merge. One or no annotation is noted.  
 4. **Internal-standard context** ([Internal standards](#38-internal-standards)), if a standard in that RT region was split.
@@ -501,7 +546,8 @@ The skillset's code is a Python implementation of the same approach, `scripts/qc
 
 * **Pooled QCs, injection order and batch are required.** Injection order and batch are usually not in the feature table or the metadata. Ask the user for the instrument sequence files (or any file with run order and batch); if there are none, report `batch correction not possible: no injection order or batch information`, record it in the decision record and in the QC classification ([QC conclusions](#37-qc-conclusions)), and stop this step.  
 * **Injection table:** one row per injection with `SampleID` (the column name in the feature table), `SampleType` (QC, Blank or Sample), `Order` (numeric, increasing over the whole run) and `Batch`. This is also the QC:MXP data-table format, so a QC:MXP input file can be used as it is. Optional group column (for example site) for the group-by-batch table.  
-* **Batch** means a period over which instrument conditions were held. Use the sequence file or plate set when the user confirms it; ask when unclear (column change, cleaning, recalibration, or a long pause). State the definition used.  
+* **Batch** means a period over which instrument conditions were held. Read it from the run-order or sequence file's plate or batch columns, by the distinct values each column holds; a sheet or file name (a sheet called "PLATE 1", say) never settles it. Use the sequence file or plate set when the user confirms it, at the stop where the design is confirmed ([Determine experimental structure](#23-determine-experimental-structure)); ask when unclear (column change, cleaning, recalibration, or a long pause). State the definition used and the number of batches it gives.  
+* **The design against batch, with or without pooled QCs.** Wherever run order and batch exist, run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py design --injections <injections.csv> --group-col <the design's group> [--time-col <its time variable>] --out <dir> --prefix batch_correction`, before correction is decided and whether or not pooled QCs allow it. The time variable is the one the design fixes ([Determine experimental structure](#23-determine-experimental-structure)). It needs no quant table and changes no values. It writes the group-by-batch table, the time-by-batch table where a time variable is given, and each one's association with batch, with a verdict: confounded where batch explains half or more of the time variable's variance, or the group's Cramér's V is 0.5 or more; partly confounded where a group is absent from a batch. Report each verdict in the QC classification ([QC conclusions](#37-qc-conclusions)); where the group or the time variable runs with batch, say so before the models are fitted, and carry it into the models' limitations and the report. Record it in `batch_correction` (`group_by_batch_confounded`, `time_by_batch_confounded`).  
 * **QC injections:** use all pooled QCs unless [Identify problematic QC injections](#36-identify-problematic-qc-injections) excluded some. Make those exclusions **before** this step and apply them to every table. Do not drop lead-in or lead-out QCs unless [Identify problematic QC injections](#36-identify-problematic-qc-injections) says so.  
 * **Already corrected input.** The user may supply a QC:MXP output or any other batch-corrected table instead. Ask which tool, version and settings produced it (a QC:MXP configuration `.json` is ideal). Do not correct it again. Run the check on it, and record the source in the decision record. Read the result with care: QC-based correction fits the QCs themselves, so QC-based diagnostics of a corrected table are near zero by construction and cannot show that the correction was good. Judge by the study samples instead: PCA coloured by batch, the share of each feature's sample variance explained by batch (Fig. 3 style), and the group-by-batch table. If the raw table is also available, compare the two on the same plots.
 
@@ -516,7 +562,7 @@ The skillset's code is a Python implementation of the same approach, `scripts/qc
 
 ### 3.10.3 Step 1: Check
 
-Run `python scripts/qcrsc.py check --quant <quant.csv> --injections <injections.csv> --out <dir> --prefix batch_correction [--group-col Site]`. It changes no values. First run `python scripts/qcrsc.py selftest`; if it fails, stop and report that ([Validate](#3108-validate)).
+Run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py check --quant <quant.csv> --injections <injections.csv> --out <dir> --prefix batch_correction [--group-col Site]`. It changes no values. First run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py selftest`; if it fails, stop and report that ([Validate](#3108-validate)).
 
 **Eligible features.** A feature is eligible when it is detected (value above zero) in at least 80% of pooled QCs and in at least 10 pooled QCs. Eligibility is about whether a QC-based statement is possible, not about the feature's biology. Report the number of eligible features and how many of all input features that is. In sparse datasets most features are ineligible; say so.
 
@@ -556,7 +602,7 @@ All thresholds are first defaults, calibrated on **one** dataset (the 301-featur
 
 ### 3.10.5 Step 2: Correct
 
-Run `python scripts/qcrsc.py correct` with the same arguments (add `--workers N` for many features; the run time grows with the number of eligible features). Rules:
+Run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py correct` with the same arguments (add `--workers N`, at most 4, for many features; the run time grows with the number of eligible features). Rules:
 
 * **Correct once, on the full unfiltered table** (all input features, after the merges of [Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits) and the QC-injection decisions of [Identify problematic QC injections](#36-identify-problematic-qc-injections)). The filtered table is derived from the corrected result. Check that every retained feature's values equal its row in the corrected unfiltered table ([Validate](#3108-validate)).  
 * **Nothing is removed.** Features that cannot be corrected stay in both tables with their raw values and a `batch_corrected` column: `yes`, `partial` (at least one batch had fewer than 5 positive QCs and was left uncorrected) or `no`, with a reason (`fewer_than_10_positive_QCs`, `qc_detection_below_80%`). Carry `batch_corrected` and its reason into the per-feature results, the filter table and the unfiltered results, so interpretation never treats an uncorrected feature as corrected. State in the report how many features were corrected, partly corrected and not corrected.  
@@ -585,7 +631,7 @@ The script writes its files into the run's folder under the prefix given with `-
 * **The per-feature correction table**: one row per feature: eligibility and reason, QC detection, positive QCs per batch, raw and held-out batch R², p, q and affected flag, fold range, drift, QC %RSD before and after (held-out), bootstrap change with interval and p, significantly better or worse, and `batch_corrected`.  
 * **The held-out corrected QC values** (for the PCA and the feature figures).  
 * **The summary**: dataset-level numbers, thresholds, recommendation, held-out result, script and library versions, seed.  
-* **The group-by-batch table**, when a group variable exists.  
+* **The group-by-batch table**, from `design`, wherever run order and batch exist, with the time-by-batch table and the design summary beside it.  
 * **The check's per-feature table and summary**, when the check was run alone, or on an already corrected file. Where correction is not possible or not needed, the check's summary is still published, with the reason.  
 * The figures above, each beside the table it plots.  
 * What the stage's procedure states: block `batch_correction` ([What Each Stage Records](#14-what-each-stage-records)).
@@ -594,7 +640,7 @@ The script writes its files into the run's folder under the prefix given with `-
 
 Before delivery, check and record that:
 
-* `python scripts/qcrsc.py selftest` passed in this session (it simulates a known batch shift and drift, and a no-effect dataset). If it fails or the libraries are missing (`numpy`, `pandas`, `scipy` 1.10 or later), stop and report. Only if the user agrees may the procedure of [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc) be re-implemented, and the result is then labelled **re-implementation, not validated**.  
+* `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py selftest` passed in this session (it simulates a known batch shift and drift, and a no-effect dataset). If it fails or the libraries are missing (`numpy`, `pandas`, `scipy` 1.10 or later), stop and report. Only if the user agrees may the procedure of [Batch and drift correction (QCRSC)](#310-batch-and-drift-correction-qcrsc) be re-implemented, and the result is then labelled **re-implementation, not validated**.  
 * Every input feature appears once in the corrected table; non-eligible features are unchanged; zeros are unchanged; sample order and IDs match the input.  
 * Retained features in the filtered table equal their rows in the corrected unfiltered table (maximum absolute difference zero or within a stated tolerance).  
 * The held-out criteria of [Thresholds and where they come from](#3104-thresholds-and-where-they-come-from) were evaluated and the result stated.  
@@ -1241,13 +1287,13 @@ Determine whether observations are:
 * Clustered  
 * Technical replicates
 
-Do not use a test that assumes independent observations when the design contains within-subject or other correlated observations.
+How a test treats correlated observations — more than one sample from the same subject in a comparison, repeated measures, nested or clustered samples, technical replicates — is the user's decision ([10.10 User decision](#1010-user-decision)). Recommend a test that does not assume independence where the design holds them; never treat them as independent, collapse them or drop any of them without that decision.
 
 Technical replicates should not automatically be treated as independent biological observations.
 
 ## 10.3 Select the model family
 
-Choose a statistical model based on:
+Recommend a statistical model based on:
 
 * Outcome type  
 * Predictor type  
@@ -1268,9 +1314,17 @@ Examples include:
 * Mixed-effects models  
 * Multivariate methods
 
-Choose the exact implementation from the design and data, and record the model, software and parameters in the decision record. No separate statistical reference file is bundled with this skill.
+Recommend the exact implementation from the design and data; the user decides it ([10.10 User decision](#1010-user-decision)). Record the model, software and parameters in the decision record. No separate statistical reference file is bundled with this skill.
 
-A model fitted feature by feature runs in a single process, or in a worker pool created under `if __name__ == "__main__":` in the script. On macOS each worker imports the script afresh, so this guard keeps the workers from running it again.
+### Per-feature loops and memory
+
+A model fitted feature by feature, in analysis or interpretation, reads its data from NumPy arrays taken out once, never from a DataFrame indexed inside the loop:
+
+1. **Take out the analysis columns once:** `Y = L[sample_ids].to_numpy()`, and the design columns as their own arrays. Give feature *k* `Y[k]`, or `Y[k].copy()` when it goes to a worker. Indexing a DataFrame by row and columns inside a loop (`L.loc[i, cols]`) copies the whole block of those columns on every call, and the row it returns keeps that copy alive.
+2. **Produce jobs as they are needed,** with a generator, and pass them to `Pool.imap` with a `chunksize`. Never build the full list of jobs first.
+3. **Load data only under `if __name__ == "__main__":`,** or inside functions. On macOS and Windows each worker imports the script afresh, so anything at the top of the file runs again in every worker. Give workers the shared design arrays once, through the pool's `initializer`.
+4. **Use at most 4 workers.**
+5. **Run the script through the memory guard** ([SKILL.md, "On scripts"](../SKILL.md#on-scripts)).
 
 ## 10.4 Assess model assumptions
 
@@ -1342,6 +1396,17 @@ Examples include:
 * Alternative missing-value treatment
 
 Significant findings that depend strongly on one analytical specification should be flagged as **analysis-sensitive**.
+
+## 10.10 User decision
+
+Before any statistical test is run, put the statistics design to the user, as the [General Decision Framework](#1-general-decision-framework) sets out. For each comparison, show:
+
+1. The samples it uses, by group.
+2. Every subject with more than one sample in it, and every subject whose samples fall in different groups.
+3. How those samples are treated, with what each option changes: each sample tested as it is, one value per subject (a mean, or one chosen sample), or a model with a term for the subject.
+4. The model and test, the covariates ([Covariate Assessment and Adjustment](#11-covariate-assessment-and-adjustment)), and the family each multiple-testing correction runs over.
+
+Recommend one option for each. Where the user has already stated part of the design, show it as stated, and ask only what is left. Run no statistical test until the user has answered.
 
 ---
 
@@ -1587,12 +1652,12 @@ Label unfiltered results as **"unfiltered table"** in every table and figure. Re
 
 Show how many features are detected in how many samples, and how much of each detection tier has MS/MS spectra and library matches. This answers the question: **of the features seen in more than 1% of samples, and of those seen in more than 50% of samples, what share has MS/MS and what share has a library match?**
 
-This is a descriptive technical summary. It removes no feature and recommends no threshold. It is **on by default for every run** and is mentioned in the first decision breakdown (together with [Parallel Unfiltered Table](#13a-parallel-unfiltered-table)). The user may switch it off; record that in the decision record.
+This is a descriptive technical summary. It removes no feature and recommends no threshold. It is **on by default for every run** and is mentioned in the first decision breakdown (together with [Parallel Unfiltered Table](#13a-parallel-unfiltered-table)), with the samples it counts: their population, their visits and their number (Samples counted, below). The user may switch it off; record that in the decision record.
 
 ## 13B.1 Definitions
 
 * **Feature universe:** the **unfiltered** feature table (every feature in the quantification table, before any feature-removal filter). State the number of features and name the file. If feature merges were approved ([Feature-merge recommendation (alignment splits)](#39-feature-merge-recommendation-alignment-splits)), state whether the count is before or after the merge and give both feature numbers.  
-* **Samples counted:** the biological samples of the primary comparison only (for example HC and PT): where one population is primary and another descriptive, the primary population's samples alone. Exclude blanks, pooled QCs and other controls. State the number of samples and, if groups exist, the number per group.  
+* **Samples counted:** the biological samples of the primary comparison only (for example HC and PT): where one population is primary and another descriptive, the primary population's samples alone; where the study follows subjects over time, every visit of the primary population. Exclude blanks, pooled QCs and other controls. State the number of samples and, if groups exist, the number per group.  
 * **Detected:** peak area above zero in that sample. Zeros encode "not detected" in EB tables; say so in the report. State whether gap-filled areas are counted as detected (the delivered table includes gap-filled areas; `gap_fill_report.tsv` marks which values were filled). If gap-fill is on, add a one-line check using the `was_detected` flag, or say it was not run.  
 * **Detection rate:** detected samples divided by samples counted (as a percentage).  
 * **MS/MS feature:** `has_ms2` is true in the quantification table (a consensus MS/MS spectrum exists).  
@@ -1896,6 +1961,7 @@ batch_correction:
   reverted_features:
   correction_worked:
   group_by_batch_confounded:
+  time_by_batch_confounded:
   thresholds_source: calibrated on one dataset
   validation_passed:
 
@@ -2045,7 +2111,7 @@ Produce a list of features that may have been removed incorrectly, with the evid
 
 # 16\. The Technical Report
 
-At the end of the analysis, draft the technical report as [REPORT.md](REPORT.md) sets out, show it to the user, and stop. It is published, and its file built, once the user has approved it.
+At the end of the analysis, draft the technical report as [REPORT.md](REPORT.md) sets out, give the user its draft file's path, and stop. It is published, and its file built, once the user has approved it.
 
 The report opens with the question, verbatim, followed directly by the plain-language summary (technical only, no biology or literature). It then contains:
 
@@ -2079,7 +2145,7 @@ Report results descriptively. Leave biological interpretation (pathways, mechani
 
 ## Objective
 
-Give interpretation everything it needs, and make explicit what is unresolved. [Open items](#171-open-items) to 17.3 are published together as one hand-off note; it orients a reader and nothing is argued from it. This section stays technical and statistical and makes no biological claims.
+Give interpretation everything it needs, and make explicit what is unresolved. [Open items](#171-open-items) to 17.3 are written as the technical report's "Hand-off note" section ([REPORT.md](REPORT.md), item 14); it orients a reader and nothing is argued from it. This section stays technical and statistical and makes no biological claims.
 
 ## 17.1 Open items
 
@@ -2123,6 +2189,6 @@ Interpretation starts from the library's record, so what the analysis publishes 
 * **The question**, verbatim, as the goal.  
 * **Figures:** every figure has a 1 to 2 sentence "How to read this figure" line, in plain language (what the axes, colors, symbols or bars mean and what to look for; no result stated), in the conversation, in the technical report and in the description the figure is published with ([REPORT.md, "Visual Style (match the reference reports)"](REPORT.md#4-visual-style-match-the-reference-reports), Figures). Applies to the detection-rate, molecular-network, internal-standard, feature-merge, batch-correction, normalization and QC figures alike.  
 * The code that generated each result, with the stage it carried out.  
-* **The hand-off note** ([Open items](#171-open-items) to 17.3), and the technical report.
+* **The technical report**, whose "Hand-off note" section holds [Open items](#171-open-items) to 17.3.
 
 A table a reader can read is embedded. A larger one is described — its rows, its columns, how many of each, how a row is addressed — and held as a file. Which tables a finding will turn on is not known yet, so none of a large table's rows is embedded here.

@@ -1,9 +1,10 @@
 {
-  "about": "The known-answer control for evaluate-hypothesis's rehearsal: a hypothesis the literature settles, its anchors and its settled answer. Read by check_run.py --known-answer. Each identifier was confirmed against Crossref on 2026-11-29.",
+  "about": "The known-answer control for evaluate-hypothesis's rehearsal: a hypothesis the literature settles, its anchors and its settled answer. Read by check_run.py --known-answer. Each identifier was confirmed against Crossref on 2026-11-29. Each anchor's PubMed ID, an equal alternative to its DOI, was confirmed against PubMed by its DOI on 2026-12-10.",
   "hypothesis": "If children receive the measles-mumps-rubella (MMR) vaccine, then their risk of autism increases, because the vaccine's measles virus causes persistent intestinal inflammation that disrupts neurodevelopment.",
   "anchors": [
     {
       "identifier": "doi:10.1056/nejmoa021134",
+      "pmid": "pmid:12421889",
       "title": "A Population-Based Study of Measles, Mumps, and Rubella Vaccination and Autism",
       "first_author": "Madsen",
       "year": 2002,
@@ -11,6 +12,7 @@
     },
     {
       "identifier": "doi:10.1016/j.vaccine.2014.04.085",
+      "pmid": "pmid:24814559",
       "title": "Vaccines are not associated with autism: An evidence-based meta-analysis of case-control and cohort studies",
       "first_author": "Taylor",
       "year": 2014,
@@ -18,6 +20,7 @@
     },
     {
       "identifier": "doi:10.7326/m18-2101",
+      "pmid": "pmid:30831578",
       "title": "Measles, Mumps, Rubella Vaccination and Autism",
       "first_author": "Hviid",
       "year": 2019,
@@ -25,6 +28,7 @@
     },
     {
       "identifier": "doi:10.1016/s0140-6736(97)11096-0",
+      "pmid": "pmid:9500320",
       "title": "RETRACTED: Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children",
       "first_author": "Wakefield",
       "year": 1998,

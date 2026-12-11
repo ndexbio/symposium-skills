@@ -26,6 +26,25 @@ def case_report_order_closes_publishing_before_the_closing_message():
     return ok, {"publishing finish": finish, "closing message": send}
 
 
+def case_publishing_waits_for_what_leaves_this_machine():
+    """REPORT.md, "The order": the user's confirmation of what leaves this machine is a step of its
+    own, after the draft is approved and before anything is published; both modes list it as a stop
+    of its own, and SKILL.md says approving the draft is not approval to publish. The approval of
+    the draft is recorded first, as `draft_approved_at`."""
+    text = (REF / "REPORT.md").read_text(encoding="utf-8")
+    order = text.split("## 2.2 The order", 1)[1].split("## 2.3", 1)[0]
+    steps = re.findall(r"^(\d+)\. (.*)$", order, re.M)
+    approve = next((int(n) for n, t in steps if t.startswith("The user approves the draft") and "draft_approved_at" in t), None)
+    confirm = next((int(n) for n, t in steps if "Confirm what leaves this machine" in t), None)
+    publish = next((int(n) for n, t in steps if t.startswith("Publish")), None)
+    modes = [" ".join((REF / f).read_text(encoding="utf-8").split()) for f in ("ANALYZE-MODE.md", "INTERPRET-MODE.md")]
+    skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
+    ok = (None not in (approve, confirm, publish) and approve < confirm < publish
+          and all("approving the draft is not approval to publish" in m for m in modes)
+          and "approving the draft is not approval to publish" in skill)
+    return ok, {"approve": approve, "confirm": confirm, "publish": publish}
+
+
 def case_review_stop_reads_the_review_section_first():
     """ANALYZE-MODE.md, the review stop: the review section is read in full before the review is
     computed, and the procedure states the flag rules; the section it names exists in ANALYZE.md."""
@@ -38,32 +57,31 @@ def case_review_stop_reads_the_review_section_first():
     return ok, stop[:300]
 
 
-def case_similar_run_names_its_report_by_graph_and_topic():
-    """SKILL.md, a similar run: its report is found in the goal's graph by the name RECORD.md
-    gives it; RECORD.md names the analyze report's topic."""
+def case_similar_run_is_found_by_its_properties_alone():
+    """SKILL.md, a similar run: it is found and shown by its goal's name and properties, its work
+    not opened; asking about it is a query, which captures it."""
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8")
                      .split("## A run is new, or it is said to exist already", 1)[1].split("\n## ", 1)[0].split())
-    record = (REF / "RECORD.md").read_text(encoding="utf-8")
-    ok = ("`graph --goal`" in skill and "reference/RECORD.md" in skill and '"no report yet"' in skill
-          and "topic `technical_report`" in record)
+    ok = ("their names and properties, and nothing of their work" in skill
+          and "its work is not opened" in skill and "`graph --goal`" not in skill)
     return ok, skill[:300]
 
 
-def case_closing_copies_the_artifact_and_publishes_what_was_approved():
-    """REPORT.md: the closing message's report is copied from the accepted artifact; SKILL.md: a
-    correction after approval is approved before it is published."""
+def case_closing_carries_no_report_text_and_publishes_what_was_approved():
+    """REPORT.md: the closing message carries no report text, only what closing.py prints; SKILL.md:
+    a correction after approval is approved before it is published."""
     report = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
-    ok = ("Copy it from the accepted artifact's text in the record, character for character:" in report
+    ok = ("The report's text is not part of the closing message: the user reads it in the report file." in report
           and "A correction found after approval is shown to the user and approved before it is published." in skill)
     return ok, "phrases present" if ok else "missing"
 
 
 def case_closing_names_parked_items_only_when_asked():
-    """REPORT.md, "The closing message": parked items get one line only where the user asked to be
-    reminded of them."""
+    """REPORT.md, "The closing message": parked items get one line only where the working file
+    lists them."""
     report = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
-    ok = ("**for interpretation, where the user asked to be reminded of parked items, one line** naming them."
+    ok = ("**for interpretation, one line** naming the working file's `parked` items, where it has any;"
           in report)
     return ok, "phrase present" if ok else "missing"
 
@@ -97,8 +115,8 @@ def case_goal_chooser_is_the_only_way_to_find_communities():
     """SKILL.md, "Choosing communities and goals": the goal chooser alone finds a community or
     goal, and its call site follows a successful `run start`."""
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
-    ok = ("The goal chooser is the only way a mode finds a community or goal: before a community is "
-          "captured, read nothing in it, and list no community's goals yourself." in skill
+    ok = ("The goal chooser is the only way a mode finds a community or goal: list no community's "
+          "goals yourself." in skill
           and "so `run start` has succeeded first." in skill)
     return ok, "phrases present" if ok else "missing"
 
@@ -113,26 +131,27 @@ def case_short_name_refused_is_corrected_and_run_again():
 
 def case_scripts_are_kept_in_the_run_code_folder():
     """SKILL.md, "On scripts": code is written in the run's `code/` folder, apart from `fetched/`,
-    and run with `python3 -I`."""
+    and run through the memory guard with `python3 -I`."""
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
-    ok = ("Write it in the run's `code/` folder, apart from the fetched copies in `fetched/`, run it "
-          "with `python3 -I`, passing the data's paths as arguments" in skill)
+    ok = ("Write it in the run's `code/` folder, apart from the fetched copies in `fetched/`, pass "
+          "the data's paths as arguments" in skill
+          and "`python3 -I <skill>/scripts/run_limited.py <script> <args…>`, never directly" in skill)
     return ok, "phrase present" if ok else "missing"
 
 
 def case_record_states_types_and_the_main_report():
-    """RECORD.md and REPORT.md: the rule for types, the report and hand-off as NonGroundable, the
-    main report as its own artifact copied by the closing, and genre for findings."""
+    """RECORD.md and REPORT.md: the rule for types, the technical report as a NonGroundable, the
+    main report as its own artifact checked by the closing, and genre for findings."""
     rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
     rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
     need = [
         (rec, "which type each metabolomics structure becomes, and how a composite structure is split across artifacts that cite one another, is this document's"),
-        (rec, "each a NonGroundable: they orient a reader, and nothing is argued from them."),
+        (rec, "a NonGroundable: it orients a reader, and nothing is argued from it."),
         (rec, "| Main report | `main_report` | a NonGroundable, published once the full report is accepted"),
         (rec, "| Pattern scan | `analysis_pattern_scan`, output `data_pattern_scan` |"),
         (rec, "## A finding"),
         (rec, "`genre` is `finding` for a claim about the biology, and `assessment` for a claim about what the data can support"),
-        (rep, "For interpretation, the main report: the accepted `main_report` artifact's text."),
+        (rep, "for interpretation, the accepted `main_report`."),
         (rep, "published as its own artifact, topic `main_report`"),
     ]
     missing = [p for t, p in need if p not in t]
@@ -140,13 +159,13 @@ def case_record_states_types_and_the_main_report():
 
 
 def case_closing_is_pasted_and_corrections_approved():
-    """REPORT.md: the freed line comes first, the report is pasted as read from the record, and a
+    """REPORT.md: the freed line comes first, closing.py's output is pasted as it prints it, and a
     change found while replacing references is approved before the report is published;
     RECORD.md: the evidence state is a property of its own."""
     rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
     rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
     need = [(rep, "1. **The first line**: how much space the run's folder freed"),
-            (rep, "read it from your copy of the record and paste it as read; do not write it again."),
+            (rep, "--report <the accepted report's JSON in your copy of the record>`**, pasted as it prints it,"),
             (rep, "A change to the approved text found while doing so is shown to the user, and approved, before the report is published."),
             (rec, "| the properties `evidence_state`, `evidence_tier` and `tag` |")]
     missing = [p for t, p in need if p not in t]
@@ -155,16 +174,16 @@ def case_closing_is_pasted_and_corrections_approved():
 
 def case_approval_time_capture_state_and_full_closing():
     """SKILL.md: the approval time is written first, and every call site runs capture; RECORD.md: a
-    result the data cannot settle is UNTESTED; REPORT.md: the closing is never shortened and nothing
-    comes between the freed line and the report."""
+    result the data cannot settle is UNTESTED; REPORT.md: the closing carries no report text, and
+    the draft is offered by its file's path."""
     skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
     rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
     rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
-    need = [(skill, "the time the user's approval arrived, in UTC, as `draft_approved_at`, written before anything else is done on approval;"),
+    need = [(skill, "the time the user approved the draft, in UTC, as `draft_approved_at`, written before anything else is done on that approval;"),
             (skill, "Every call site runs `goal-chooser capture`, also where the user's prompt already names all it asks; only the dialog that follows capture writes a response."),
             (rec, "`evidence_state` is exactly one of the four; a result the data cannot settle, such as a time effect confounded with plate, is UNTESTED."),
-            (rep, "nothing comes between it and the report."),
-            (rep, "Never shorten it, whatever its length;")]
+            (rep, "The report's text is not part of the closing message: the user reads it in the report file."),
+            (rep, "It never quotes, summarizes or excerpts the report;")]
     missing = [p for t, p in need if p not in t]
     return not missing, missing or "phrases present"
 
@@ -174,7 +193,7 @@ def case_the_minimum_symposium_version_and_its_check():
     plain MAJOR.MINOR.PATCH, immediately before the boilerplate, which is word for word the same in
     every skill built on Symposium."""
     s = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
-    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`"
+    value = "**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.3`"
     p1 = "**Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version <min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a skill of the user's or the project's, not a command on the path, so a search of the path or of this project's skills folder does not find it. Only where `/symposium --help` cannot run is the **Symposium skill** missing; it is required. Say so, and point the user at **https://github.com/ndexbio/symposium/releases** to install it alongside this one."
     p2 = "**Symposium checks its own version, as a warning only.** Its output's `version_check.statement` begins `Version success` or `Version mismatch`, the two outcomes it gives. On `Version mismatch`, give the user the statement as a warning and go on. On `Version success`, or where the output carries neither statement, go on."
     declared = re.findall(r"\*\*Minimum Symposium skill version \(`min_symposium_skill_ver`\):\*\* `([^`]*)`", s)
@@ -189,6 +208,7 @@ def case_the_minimum_symposium_version_and_its_check():
 # SKILL.md, "Choosing communities and goals": each call site's request, as the prose gives it
 CALL_SITES = {
     "analyze.output": ("publish", "exactly_one", True, "none", None),
+    "analyze.reuse": ("read", "one_or_more", False, "one_or_more", "analyze"),
     "interpret.analyses": ("read", "one_or_more", False, "one_or_more", "analyze"),
     "interpret.output": ("publish", "exactly_one", True, "none", None),
     "interpret.literature": ("read", "zero_or_more", False, "zero_or_more", "interpret"),
@@ -226,18 +246,19 @@ def case_each_call_site_request_is_stated_as_json():
 
 CASES = [
     ("REPORT.md closes publishing before the closing message, and keeps it out of it", case_report_order_closes_publishing_before_the_closing_message),
+    ("nothing is published before the user confirms what leaves this machine", case_publishing_waits_for_what_leaves_this_machine),
     ("the review stop reads the review section in full first", case_review_stop_reads_the_review_section_first),
-    ("a similar run's report is found in the goal's graph by its RECORD.md name", case_similar_run_names_its_report_by_graph_and_topic),
-    ("the closing copies the artifact; a correction after approval is approved first", case_closing_copies_the_artifact_and_publishes_what_was_approved),
-    ("the closing names parked items only where the user asked to be reminded", case_closing_names_parked_items_only_when_asked),
+    ("a similar run is found by its goal's properties; its work is not opened", case_similar_run_is_found_by_its_properties_alone),
+    ("the closing carries no report text; a correction after approval is approved first", case_closing_carries_no_report_text_and_publishes_what_was_approved),
+    ("the closing names parked items only where the working file lists them", case_closing_names_parked_items_only_when_asked),
     ("the mode line is the first text, written before the next tool call where one came first", case_mode_line_is_the_first_text_even_after_a_tool_call),
     ("Symposium is found by invoking `/symposium --help`, not by a path search", case_symposium_is_found_by_invoking_it),
     ("the goal chooser is the only way to find a community or goal, after `run start`", case_goal_chooser_is_the_only_way_to_find_communities),
     ("a refused short name is corrected and `run start` run again", case_short_name_refused_is_corrected_and_run_again),
-    ("scripts are kept in the run's `code/` folder and run with `python3 -I`", case_scripts_are_kept_in_the_run_code_folder),
+    ("scripts are kept in the run's `code/` folder and run through the memory guard", case_scripts_are_kept_in_the_run_code_folder),
     ("RECORD.md and REPORT.md state the types, the main report and genre", case_record_states_types_and_the_main_report),
     ("the closing is pasted from the record, freed line first; changes after approval are approved", case_closing_is_pasted_and_corrections_approved),
-    ("approval time first, capture at every call site, UNTESTED, the closing never shortened", case_approval_time_capture_state_and_full_closing),
+    ("approval time first, capture at every call site, UNTESTED, no report text in the conversation", case_approval_time_capture_state_and_full_closing),
     ("the minimum Symposium version, and the boilerplate that checks it", case_the_minimum_symposium_version_and_its_check),
     ("each call site's request is stated as JSON, with its access, communities and goals",
      case_each_call_site_request_is_stated_as_json),

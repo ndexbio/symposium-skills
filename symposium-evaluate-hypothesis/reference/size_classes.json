@@ -1,0 +1,19 @@
+{
+  "$schema": "symposium-size-classes/1",
+  "skill": "symposium-evaluate-hypothesis",
+  "rules": [
+    { "topic": "goal",               "property": "*",    "class": "other" },
+    { "topic": "claim_set",          "property": "*",    "class": "cited" },
+    { "topic": "pointer_*",          "property": "*",    "class": "cited" },
+    { "topic": "analysis_appraisal", "property": "*",    "class": "other" },
+    { "topic": "data_appraisal",     "property": "*",    "class": "cited" },
+    { "topic": "claim_*",            "property": "*",    "class": "other" },
+    { "topic": "challenge_*",        "property": "*",    "class": "other" },
+    { "topic": "defect_*",           "property": "*",    "class": "other" },
+    { "topic": "adjudication_*",     "property": "*",    "class": "other" },
+    { "topic": "verdict",            "property": "*",    "class": "cited" },
+    { "topic": "proposed_tests",     "property": "*",    "class": "table" },
+    { "topic": "report",             "property": "text", "class": "narrative" },
+    { "topic": "report",             "property": "*",    "class": "table" }
+  ]
+}

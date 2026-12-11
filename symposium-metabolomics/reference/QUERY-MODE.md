@@ -38,16 +38,19 @@ them.
 
 ## 3. Read only those sources
 
-For each source, have Symposium give the graph of its goals (every goal of that kind in the
-community, where none is named), as [SKILL.md](../SKILL.md), "Finding this skill's work in a
-community", sets out. Read the artifacts in those graphs: their properties, each Analysis's
-`procedure`, the tables they embed, the findings, conjectures and reports. An interpretation's
+The query's call sites run at Sealed Read ([SKILL.md](../SKILL.md), "Finding this skill's work in
+a community"). The sources are the set `/symposium goal-chooser graph --skill
+symposium-metabolomics --call-site query.analyses --call-site query.interpretations` gives, for
+the call sites that captured anything; a community given without goals gives every goal of that
+kind in it. Search that set for the question's terms, as Symposium sets out for reading an input
+set, and read the artifacts that match: their properties, each Analysis's `procedure`, the tables
+they embed, the findings, conjectures and reports. An interpretation's
 graph includes the analysis tables it cites; a question about interpretations alone may draw on
-them, labelled as cited. A table held as a file is fetched into a temporary folder under
-`<user home>/.symposium-metabolomics/` and removed when the answer is given. How a cited artifact
+them, labelled as cited. A table or a report body held as a file — a `<part>_download` Content, as Symposium's
+`reference/SIZING.md`, "Reading", sets out — is fetched into a temporary folder under
+`<user home>/.symposium-metabolomics/` and removed when the answer is given; where a report's body
+was moved, its `text` is its summary. How a cited artifact
 was made is asked of Symposium for that artifact alone, when the question turns on it.
-
-Read nothing else in any community, whatever its name or title suggests.
 
 ## 4. Answer
 
@@ -62,9 +65,8 @@ Read nothing else in any community, whatever its name or title suggests.
 - **Where sources differ** — two interpretations that disagree, an interpretation that corrects
   an analysis's wording, a later report that supersedes an earlier one — give each, and say which
   stands and why.
-- **General knowledge is labelled as general knowledge**, never presented as what the record
-  holds. A source outside the record is not searched for unless the user asks, and is then
-  labelled as outside the record.
+- **Outside the record, nothing is searched for.** A user who wants outside sources asks for
+  them as a new request, not in the middle of a query.
 - **Where the record cannot answer**, say so, and say what would: a new analysis (analyze) or a
   new interpretation (interpret). Offer it; do not start it.
 

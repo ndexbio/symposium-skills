@@ -1,0 +1,32 @@
+{
+  "$schema": "symposium-size-classes/1",
+  "skill": "symposium-metabolomics",
+  "rules": [
+    { "topic": "goal",                  "property": "*",        "class": "other" },
+    { "topic": "input_*",               "property": "*",        "class": "table" },
+    { "topic": "analysis_*",            "property": "*",        "class": "other" },
+    { "topic": "data_qc_standards",     "property": "*",        "class": "table" },
+    { "topic": "data_merges",           "property": "*",        "class": "table" },
+    { "topic": "data_batch",            "property": "*",        "class": "table" },
+    { "topic": "data_processing",       "property": "*",        "class": "table" },
+    { "topic": "data_statistics",       "property": "*",        "class": "table" },
+    { "topic": "data_sensitivity",      "property": "*",        "class": "table" },
+    { "topic": "data_multivariate",     "property": "*",        "class": "table" },
+    { "topic": "data_detection_rate",   "property": "*",        "class": "table" },
+    { "topic": "data_network_classes",  "property": "*",        "class": "table" },
+    { "topic": "data_removed_review",   "property": "*",        "class": "table" },
+    { "topic": "data_followup_*",       "property": "*",        "class": "table" },
+    { "topic": "data_*",                "property": "*",        "class": "cited" },
+    { "topic": "pointer_*",             "property": "*",        "class": "cited" },
+    { "topic": "source_*",              "property": "*",        "class": "cited" },
+    { "topic": "finding_*",             "property": "*",        "class": "other" },
+    { "topic": "conjecture_*",          "property": "text",     "class": "narrative" },
+    { "topic": "conjecture_*",          "property": "*",        "class": "other" },
+    { "topic": "technical_report",      "property": "text",     "class": "narrative" },
+    { "topic": "technical_report",      "property": "*",        "class": "table" },
+    { "topic": "report",                "property": "text",     "class": "narrative" },
+    { "topic": "report",                "property": "*",        "class": "table" },
+    { "topic": "main_report",           "property": "text",     "class": "narrative" },
+    { "topic": "main_report",           "property": "*",        "class": "table" }
+  ]
+}

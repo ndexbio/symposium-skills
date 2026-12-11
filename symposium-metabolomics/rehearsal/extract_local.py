@@ -12,13 +12,24 @@ import argparse
 import csv
 import gzip
 import hashlib
-import io
 import json
 import pathlib
 import re
 import sys
+import unicodedata
 
 csv.field_size_limit(sys.maxsize)
+
+DASHES = re.compile("[\u2010-\u2015\u2212]")
+
+
+def canon(text):
+    """A text's logical form, for comparing two texts by meaning, not by their bytes: Unicode
+    normalised (NFKC), lowercase, every dash a hyphen, `&` as `and`, every run of whitespace one
+    space."""
+    t = DASHES.sub("-", unicodedata.normalize("NFKC", str(text)).lower()).replace("&", " and ")
+    return " ".join(t.split())
+
 
 
 def sha256(path):
@@ -57,8 +68,9 @@ def rows(path):
 
 
 def num(x):
+    """A cell as a number where it is one, thousands separators and spaces aside; else as given."""
     try:
-        v = float(x)
+        v = float(str(x).replace(",", "").strip()) if isinstance(x, str) else float(x)
         return int(v) if v == int(v) and abs(v) < 1e15 else v
     except (TypeError, ValueError):
         return x

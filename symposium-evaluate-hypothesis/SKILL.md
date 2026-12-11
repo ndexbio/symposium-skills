@@ -81,7 +81,7 @@ the run's folder, named for the artifact, and you record it.
 
 ## Before you start
 
-**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`
+**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.3`
 
 **Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version
 <min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a
@@ -95,8 +95,9 @@ begins `Version success` or `Version mismatch`, the two outcomes it gives. On `V
 give the user the statement as a warning and go on. On `Version success`, or where the output
 carries neither statement, go on.
 
-**The Symposium in place has to have the `run`, `goal-chooser` and `publishing` commands, and
-document goals and their graphs.** `/symposium --help` lists its commands, and its own routing of
+**The Symposium in place has to have the `run`, `goal-chooser` (with `graph`) and `publishing`
+commands, with `publishing start --size-classes`, and document goals, their graphs, the goal
+isolation levels and sizing what a run publishes.** `/symposium --help` lists its commands, and its own routing of
 what to read says what it documents. Where either is missing, tell the user to update it from the
 same releases page before going on.
 
@@ -152,14 +153,16 @@ again and run the call site again; that overwrites its two files.
 `{community, goal, skill}`, `skill` being each goal's own `skill` property, or empty where it
 carries none.
 
-**5. What it reads.** Only those goals' graphs. For each community captured, sync as the
-`user_context` the response gives it, then ask Symposium for each goal's graph with `/symposium
-graph --goal <goal> --user-context <user_context>`. The corpus is the union of those graphs, each
-artifact kept with the goal it came from; nothing else in those communities is read. Evidence is
-what those artifacts embed — passages, tables, extracted Arguments. Retraction and correction go on
-an item as the corpus artifact states them.
+**5. What it reads.** `hyp_eval.corpus` runs at **Sealed Read**, a Symposium goal isolation
+level. The corpus is the set `/symposium goal-chooser graph --skill symposium-evaluate-hypothesis
+--call-site hyp_eval.corpus` gives, each artifact tagged with its community, as
+[HYP-EVAL.md](reference/HYP-EVAL.md#read-the-corpus-once) reads it. Evidence is what those
+artifacts embed — passages, tables, extracted Arguments. Retraction and correction go on an item as
+the corpus artifact states them.
 
-A run reads only what its call sites captured: the corpus goals' graphs, the eval community, and the earlier evaluation `hyp_eval.prior` captured, where there is one. It never opens another community's record, its record copy, its member folders or its files, for any purpose: another evaluation seen before the claim set is preregistered would steer it. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from another run's artifacts.
+**No earlier evaluation is read before the claim set is preregistered:** one seen before would
+steer it. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from
+another run's artifacts.
 
 **Several corpus goals:** a claim drawing on more than one corpus says which, and the report lists
 every corpus goal it drew on.
@@ -174,6 +177,11 @@ Where the evaluation is carried out and published, at the call site `hyp_eval.ou
  "new_community": true, "goals_per_community": "none"}
 ```
 
+`hyp_eval.output` runs at **Sealed Read** and **Captured Publish**: the run's artifacts cite its
+own goal's artifacts, and the goals `hyp_eval.corpus` and `hyp_eval.prior` captured, a corpus
+source through a pointer ([RECORD.md](reference/RECORD.md#pointers)), as a link-back copy, even
+where the corpus is in the eval community.
+
 **Capture first.** Run the call site before anything is founded. A community to be created is the
 one the user names in the dialog. Once the response is written, found it with its admin alone; the team's members are invited only after the roster is approved.
 
@@ -187,15 +195,18 @@ the chat is somewhere it may not go.
 `/symposium use`: the sessions this machine holds in that community with the `community-admin`
 role. Use the one there is; where there are several, the user chooses from the list. Record it in
 `run.json`.
+For a community to be created, the admin handle is the user's choice, asked together with the
+community's name, before anything is founded.
 
 ### A similar evaluation stops the run
 
 Once the eval community is captured, list its goals with `/symposium goals --where
-skill=symposium-evaluate-hypothesis --where mode=hyp_eval --user-context <admin context>`. Where
-one evaluates the same hypothesis — the same statement, or one judged to ask the same thing — or
-carries the same short name, say so, show it, and offer three choices as a list:
+skill=symposium-evaluate-hypothesis --where mode=hyp_eval --user-context <admin context>`: their
+names and properties, and nothing of their work. Where one evaluates the same hypothesis — the same
+statement, or one judged to ask the same thing — or carries the same short name, say so, show its
+name, hypothesis, short name and date, and offer three choices as a list:
 
-- **Build on it** — recorded as `prior_evaluation`, as `hyp_eval.prior` records it.
+- **Build on it** — it is captured at `hyp_eval.prior`, and recorded as `prior_evaluation`.
 - **A new run, under a short name of its own** — suggest one; the earlier artifacts stay as they
   are and this run cites none of them.
 - **Stop.**
@@ -217,9 +228,12 @@ the user names none, the response captures no community:
  "communities": "zero_or_one", "new_community": false, "goals_per_community": "zero_or_one"}
 ```
 
-A goal captured here is recorded as `prior_evaluation` (`{community, goal}`). The new evaluation
-cites its artifacts — directly in the same community, by pointer from another — and publishes only
-for its own goal.
+`hyp_eval.prior` runs at **Sealed Read**. A goal captured here is recorded as `prior_evaluation`
+(`{community, goal}`). It is read only once the claim set is accepted, with `/symposium
+goal-chooser graph --skill symposium-evaluate-hypothesis --call-site hyp_eval.prior`, by
+iterating over it, as Symposium sets out for reading an input set. The new
+evaluation cites its artifacts — directly in the same community, by pointer from another — and
+publishes only for its own goal.
 
 ### Start publishing, before any work
 
@@ -227,10 +241,13 @@ As "The flow at a call site" of Symposium's `publishing` commands sets out: the 
 host as the admin, so write `{"hypothesize": ["ClaimSet"]}` to `role_types.json` in the run's
 folder and run `/symposium publishing start --skill symposium-evaluate-hypothesis --community
 <eval community> --goal-name-property short_name --gate-handle <admin> --role-types
-<run folder>/role_types.json`. Where the user says the gate runs elsewhere, pass `--no-gate` in
+<run folder>/role_types.json`, adding `--size-classes <skill>/reference/size_classes.json`,
+`<skill>` being the folder this SKILL.md is in. Where the user says the gate runs elsewhere, pass `--no-gate` in
 place of `--gate-handle`. Where it refuses because the short name is taken, ask the user for
 another and run it again with `--goal-short-name <n>`. This checks the short name and the gate,
-and registers the skill's own type; nothing is published until the roster is approved and the
+registers the skill's own type, and has every artifact sized when published
+([reference/size_classes.json](reference/size_classes.json), under Symposium's
+`reference/SIZING.md`); nothing is published until the roster is approved and the
 team has joined.
 
 ## What the run publishes, and under which names
@@ -292,9 +309,9 @@ Where you cannot say one of them, you have read too little: go back and find wha
 of it is restated here, and where this skill and the community's own documents disagree, **the
 community's documents are right.**
 
-**4. Sync and read the eval record first.** It is append-only. Where it already holds an
-evaluation of another hypothesis, this run's artifacts carry their own short name and stay apart
-from it.
+**4. Sync; on resuming, read only this goal's own artifacts.** The eval record is append-only;
+what this run already published is carried on, not published again. Other evaluations in it are
+not read; this run's artifacts carry their own short name and stay apart from them.
 
 ## Who acts, and the gate
 
@@ -357,7 +374,7 @@ Then four places, each drawn as a review display:
 4. **Corpus coverage**, only where no source in the corpus runs the test that a claim the
    hypothesis stands on needs — continue, revise the claims, or cancel.
 
-Everything else runs through.
+Past the inputs, everything else runs through.
 
 ## On scripts
 

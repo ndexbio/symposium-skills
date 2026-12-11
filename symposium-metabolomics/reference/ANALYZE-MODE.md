@@ -13,7 +13,8 @@ approval, closing — is in [SKILL.md](../SKILL.md); this document holds what is
    found and join it, taking the user through the paths Symposium documents for standing up a
    data server, founding a community and joining it. Then settle with the user where the
    library's gate runs, and run `/symposium publishing start --skill symposium-metabolomics
-   --community <library> --goal-name-property short_name (--gate-handle <h> | --no-gate)`, which
+   --community <library> --goal-name-property short_name (--gate-handle <h> | --no-gate)
+   --size-classes <skill>/reference/size_classes.json`, which
    checks that the goal short name is free there; where it is taken, ask the user for another,
    suggesting one, and run it again with `--goal-short-name <n>`. Check that the run is new ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist already"). The run's goal is
    opened on approval ([SKILL.md](../SKILL.md), "A mode works in its folder, and publishes on
@@ -24,10 +25,23 @@ approval, closing — is in [SKILL.md](../SKILL.md); this document holds what is
 
 Record them in the working file.
 
-## What is already there is reused
+## Reuse, only where the user chooses it
 
-Analyze reads the graphs of the library's `analyze` goals for the same task before it fetches or
-computes anything, and cites what holds:
+Right after the library is captured, before anything is read or fetched, ask **"Reuse existing
+data?"** The answer sets the levels `analyze.output` runs at ([SKILL.md](../SKILL.md), "Finding
+this skill's work in a community"), and is recorded in `run.json` as `reuse`, exactly the string
+`"none"`, `"communities"` or `"goals"` ([SKILL.md](../SKILL.md), "The run, and its working file"); what
+`analyze.reuse` captured stays in its response file:
+
+- **No:** nothing published is reused; the run imports and computes everything for its own goal.
+- **Yes:** ask **"Reuse whole communities, or specific analyses within communities?"**, then
+  capture them at `analyze.reuse`: for whole communities, with `goals_per_community` `"none"`; for
+  specific analyses, with the request [SKILL.md](../SKILL.md) states. What may be reused is the set
+  `/symposium goal-chooser graph --skill symposium-metabolomics --call-site analyze.reuse` gives:
+  the chosen analyses' graphs, or everything in the communities taken whole.
+
+With reuse, analyze reads that set before it fetches or computes anything, by iterating over it,
+as Symposium sets out for reading an input set, and cites what holds:
 
 | Thing | The same when | Then |
 |---|---|---|
@@ -36,7 +50,12 @@ computes anything, and cites what holds:
 | an input the user supplied | the same digest | cite the import; the file is stored once |
 | a stage of the analysis | the same inputs by address, and its recorded procedure makes the decisions this run would make | cite its outputs as this run's inputs |
 
-**The reuse table.** Where the library already holds an analysis of this task, show at intake
+What is reused from a community other than the library enters through a pointer in the library
+([RECORD.md](RECORD.md), "Pointers"), as a link-back copy, which copies the imports and stage
+outputs it cites.
+
+**The reuse table**, built only from that set, never from a scan of the library. Where the set
+holds an analysis of this task, show at intake
 each stage, the artifact already there, whether this run reuses it or redoes it, and why. The
 stages that do not turn on the question — quality control, internal standards, feature merges,
 batch correction, detection rate, the molecular network, compound classes — are reused where
@@ -44,17 +63,19 @@ their decisions still hold. The stages that do — group-aware filtering, the st
 comparison, covariates, sensitivity — are run for this question, taking the reused outputs as
 inputs. The user approves or changes the table before any work starts.
 
-**What this cannot catch.** Two members publishing at one moment can each leave an artifact for
-one thing. Where you find such a pair, cite the earlier, and name the pair in the report.
+**What this cannot catch.** With reuse, two members publishing at one moment can each leave an
+artifact for one thing. Where you find such a pair, cite the earlier, and name the pair in the
+report.
 
 ## Where analyze stops and asks
 
-1. **The reuse table**, where the library already holds an analysis of this task.
+1. **"Reuse existing data?"**, and with yes, whole communities or specific analyses, captured at
+   `analyze.reuse`; then **the reuse table**, where that set holds an analysis of this task.
 2. **Each decision the analysis turns on**, gathered into as few stops as the analysis allows,
    each with a recommendation, the alternatives and what each would change.
 3. **The removed-feature review and the technical follow-ups**
-   ([ANALYZE.md](ANALYZE.md), "Post-Analysis Review of Filtered-Out Features" and "Recommended
-   next steps"): the features flagged as possibly removed in error, and the follow-ups
+   ([ANALYZE.md, "Post-Analysis Review of Filtered-Out Features"](ANALYZE.md#15-post-analysis-review-of-filtered-out-features)
+   and [ANALYZE.md, "Recommended next steps"](ANALYZE.md#172-recommended-next-steps)): the features flagged as possibly removed in error, and the follow-ups
    recommended. Read "Post-Analysis Review of Filtered-Out Features" in full before the review
    is computed. The flagged list holds exactly what its flag rules select, and the review's
    procedure states those rules with their cut-offs. Its summaries, the annotated features
@@ -62,11 +83,17 @@ one thing. Where you find such a pair, cite the earlier, and name the pair in th
    the flagged list. This is a stop of its own, after the analysis and before the draft is written;
    it is never folded into the questions that come with the draft.
 4. **The draft technical report.**
-5. **What leaves this machine**, before publishing.
+5. **What leaves this machine**, before publishing: a stop of its own, after the draft is
+   approved, since approving the draft is not approval to publish
+   ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
 ## Carry out analyze
 
 1. → **[GNPS2-FILES.md](GNPS2-FILES.md)** — find and fetch the task's files.
-2. → **[ANALYZE.md](ANALYZE.md)** — the analysis, stage by stage, each decision put to the user
-   with a recommendation.
-3. → **[REPORT.md](REPORT.md)** — the technical report, and how the mode concludes.
+2. → **[ANALYZE.md, "Stages"](ANALYZE.md#stages)** — the analysis, stage by stage in that list's
+   order, each decision put to the user with a recommendation. Read each stage's whole section
+   before carrying it out, and write its artifacts to the run folder's `artifacts/`.
+3. **Check the analysis is whole**: `python3 -I <skill>/scripts/check_stages.py <run folder>`
+   prints `complete` before the draft report is written
+   ([ANALYZE.md, "Stages"](ANALYZE.md#stages)).
+4. → **[REPORT.md](REPORT.md)** — the technical report, and how the mode concludes.
