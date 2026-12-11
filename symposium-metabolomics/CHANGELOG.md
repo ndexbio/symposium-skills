@@ -5,42 +5,10 @@ is where the version lives: the build stamps it into the zip's name and into the
 frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
-## 0.3.0 — 2026-12-10
-
-Needs Symposium Skill 0.4.3, with `publishing start --size-classes` and `reference/SIZING.md`.
-
-### Added
-
-- **What a run publishes is sized.** `reference/size_classes.json` classes each artifact's
-  properties under the rules of Symposium's `reference/SIZING.md`, and both modes pass it to
-  `publishing start --size-classes`. A stage table or a report's body over its limit is held as a
-  file in the community's `files` collection and cited from a `<part>_download` Content; content
-  a finding grounds on (pointers, sources, interpret's own data) stays embedded, and a pointer
-  that copies a whole large table is refused, to be narrowed to the rows the finding turns on.
-- **Each report and each conjecture carries a `summary`** of at most 3 KB, drafted beside the
-  report as `<draft>_summary.md` and approved with it; it becomes the artifact's `text` where the
-  body is held as a file.
-- **Markdown and PDF** (REPORT.md, "The report file"): each report's Markdown is held on the data
-  server, as its `text_download`, for agents and readers of the record; its PDF stays in the
-  run's folder, for people, built from that Markdown checked against its digest.
-
-### Changed
-
-- **The hand-off note is the technical report's "Hand-off note" section,** no longer an artifact
-  of its own: analyze publishes no `handoff`, and interpret reads the section from the technical
-  report.
-- **The main report points into the full report in plain words**, "full report, section <number>: <title>", and links
-  the full report once, as a whole.
-- **A table a later step links to that publishing held as a file is linked by its file,**
-  `@<artifact>#<table>_download`, from the `moved` list of the publish result.
-- **`check_stages.py` accepts a stage table embedded or held as a file.**
-- **RECORD.md states each artifact's type** where it did not: a stage's outputs and `data_<key>`
-  are Data, `source_<key>` a ScientificPublication, a user's file a Data import citing its stored
-  copy.
-
 ## 0.2.0 — 2026-12-03
 
-Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation levels.
+Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation levels, and
+`publishing start --size-classes` with `reference/SIZING.md`.
 
 ### Added
 
@@ -74,6 +42,18 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   from the run folders or the QA folder (`rehearsal/driver/sweep.py`), and `rehearse.sh` sweeps the
   same after every step. The summary names a memory stop, each process stopped, and each memory
   guard record.
+- **What a run publishes is sized.** `reference/size_classes.json` classes each artifact's
+  properties under the rules of Symposium's `reference/SIZING.md`, and both modes pass it to
+  `publishing start --size-classes`. A stage table or a report's body over its limit is held as a
+  file in the community's `files` collection and cited from a `<part>_download` Content; content
+  a finding grounds on (pointers, sources, interpret's own data) stays embedded, and a pointer
+  that copies a whole large table is refused, to be narrowed to the rows the finding turns on.
+- **Each report and each conjecture carries a `summary`** of at most 3 KB, drafted beside the
+  report as `<draft>_summary.md` and approved with it; it becomes the artifact's `text` where the
+  body is held as a file.
+- **Markdown and PDF** (REPORT.md, "The report file"): each report's Markdown is held on the data
+  server, as its `text_download`, for agents and readers of the record; its PDF stays in the
+  run's folder, for people, built from that Markdown checked against its digest.
 
 ### Changed
 
@@ -210,6 +190,17 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   use Symposium through its `/symposium` commands, as the agent does.
 - **The skill's Python libraries are in `requirements.txt`**, with their pinned versions in
   `requirements.lock.txt`, at the skill's root: `make test` and the rehearsal's QA folder use them.
+- **The hand-off note is the technical report's "Hand-off note" section,** no longer an artifact
+  of its own: analyze publishes no `handoff`, and interpret reads the section from the technical
+  report.
+- **The main report points into the full report in plain words**, "full report, section <number>: <title>", and links
+  the full report once, as a whole.
+- **A table a later step links to that publishing held as a file is linked by its file,**
+  `@<artifact>#<table>_download`, from the `moved` list of the publish result.
+- **`check_stages.py` accepts a stage table embedded or held as a file.**
+- **RECORD.md states each artifact's type** where it did not: a stage's outputs and `data_<key>`
+  are Data, `source_<key>` a ScientificPublication, a user's file a Data import citing its stored
+  copy.
 
 ## 0.1.0 — 2026-11-17
 

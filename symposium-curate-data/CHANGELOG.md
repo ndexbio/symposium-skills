@@ -6,28 +6,11 @@ frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
 
-## 0.4.0 — 2026-12-10
-
-Needs Symposium Skill 0.4.3, with `publishing start --size-classes` and `reference/SIZING.md`.
-
-### Added
-
-- **What a run publishes is sized.** `reference/size_classes.json` classes each artifact's
-  properties under the rules of Symposium's `reference/SIZING.md`, and `publishing start` is
-  given it with `--size-classes`. Everything the skill publishes is content a Ground cites, or an
-  extracted Argument, so nothing is moved to a file: an artifact over the embedding policy's
-  review size is refused when published, to be narrowed to the passages or rows that bear on the
-  hypothesis.
-
-### Changed
-
-- **The rehearsal reads the corpus index's tables embedded or as a file**, and notes each of the
-  run's artifacts over EMBED_REVIEW without failing on it.
-
 ## 0.3.0 — 2026-12-02
 
 Needs Symposium Skill 0.4.3, with its `run`, `goal-chooser` (with `graph`) and `publishing`
-commands and its goal isolation levels.
+commands, its goal isolation levels, and `publishing start --size-classes` with
+`reference/SIZING.md`.
 
 ### Added
 
@@ -58,6 +41,12 @@ commands and its goal isolation levels.
   literature settles, with the sources a curation of it must find.
 - **`make test`** runs the skill's offline checks in `tests/test_skill.py`: what `SKILL.md` and
   `reference/` state about the run, the goal chooser's request, the record, the hop and access.
+- **What a run publishes is sized.** `reference/size_classes.json` classes each artifact's
+  properties under the rules of Symposium's `reference/SIZING.md`, and `publishing start` is
+  given it with `--size-classes`. Everything the skill publishes is content a Ground cites, or an
+  extracted Argument, so nothing is moved to a file: an artifact over the embedding policy's
+  review size is refused when published, to be narrowed to the passages or rows that bear on the
+  hypothesis.
 
 ### Changed
 
@@ -136,6 +125,8 @@ commands and its goal isolation levels.
 - **The README stays in the repository.** The zip holds what the agent reads: `SKILL.md`,
   `reference/` and the licence. The README is documentation for people, read here before
   installing.
+- **The rehearsal reads the corpus index's tables embedded or as a file**, and notes each of the
+  run's artifacts over EMBED_REVIEW without failing on it.
 
 ## 0.2.0 — 2026-11-13
 
