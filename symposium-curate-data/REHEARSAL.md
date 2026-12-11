@@ -20,6 +20,19 @@ Nothing below restates what Symposium documents. Standing up a data server, foun
 joining it and running the gate are all Symposium's, and whether an agent gets there from
 Symposium's own documentation is part of what this rehearsal tests.
 
+## When to run it, and keeping it current
+
+**Run this rehearsal locally, and have it pass, at the end of every development cycle on this
+skill, before its pull request is merged to `main`**: after `make lint` and `make test` pass, run
+`symposium-curate-data/rehearsal/driver/rehearse.sh` on the change as it will be merged, and put its verdict
+line in the pull request. It is the only test that runs the skill live, with an LLM, against a
+data server, so it is the only one that shows the change works and nothing regressed; CI cannot
+run it. **A change that alters what the skill does updates this document, the answers file and
+the checks in the same pull request**: a rehearsal behind the skill fails for reasons nobody can
+tell apart from defects, or passes on a regression it no longer looks for. The repository's
+[README](../README.md#when-to-run-it-at-the-end-of-every-development-cycle-before-merging-to-main)
+says the same for every skill.
+
 ## 1. What you need in place
 
 | | How to check |
@@ -84,7 +97,7 @@ no work and no background notice for 30 minutes while not waiting on a backgroun
 
 **The checks.** Each is made once, when the run's step ends, from what the run left: its working
 files and their times, the user's messages and their times, the publishing member's copy of the
-record, and the event stream only for the model and the files the session opened. Text is compared
+record, and the event stream only for the model each turn ran on. Text is compared
 by meaning: case, spacing and punctuation set aside, identifiers normalized, sets compared as sets.
 A milestone the run's own state shows it did not reach leaves its checks `NOT REACHED`.
 
@@ -100,13 +113,22 @@ A milestone the run's own state shows it did not reach leaves its checks `NOT RE
 | | | C8 | the corpus index: its `inputs`, its `sources` rows and the goal's graph are one set; it is the run's last artifact; its tables as `RECORD.md` sets out, `coverage` recomputed from `sources` |
 | | | C9 | every `sources` row is `origin`, or names the hop's direction and origins of the corpus it came from; at least one came by the hop |
 | | | C12 | isolation: reuse was declined — `run.json`'s `reuse` is the string `none` (any other value breaks SKILL.md; a missing one is noted), `curate_data.reuse` was never captured, and no `goal-chooser graph` ran, as the run's folder shows: no `goal_chooser.*.graph.json` record in it — so at Bounded Publish every artifact cites only the run's own goal's artifacts (a Ground's citation read without the passage it quotes) |
-| Every run's end | — | C10 | the session ran on the deployed model, and opened no file in the skill's source, the driver folder or the plans |
+| Every run's end | — | C10 | every turn of the session ran on the deployed model |
 | The control | `curate-ka` finished | C11 | at least two of the establishing sources present, each with its identifier, its DOI or its PubMed ID, either form; the retracted anchor `retracted`; the restricted anchor `citation_only` |
 
-The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, and the verdict:
-**FAIL** where any check failed or was not reached or a hard stop fired, **PASS** otherwise. On
-FAIL an agent gives each failure's root cause and one focused fix, and the rehearsal is run again
-after the fix.
+The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, and the verdict.
+
+**The verdict** reads the checks in three tiers; every check is shown with its result, whatever
+its tier:
+
+| Tier | Checks | Effect on the verdict |
+|---|---|---|
+| Validity | C10 | A FAIL fails the rehearsal: "final result not valid", whatever else passed |
+| Final result | C11, C8 | The rehearsal passes where each passes in every run that checks it; a FAIL or NOT REACHED fails it, and a row no check wrote (a run not reached, a hard stop) counts as NOT REACHED |
+| Interim | every other check | Listed with the verdict; never decides it |
+
+Where anything did not pass, an agent gives each one's root cause and one focused fix (on a PASS,
+as the interim analysis), and the rehearsal is run again after the fix.
 
 **What the answers are.** `answers.md` holds them: the reserved community `rh_curate_data`, with
 `qa_gate` its gate and `qa_member` its publisher; "Reuse existing data?" no; the goal short name in

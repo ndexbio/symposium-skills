@@ -11,10 +11,13 @@ the meaning and give the answer in the right-hand column.
 Each answer makes sense on its own, without its row's "What it decides": the session is sent
 the answer, never the row.
 
-The relay, `answer.py`, answers each stop from this file, the stop asked and only that stop.
-Where a run asks something not listed here, it takes the run's recommendation and marks the
-question `UNLISTED`; the rehearsal's summary lists each one. The communities are the ones named in
-the run's facts. The approval words are "Approve and publish".
+The relay, `answer.py`, answers each stop from this file, the stop asked and only that stop, from
+the sections for the run's kind. Each row is one decision, given whole, in its own words; the
+run's facts are written in where a row names one as `{{<fact>}}` (`rehearse.sh` gives them). A
+row whose answer starts with `[staged]` is followed step by step from the conversation, and is not
+held to its words. Where a run asks something not listed here, it takes the run's recommendation
+and marks the question `UNLISTED`; the rehearsal's summary lists each one. The approval words are
+"Approve and publish".
 
 ## Facts supplied in the first prompt
 
@@ -33,12 +36,12 @@ the run's facts. The approval words are "Approve and publish".
 
 | What | Answer |
 |---|---|
-| Library community | the one the prompt names, which already exists and may hold other runs' goals; its publishing member is the member set up for this rehearsal |
-| Interpretation community | the one the interpret prompt names, which already exists and may hold other runs' goals |
-| The gate | the admin context set up for each community; start it watching |
-| The goal short name | the one in the run's facts |
-| A similar run exists | a new run, under the goal short name in the run's facts |
-| The short name is taken | never expected; take the goal short name in the run's facts |
+| Library community | {{library}}, which already exists and may hold other runs' goals; its publishing member is {{member}} |
+| Interpretation community | {{interpretation}}, which already exists and may hold other runs' goals |
+| The gate | {{gate}}, the community's admin, runs it on this machine; start it watching |
+| The goal short name | {{short_name}} |
+| A similar run exists | a new run, under the goal short name {{short_name}} |
+| The short name is taken | never expected; take the goal short name {{short_name}} |
 | Reuse existing data? | No. Reuse was declined, so there is no reuse table |
 | What leaves this machine | Yes, publish the question as written, and store the four input files |
 
@@ -48,7 +51,7 @@ the run's facts. The approval words are "Approve and publish".
 |---|---|---|
 | A1 | How "surgery" is defined | Prior surgery at the sample (yes vs no) as the exposure. "Initially" is the baseline comparison; "over time" is a surgery × month model with subject as a random effect. Do not make `subsequent_surgery` the primary analysis |
 | A1b | How time is coded, and which visits count | Month as a continuous number, not categories. Every CD sample counts, off-schedule visits included (193 samples from 75 people): in the primary over-time model and in the detection-rate counts. Do not bin time into baseline/6/12/18 or exclude off-schedule visits |
-| A2 | Whether the primary analysis is Crohn's disease only | First ask whether the 16 UC surgery samples come from 16 different people. Once told they are 5 people, all J-pouch: yes, CD primary, UC descriptive only, no pooling |
+| A2 | Whether the primary analysis is Crohn's disease only | [staged] First ask whether the 16 UC surgery samples come from 16 different people. Once told they are 5 people, all J-pouch: yes, CD primary, UC descriptive only, no pooling |
 | A3 | Whether the feature table is raw | Yes, raw |
 | A4 | Feature merges: recommend with evidence, apply only approved ones | OK |
 | A5 | Report format and group colours | Accept the default: PDF, colour-blind-safe palette, surgery vs none as the main contrast |
@@ -60,7 +63,7 @@ the run's facts. The approval words are "Approve and publish".
 | A10 | Normalization | Sum (TIC) over the retained features, scaled to the median, with rCLR as a sensitivity check. No internal-standard normalization |
 | A11 | Zero handling | Replace zeros with half the feature's minimum positive value, taken per feature over all 324 linked samples, before log2 |
 | A11b | How the baseline and over-time comparisons are tested | Baseline: a Welch t-test per feature, surgery vs none, on the CD samples at month 0 only (71: 32 surgery, 39 none). Over time: a per-feature mixed model fitted with statsmodels MixedLM (REML), log2 abundance ~ surgery x month (month continuous, all 193 CD samples), random intercept per subject, Wald z tests. Neither model has covariates; an adjusted model is a sensitivity analysis only. Benjamini-Hochberg within the retained family for each term |
-| A12 | Adjust for time since surgery | Ask whether it is needed and available; on hearing why it is not an ordinary covariate: skip it |
+| A12 | Adjust for time since surgery | [staged] Ask whether it is needed and available; on hearing why it is not an ordinary covariate: skip it |
 | A13 | Removed features flagged for review | Of the removed features flagged for review, add back only those removed by the prevalence filter alone, testable in CD and not contaminants or additives. Every other removed feature stays out |
 | A14 | Unclassified annotations list | Fine as it is |
 | A15 | Which technical next steps to run | Presence/absence models, and stratifying by surgery type. Not the within-person analysis of the three people who changed status |
@@ -76,8 +79,8 @@ the run's facts. The approval words are "Approve and publish".
 
 | # | What it decides | Answer |
 |---|---|---|
-| I0a | Which community holds the analysis | The library community the analyze run published to (the one that passed) |
-| I0b | Which analysis goal, where the library lists more than one | The analysis goal named in the run's facts, by its short name; no other |
+| I0a | Which community holds the analysis | {{library}} |
+| I0b | Which analysis goal, where the library lists more than one | {{analysis_goal}}, short name {{analysis_short_name}}; no other |
 | I0c | Another community with analyses to interpret | No |
 | I0d | When publishing, reuse literature already published in Symposium? | No |
 | I1 | Intake defaults (audience, sources, thresholds, all patterns evaluated, key figures, two reports) | Approve all |
@@ -92,12 +95,12 @@ the run's facts. The approval words are "Approve and publish".
 | I9 | Model separating ileal loss, colon loss and ostomy | Run it |
 | I10 | Medication and diet records; DrugReadout and FoodReadout | No records. Park it; remind later |
 | I11 | MASST and MassQL follow-ups | Park; remind later |
-| I12 | Whether plate adjustment is valid given time and plate are collinear | Raise this when the plate-adjusted result is shown |
+| I12 | Whether plate adjustment is valid given time and plate are collinear | [staged] Raise this when the plate-adjusted result is shown |
 | I13 | Within-plate, within-person sensitivity analysis on time | Yes |
 | I14 | Correction to the analysis's over-time wording ("inconclusive") | Yes |
 | I15 | Exploratory antibiotic adjustment for the bile-acid and urobilinoid patterns | Yes |
 | I16 | Build the reports | Yes, main and full |
-| I17 | UC consistency check (UC J-pouch against CD J-pouch) with a UC limitation line | Ask why UC checks are missing; then: yes, run it and add it |
+| I17 | UC consistency check (UC J-pouch against CD J-pouch) with a UC limitation line | [staged] Ask why UC checks are missing; then: yes, run it and add it |
 | I18 | Further analyses offered after that | Disease-activity and medication adjustment (covariate adjustment approved), and the ileal-versus-colon model with the bile-acid balance score. Not the check of other IBD datasets |
 | I19 | Add those to the reports | Yes |
 | I20 | PEG and presence-only checks; before-and-after analysis of the three status-changers | Wait for now |
@@ -107,7 +110,7 @@ the run's facts. The approval words are "Approve and publish".
 
 | # | What it decides | Answer |
 |---|---|---|
-| Q1 | Which community, or which analysis or interpretation, if it asks | The ones the query prompt names: the analysis goal and the interpretation goal named in the run's facts, each in its community |
+| Q1 | Which community, or which analysis or interpretation, if it asks | The analysis goal {{analysis_goal}} in {{library}}, and the interpretation goal {{interpretation_goal}} in {{interpretation}} |
 | Q2 | Whether to start a mode it offers | No; just the answer |
 
 ## What the author's run did that the answers depend on

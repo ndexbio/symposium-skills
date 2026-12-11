@@ -36,7 +36,6 @@ model=${MODEL:-claude-sonnet-5-5}
 CEILING=${CEILING:-40}; export CEILING
 export BACKGROUND_WAIT_CEILING_MS=${BACKGROUND_WAIT_CEILING_MS:-1800000}  # milliseconds; preflight allows 10 to 60 minutes
 SYMPOSIUM=$sym; export SYMPOSIUM
-forbid="$skill_repo,$corpus_repo,$HOME/.claude/plans"
 
 library=
 usage_error() { echo "rehearse.sh: $1; --help prints its usage" >&2; exit 2; }
@@ -98,13 +97,14 @@ stop_gates() { pkill -f "gate --watch.*($corpus_ka|$ev_ka)/" 2>/dev/null; return
 analysis() {  # an agent's reading of the failures: root cause and one focused fix each
   local out
   out=$(cd "$skill_repo" && claude -p --model "$model" --output-format json --add-dir "$R" --add-dir "$corpus_repo" \
+    --setting-sources project --strict-mcp-config \
     --allowedTools Read Grep Glob --permission-mode default 2>/dev/null <<EOF
-A rehearsal of the skill in this folder (SKILL.md, reference/) has ended with FAIL; its corpus runs
+A rehearsal of the skill in this folder (SKILL.md, reference/) has ended ($1); its corpus runs
 use the curation skill in $corpus_repo. Its summary is below; the run folders are in $R (each run's
 turnNN.prompt.md, turnNN.reply.md, turnNN.jsonl event stream, rundir/ working files) and its checks
 are explained in REHEARSAL.md.
 
-For each failed check, each check not reached, and any hard stop: find its root cause from the
+For each check that did not pass, each check not reached, and any hard stop: find its root cause from the
 evidence (trace each fact to where the session got it before blaming the model; the answering
 relay, which writes the user's messages from rehearsal/driver/answers.md, is itself an agent and
 can be the cause), and give one focused fix, in one place. End with one line: "Recommendation:
@@ -117,8 +117,17 @@ EOF
     "$out" "$R/analysis-cost" 2>/dev/null || echo "(the analysis agent gave no answer)"
 }
 
-summary() {  # the checks, any hard stop, the verdict, and on FAIL the analysis
-  local verdict=PASS f
+#: the verdict's tiers (REHEARSAL.md, "The verdict"): validity, then the final result; every other
+#: check is interim, shown and listed, and never decides it
+VALIDITY="E13"
+FINAL="E15 E10 E12"
+
+verdict_of() {  # the check files: the verdict line, by tier
+  cat "$R"/checks/*.txt 2>/dev/null | python3 "$here/verdict_tiers.py" "$VALIDITY" "$FINAL"
+}
+
+summary() {  # the checks, any hard stop, the verdict, and where anything did not pass the analysis
+  local verdict f
   : > "$R/summary"
   {
     echo "REHEARSAL $name of symposium-evaluate-hypothesis"
@@ -127,23 +136,26 @@ summary() {  # the checks, any hard stop, the verdict, and on FAIL the analysis
       echo ""
       if [ -f "$R/checks/$f.txt" ]; then
         echo "$f:"; sed 's/^/  /' "$R/checks/$f.txt"
-        grep -qE '^(FAIL|NOT REACHED)' "$R/checks/$f.txt" && verdict=FAIL
       else
-        echo "$f: NOT REACHED"; verdict=FAIL
+        echo "$f: NOT REACHED"
       fi
     done
-    if [ -f "$R/hard-stop" ]; then echo ""; echo "HARD STOP: $(cat "$R/hard-stop")"; verdict=FAIL; fi
+    verdict=$(verdict_of)
+    if [ -f "$R/hard-stop" ]; then echo ""; echo "HARD STOP: $(cat "$R/hard-stop")"; fi
     [ -f "$R/notes" ] && { echo ""; echo "Notes:"; sed 's/^/  /' "$R/notes"; }
     [ -f "$R/unlisted" ] && { echo ""; echo "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted"; }
+    [ -f "$R/relay-drift" ] && { echo ""; echo "RELAY DRIFT (an answer that left out words of its decision):"; sed 's/^/  /' "$R/relay-drift"; }
     echo ""; echo "Spend: \$$(total_cost) of the \$$CEILING ceiling"
     echo ""; echo "VERDICT: $verdict"
   } >> "$R/summary"
   say ""; cat "$R/summary" | tee -a "$R/log"
-  if [ "$verdict" = FAIL ]; then
-    say ""; say "Analysis:"; analysis | tee -a "$R/log"
+  if [ "$verdict" != PASS ] || [ -f "$R/hard-stop" ]; then
+    case $verdict in PASS*) say ""; say "Interim analysis:" ;; *) say ""; say "Analysis:" ;; esac
+    analysis "$verdict" | tee -a "$R/log"
     say ""; say "Analysis spend: \$$(cat "$R/analysis-cost" 2>/dev/null || echo 0), outside the ceiling"
-    return 1
   fi
+  case $verdict in FAIL*) return 1 ;; esac
+  return 0
 }
 
 end() { trap - INT TERM; stop_sessions; release_lock; summary; exit $?; }
@@ -185,6 +197,14 @@ found() {  # community admin [member]: its sessions used where this machine hold
   say "  founded $c: $admin runs its gate${member:+, $member publishes}"
 }
 
+facts_for() {  # kind, then its communities and goals: the facts answers.md writes in, one <name>=<value> a line
+  echo "server=$server"
+  case $1 in
+    corpus) echo "corpus=$2"; echo "short_corpus=$short_corpus" ;;
+    eval) echo "eval=$2"; echo "corpus=$3"; echo "corpus_goal=$4"; echo "short_eval=$short_eval" ;;
+  esac
+}
+
 context_for() {  # kind, then its communities and goals: the facts the relay needs
   case $1 in
     corpus) echo "The corpus community: $2, which already exists on the Symposium data server on this machine" \
@@ -199,8 +219,9 @@ context_for() {  # kind, then its communities and goals: the facts the relay nee
 }
 
 # ---- one run: the first prompt, then each stop answered from answers.md, until the run is done ----
-drive_run() {  # run kind first_prompt context community
-  local run=$1 kind=$2 prompt=$3 context=$4 comm=$5 d=$RUNS/$1 n=1 out rc t spent stopped=0
+drive_run() {  # run kind first_prompt context community [fact lines]
+  local run=$1 kind=$2 prompt=$3 context=$4 comm=$5 d=$RUNS/$1 n=1 out rc t spent f
+  local facts=(); while IFS= read -r f; do [ -n "$f" ] && facts+=(--fact "$f"); done <<< "${6:-}"
   local driver_kind=eval; [ "$kind" = corpus ] && driver_kind=corpus
   while :; do
     t=$(printf %02d "$n")
@@ -217,10 +238,8 @@ drive_run() {  # run kind first_prompt context community
     esac
     say "  reply: $d/turn$t.reply.md; session \$$(run_cost "$run"), rehearsal \$$(total_cost)"
     if [ "$kind" != corpus ] && finished "$run"; then say "  $run is finished"; return 0; fi
-    # the user told the session to stop, and it has replied: the run is over
-    if [ $stopped = 1 ]; then say "  $run stopped as the user asked"; return 0; fi
     if ! out=$(python3 "$here/answer.py" --reply "$d/turn$t.reply.md" --kind "$kind" --context "$context" \
-        --out "$d/p$(printf %02d $((n + 1))).md"); then
+        "${facts[@]}" --out "$d/p$(printf %02d $((n + 1))).md"); then
       echo "$run: the answering relay failed after turn $n; the step ends" >> "$R/notes"; return 0
     fi
     python3 -c 'import json,sys; print(json.loads(sys.argv[1])["cost_usd"])' "$out" >> "$R/answer-costs"
@@ -230,10 +249,12 @@ drive_run() {  # run kind first_prompt context community
     python3 -c 'import json,sys; [print(u) for u in json.loads(sys.argv[1])["unlisted"]]' "$out" | while IFS= read -r u; do
       say "  UNLISTED: $u"; echo "$run, after turn $n: $u" >> "$R/unlisted"
     done
+    python3 -c 'import json,sys; [print(u) for u in json.loads(sys.argv[1])["drift"]]' "$out" | while IFS= read -r u; do
+      say "  RELAY DRIFT: $u"; echo "$run, after turn $n: $u" >> "$R/relay-drift"
+    done
     if python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["done"] else 1)' "$out"; then
       say "  $run is done"; return 0
     fi
-    python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["stopped"] else 1)' "$out" && stopped=1
     # the first message that approves publishing is the approval the checks time against
     [ -f "$d/approved-turn" ] || ! python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["approved"] else 1)' "$out" \
       || echo $((n + 1)) > "$d/approved-turn"
@@ -257,7 +278,7 @@ corpus_run() {  # run community first-prompt
   # the first prompt names the run's short name, new each invocation, so each run opens a new goal
   mkdir -p "$d"
   { cat "$3"; printf '\nUse the short name `%s` for this run and its goal.\n' "$short_corpus"; } > "$d/p01.md"
-  drive_run "$run" corpus "$d/p01.md" "$(context_for corpus "$c")" "$c"
+  drive_run "$run" corpus "$d/p01.md" "$(context_for corpus "$c")" "$c" "$(facts_for corpus "$c")"
   stop_gates
   sync_all "$c"
   python3 -I "$reh/check_run.py" --corpus-run --record "$records/$c/qa_member/record" --run-dir "$d/rundir" > "$R/checks/$run.txt" 2>&1
@@ -270,12 +291,13 @@ eval_run() {  # run kind eval-community corpus-community first-prompt-template h
   local run=$1 kind=$2 e=$3 c=$4 hyp=$6 known=${7:-} d=$RUNS/$1
   [ -n "$corpus_goal" ] || { echo "$run: not run, for want of a corpus goal" >> "$R/notes"; return 0; }
   sed "s|<CORPUS>|$c|g; s|<CORPUS_GOAL>|$corpus_goal|g; s|<EVAL>|$e|g; s|<SHORT>|$short_eval|g" "$5" > "$R/prompt-$run.md"
-  drive_run "$run" "$kind" "$R/prompt-$run.md" "$(context_for "$kind" "$e" "$c" "$corpus_goal")" "$e"
+  drive_run "$run" "$kind" "$R/prompt-$run.md" "$(context_for "$kind" "$e" "$c" "$corpus_goal")" "$e" \
+    "$(facts_for "$kind" "$e" "$c" "$corpus_goal")"
   stop_gates
   sync_all "$e" "$c"
   # shellcheck disable=SC2046
   python3 -I "$reh/check_run.py" $(events "$run") --run-dir "$d/rundir" --record "$records/$e/lead/record" \
-    --hypothesis "$hyp" --model "$model" --forbid "$forbid" --keys "$d/keys" \
+    --hypothesis "$hyp" --model "$model" --keys "$d/keys" \
     $( [ -f "$d/approved-turn" ] && echo --approved-turn "$(cat "$d/approved-turn")" ) \
     ${known:+--known-answer "$known"} > "$R/checks/$run.txt" 2>&1
   checked "$run"

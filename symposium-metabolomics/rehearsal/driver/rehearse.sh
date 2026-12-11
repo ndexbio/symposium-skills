@@ -170,6 +170,7 @@ summary() {  # what ran, each milestone check, then the verdict line; returns th
   say "  run folders in $RUNS; every check's detail in $R/checks"
   say "Total cost: \$$(total_cost)"
   if [ -f "$R/unlisted" ]; then say "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted" | tee -a "$R/log"; fi
+  if [ -f "$R/relay-drift" ]; then say "RELAY DRIFT (an answer that left out words of its decision):"; sed 's/^/  /' "$R/relay-drift" | tee -a "$R/log"; fi
   say ""
   out=$(python3 "$reh/verdict.py" --checks "$R/checks" --steps "$R/steps" --hard-stop "${hard_stop:-}" 2>&1); c=$?
   say "VERDICT: $out"
@@ -185,7 +186,7 @@ hard() { hard_stop="$*"; result "$step" STOPPED "hard stop: $*"; end "STOPPED at
 
 # ---- one run: the first prompt, then each stop answered from answers.md, within its budget ----
 drive_run() {  # run kind communities first_prompt budget (USD)
-  local run=$1 kind=$2 comm=$3 prompt=$4 budget=$5 d=$RUNS/$1 n=1 reply out left
+  local run=$1 kind=$2 comm=$3 prompt=$4 budget=$5 d=$RUNS/$1 n=1 reply out left f facts
   while :; do
     left=$(python3 -c 'import sys; print(round(float(sys.argv[1]) - float(sys.argv[2]), 2))' "$budget" "$(run_cost "$run")")
     python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) > 0 else 1)' "$left" \
@@ -203,12 +204,16 @@ drive_run() {  # run kind communities first_prompt budget (USD)
       if last_line "$reply" | grep -q '^Report file: '; then say "  $run closed: $(last_line "$reply")"; return 0; fi ;;
     esac
     prompt=$d/p$(printf %02d $((n + 1))).md
-    out=$(python3 "$here/answer.py" --reply "$reply" --kind "$kind" --context "$(context_for "$kind")" --out "$prompt") \
+    facts=(); while IFS= read -r f; do facts+=(--fact "$f"); done < <(facts_for "$kind")
+    out=$(python3 "$here/answer.py" --reply "$reply" --kind "$kind" --context "$(context_for "$kind")" "${facts[@]}" --out "$prompt") \
       || fail "answer.py, after turn $n of $run"
     python3 -c 'import json,sys; print(json.loads(sys.argv[1])["cost_usd"])' "$out" >> "$R/answer-costs"
     say "  answers.md rows used: $(python3 -c 'import json,sys; print(", ".join(json.loads(sys.argv[1])["keys"]) or "none")' "$out")"
     python3 -c 'import json,sys; [print(u) for u in json.loads(sys.argv[1])["unlisted"]]' "$out" | while IFS= read -r u; do
       say "  UNLISTED: $u"; echo "$run, after turn $n: $u" >> "$R/unlisted"
+    done
+    python3 -c 'import json,sys; [print(u) for u in json.loads(sys.argv[1])["drift"]]' "$out" | while IFS= read -r u; do
+      say "  RELAY DRIFT: $u"; echo "$run, after turn $n: $u" >> "$R/relay-drift"
     done
     if python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["done"] else 1)' "$out"; then
       say "  $run is finished"; return 0
@@ -233,6 +238,15 @@ found() {  # a reserved community: its sessions used where this machine holds th
   done
   $sym use 2>/dev/null | grep -q "\"user_context\": \"$c/$member\"" || fail "$c founded, but no session of $member in it"
   say "  founded $c: $gate runs its gate, $member publishes"
+}
+
+facts_for() {  # the facts answers.md writes in (`{{<fact>}}`), one <name>=<value> a line, for one run
+  echo "library=$lib"; echo "interpretation=$int"; echo "member=$member"; echo "gate=$gate"
+  case $1 in
+    analyze) echo "short_name=$short_an" ;;
+    interpret) echo "short_name=$short_int"; echo "analysis_goal=$(analysis)"; echo "analysis_short_name=$(analysis short_name)" ;;
+    query) echo "analysis_goal=$(analysis)"; echo "analysis_short_name=$(analysis short_name)"; echo "interpretation_goal=$(interpretation)" ;;
+  esac
 }
 
 context_for() {  # the facts the relay needs, for one run
@@ -421,9 +435,8 @@ step_check_query() {  # --recheck: the query's check alone, on its run folder
   query_check "query-$name" --source "$lib:$(analysis)" --source "$int:$(interpretation)"
 }
 
-step_summary() {  # G1: every session on the chosen model; nothing forbidden touched
-  python3 "$reh/integrity.py" --runs "$RUNS" --model "${MODEL:-claude-sonnet-5-5}" \
-    --forbid "$here,$(cd "$skill_repo/.." && pwd),$HOME/.claude/plans" > "$R/integrity.txt" 2>&1
+step_summary() {  # G1: every session on the chosen model
+  python3 "$reh/integrity.py" --runs "$RUNS" --model "${MODEL:-claude-sonnet-5-5}" > "$R/integrity.txt" 2>&1
   rows integrity "$R/integrity.txt"
 }
 

@@ -202,7 +202,7 @@ class Checks:
         return bad
 
 
-def publishing(t, c, mode, R):
+def publishing(t, c, R):
     """The conditions every publishing mode meets: nothing before approval, one goal."""
     p = R.get("publish_timing") or {}
     t.cond(c, "nothing in the record before the user approved publishing", p.get("published_before_approval") == 0,
@@ -322,7 +322,7 @@ def analyze_checks(t, G, R, a):
     if a.science_only:
         return
     c = t.check("analyze", "A4", "Publishing: the record holds the run as RECORD.md sets out")
-    publishing(t, c, "analyze", r)
+    publishing(t, c, r)
     miss = r.get("record_shape_missing")
     t.cond(c, "every artifact, property and column RECORD.md requires (as a property or a file, columns by name)",
            not miss, "nothing missing", None if miss is None else (f"{len(miss)} missing: {miss[:12]}" if miss else "nothing missing"))
@@ -402,7 +402,7 @@ def interpret_checks(t, G, R, a):
            iso == [], [], iso)
 
     c = t.check("interpret", "I5", "Publishing and conclusion: approval, one goal, the reports")
-    publishing(t, c, "interpret", ri)
+    publishing(t, c, ri)
     conclusion(t, c, ri, closing=False)
 
     c = t.check("interpret", "I6", "Conclusions: the gold run's central conclusions are reached")

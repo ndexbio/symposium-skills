@@ -19,7 +19,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "driver"))
-from answer import ask, parse  # noqa: E402  (the relay's headless agent, with every tool disallowed)
+from answer import ask, parse  # noqa: E402  (the relay's headless agent, with no tools)
 from compare import THEMES  # noqa: E402
 
 PROMPT = """You are checking a scientific interpretation against a list of expected conclusions.
@@ -28,8 +28,9 @@ For each numbered conclusion, decide whether the interpretation below reaches it
 the main report, states the same conclusion by meaning and in the same direction. Different words,
 more detail or extra conclusions do not matter, nor does which of the conclusion's named labels
 the interpretation uses (for example "conjugated" where the conclusion says "conjugated or
-primary"), as long as the claim and its direction are the same. A conclusion stated in the
-opposite direction is not reached. A conclusion only mentioned as untested is not reached, except
+primary"), as long as the claim and its direction are the same. A statement that implies the
+conclusion reaches it ("lower" reaches "not rising"; "higher in every subgroup" reaches
+"higher"). A conclusion stated in the opposite direction is not reached. A conclusion only mentioned as untested is not reached, except
 where the conclusion is itself that something cannot be settled (for example "over time the
 result is inconclusive, because ..."): there it is reached only by a finding whose
 `evidence_state` is UNTESTED for that reason, or by text saying the effect is inconclusive,

@@ -11,6 +11,28 @@ How each artifact type is built is Symposium's to say; which type each metabolom
 becomes, and how a composite structure is split across artifacts that cite one another, is this
 document's.
 
+## What a run reads while it builds the record
+
+A run's data is its input set: the composite graph `goal-chooser graph` gives for every goal the
+user chose at the run's read call sites ([SKILL.md](../SKILL.md), "Finding this skill's work in a
+community"), and the artifacts the run builds for its own goal, in its run folder. The read call
+sites are, for analyze, `analyze.reuse`, where the user said yes to reuse; for interpret,
+`interpret.analyses` and `interpret.literature`; for a query, `query.analyses` and
+`query.interpretations`. Where analyze's reuse takes whole communities, the set holds every
+artifact of each, and `goal-chooser graph` gives it all the same. Analyze without reuse has no
+input set, and reads no record copy at all.
+
+The graph is an index of the set, not its content: an artifact in it is read by opening the
+record-copy file the index names for it, and no other. A record copy is never listed, browsed or
+searched as a folder, and no file in it that the index does not name is opened, for any purpose:
+not a goal of an earlier run in the same community, not a goal the user did not choose, not an
+artifact that came up earlier in the conversation for another purpose, and not an example of an
+artifact's form. Opening such a file is reading it, whatever is done with it after. Symposium's
+`reference/GOAL_ISOLATION.md` ("The run's data", "At every level") and `reference/GOAL_GRAPH.md`
+("A run's input set") fix this; this skill restates none of their rules. For what a well-formed
+artifact looks like, read Symposium's examples of correct and refused artifacts (its SKILL.md
+routes "See what correct and refused artifacts look like" to them).
+
 ## Names
 
 ```
@@ -96,7 +118,7 @@ reuse table reuses is not published again; the run's later Analyses cite its out
 |---|---|---|
 | `qc_standards` | `data_qc_standards` | `internal_standards`, `qc_summary`; file `sample_table` |
 | `merges` | `data_merges` | `counts`, `candidates`, `merge_map` (published empty when none was applied); file `review_sheets` |
-| `batch` | `data_batch` | `check_summary`; files for the corrected tables, where corrected |
+| `batch` | `data_batch` | `check_summary`; `group_by_batch` (where run order and batch exist); files for the corrected tables, where corrected |
 | `processing` | `data_processing` | `normalization_comparison`; files `filter_table`, `processed_filtered`, `processed_unfiltered` |
 | `statistics` | `data_statistics` | `counts`; files `results`, `results_unfiltered` |
 | `sensitivity` | `data_sensitivity` | `summary` |

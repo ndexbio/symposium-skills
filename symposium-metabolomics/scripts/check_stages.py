@@ -51,6 +51,41 @@ def stage_table(record_md: str) -> dict[str, tuple[list[str], list[str]]]:
     return stages
 
 
+#: the condition RECORD.md's "Stages" table writes beside a table the batch stage holds only where
+#: the run has run order and batch, and the batch check's status where it has not (ANALYZE.md,
+#: "Inputs" of the batch correction)
+WHERE_BATCH = "where run order and batch exist"
+NO_BATCH = "no injection order or batch information"
+
+
+def conditional_tables(record_md: str) -> dict[str, set[str]]:
+    """The tables RECORD.md's "Stages" table marks "(where run order and batch exist)": stage ->
+    those tables."""
+    out: dict[str, set[str]] = {}
+    section = record_md.split("### Stages", 1)[1]
+    for line in section.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 3 or not cells[0].startswith("`") or "<" in cells[0]:
+            continue
+        for part in cells[2].split(";"):
+            if WHERE_BATCH in part:
+                out.setdefault(cells[0].strip("`"), set()).update(re.findall(r"`([^`]+)`", part))
+    return out
+
+
+def has_no_batch(data: dict) -> bool:
+    """Whether the batch stage's `check_summary` states the run has no run order or batch: its
+    `status` row says so."""
+    text = data.get("artifact", {}).get("check_summary")
+    if not isinstance(text, str):
+        return False
+    for line in text.splitlines()[1:]:
+        item, _, value = line.partition(",")
+        if item.strip().strip('"').lower() == "status" and NO_BATCH in value.lower():
+            return True
+    return False
+
+
 def always_imports(record_md: str) -> list[str]:
     """RECORD.md's "Imports" table: the keys of the inputs marked *always*."""
     section = record_md.split("### Imports", 1)[1].split("\n### ", 1)[0]
@@ -112,6 +147,7 @@ def run_json_faults(run: Path) -> list[str]:
 def check(run: Path, reused: set[str]) -> list[str]:
     record_md = (REFERENCE / "RECORD.md").read_text(encoding="utf-8")
     stages = stage_table(record_md)
+    conditional = conditional_tables(record_md)
     titles = headings((REFERENCE / "ANALYZE.md").read_text(encoding="utf-8"))
     folder = run / "artifacts"
     if not folder.is_dir():
@@ -146,6 +182,8 @@ def check(run: Path, reused: set[str]) -> list[str]:
             continue
         contents = {o.get("name") for o in data.get("objects", []) if o.get("type") == "Content"}
         for t in tables:
+            if t in conditional.get(stage, ()) and has_no_batch(data):
+                continue  # held only where the run has run order and batch
             if f"{t}_download" in contents:
                 continue  # moved to a file when published
             if t not in data["artifact"]:

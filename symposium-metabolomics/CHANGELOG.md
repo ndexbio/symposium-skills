@@ -59,6 +59,24 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
 
 ### Changed
 
+- **Batch is read from the run-order file's plate or batch columns**, by their distinct values,
+  never from a sheet or file name, and the batch definition is confirmed with the design before
+  any statistics (ANALYZE.md, "Determine experimental structure", "Inputs").
+- **The design against batch is checked with or without pooled QCs**: `qcrsc.py design` writes the
+  group-by-batch and time-by-batch tables and each one's association with batch, wherever run
+  order and batch exist; `group_by_batch` is required in `data_batch` unless the batch check says
+  there is no run order or batch, and `check_stages.py` checks it that way.
+- **The pattern scan's tables are written as the scan is made** (`patterns.csv`,
+  `pattern_members.csv`), and `data_pattern_scan` is built from them, never from a report.
+- **RECORD.md says what a run reads while it builds the record**: its input set, the composite
+  graph `goal-chooser graph` gives for the goals the user chose at its read call sites, and its own goal's
+  artifacts in its run folder; of a record copy, only the files the graph names, never the
+  folder listed or searched, an example's form included.
+- **Rehearsal:** the relay answers in `answers.md`'s own words, from the mode's sections with the
+  run's facts filled in and the conversation so far, checked in code and logged as RELAY DRIFT
+  where it strays; the verdict is decided
+  by tier (validity G1; final result I6, I3, I5; the rest interim); the record's normalization is
+  read from the processing stage's decision record; the judge reads an implied conclusion as reached.
 - **`run.json`'s fields are fixed by name and type** (SKILL.md, "The run, and its working file"):
   `mode`, `task` as `{"id", "host"}`, `question`, and for analyze `reuse`, exactly `"none"`,
   `"communities"` or `"goals"`, what `analyze.reuse` captured staying in its response file.
@@ -170,12 +188,12 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   supports; where the session's latest work is its result, nothing but a gate is running and no
   wake-up is pending, the turn is done, and a session that has not exited by itself 60 seconds
   later is stopped with what it left running, a gate included; the gate is recognised by
-  Symposium's standard `gate --watch` command as the last segment of its command, never watched; whether a session touched
-  the repository or ran on another model is the integrity check, G1 (`rehearsal/integrity.py`). Checks never stop the
+  Symposium's standard `gate --watch` command as the last segment of its command, never watched; whether a session ran on
+  another model is the integrity check, G1 (`rehearsal/integrity.py`). Checks never stop the
   rehearsal; a step whose prerequisite was not produced is NOT REACHED, and every other step runs.
-  It ends with every check's result and one verdict line (`rehearsal/verdict.py`): passed only
-  where every check passed, or failed with the root cause a separate agent sees, to fix first
-  before running it again.
+  It ends with every check's result and one verdict line (`rehearsal/verdict.py`), by tier:
+  failed where G1 fails; else passed where I6, I3 and I5 pass, with the interim checks listed;
+  where anything did not pass, a separate agent names the root cause to fix first.
 - **`make test` makes its own Python environment.** It builds `.venv/` from
   `requirements.lock.txt` on first use, builds it again whenever the lock file changes, and runs
   every test on it; nothing is installed by hand first.

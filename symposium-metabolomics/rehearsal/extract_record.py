@@ -328,25 +328,34 @@ def added_back_count(filter_table):
     return sum(str(r[c]).strip().lower() in ("true", "1", "yes", "y") for r in filter_table)
 
 
-def normalization_statement(procedures):
-    """The normalization the run applied: the procedure paragraph headed NORMALIZATION (as the
-    processing Analysis states it), before any procedure that only mentions a normalization,
-    such as a sensitivity analysis's. A heading on a line of its own is read with the lines
-    under it."""
-    for proc in procedures:
-        lines = [x.strip() for x in re.split(r"\n+", proc or "")]
-        for i, line in enumerate(lines):
-            if re.match(r"\W*normali[sz]ation\b", line, re.I):
-                text = line
-                if len(line.rstrip(":").split()) <= 2:
-                    body = []
-                    for nxt in lines[i + 1:]:
-                        if re.fullmatch(r"[\w ]+:", nxt) or re.match(r"[A-Z_]{4,}[.:]", nxt):
-                            break  # the next heading
-                        body.append(nxt)
-                    text = " ".join([line] + body)
-                return text[:400]
-    return procedures[-1][:400] if procedures else None
+def decision_key(k):
+    """A decision-record key in canonical form: lowercase, letters and digits only, the -ise/-isation
+    spellings read as -ize/-ization."""
+    k = re.sub(r"is(ation|ations|e|ed|es|ing)\b", r"iz\1", str(k or "").lower())
+    return re.sub(r"[^a-z0-9]", "", k)
+
+
+def decision_block(procedure, section):
+    """One block of a stage's decision record, as its Analysis's `procedure` states it (RECORD.md,
+    "Stages": the stage's block of ANALYZE.md, "What Each Stage Records"): {key: value}, keys in
+    canonical form. The block is the line `<section>:` and the indented `<key>: <value>` lines
+    under it, read whatever the case, spelling, indentation or code fence; None where the
+    procedure has no such block."""
+    want, block = decision_key(section), None
+    for line in str(procedure or "").splitlines():
+        if line.strip().startswith("```"):
+            continue
+        m = re.match(r"^(\s*)([A-Za-z][\w -]*?)\s*:\s*(.*?)\s*(#.*)?$", line)
+        if block is None:
+            if m and not m.group(1) and decision_key(m.group(2)) == want and not m.group(3):
+                block = {}
+            continue
+        if not line.strip():
+            continue
+        if not m or not m.group(1):
+            break  # the next block, or prose
+        block[decision_key(m.group(2))] = m.group(3)
+    return block
 
 
 # the accepted names of the per-feature results' columns, used to find the table and to read it:
@@ -710,15 +719,16 @@ def main():
     if cs:
         st = {str(r.get("item")).strip(): str(r.get("value")).strip() for r in cs}.get("status")
         status = st or None
-    for o in ([] if status else lib):
-        if o["artifact"].get("type") in ("Data", "Analysis"):
-            text = json.dumps(o["artifact"]).lower()
-            if "batch" not in text:
-                continue
-            if re.search(r"batch[^.]{0,200}not possible|not possible[^.]{0,200}batch|pooled_qc_available\W+(no|false)", text):
-                status = "not possible"
-    norm = normalization_statement([o["artifact"].get("procedure", "") for o in lib
-                                    if o["artifact"].get("type") == "Analysis" and "normaliz" in words(o)])
+    if not status:
+        # the batch stage's decision record, block `batch_correction`, where `check_summary` is not
+        # there: its values, read as the stage stated them
+        bc = decision_block((by_topic(lib, "analysis_batch") or {}).get("artifact", {}).get("procedure"),
+                            "batch_correction")
+        status = "; ".join(v for v in (bc or {}).values() if v) or None
+    # the normalization applied: the processing stage's decision record, `normalization.method`
+    nb = decision_block((by_topic(lib, "analysis_processing") or {}).get("artifact", {}).get("procedure"),
+                        "normalization")
+    norm = (nb or {}).get("method") or None
     m = (by_topic(lib, "data_merges") or {}).get("artifact", {}).get("merge_map")  # published empty when none was applied
     mmap = list(csv.DictReader(io.StringIO(m))) if isinstance(m, str) else T(["merge"], prop="map")
     has_map = mmap is not None or any("merge" in words(o) and "map" in words(o) for o in lib)

@@ -208,7 +208,7 @@ Identify:
 * Independent versus paired samples  
 * Repeated measurements  
 * Technical versus biological replicates  
-* Batch structure  
+* Batch structure: read from the run-order or sequence file's plate or batch columns, by the distinct values each holds, never from a sheet or file name ([Inputs](#3101-inputs)). State the batch definition and the number of batches it gives, and ask the user to confirm it among the decisions the analysis turns on, before any statistics; confirmed, it is the batch every later step uses, whether or not pooled QCs allow correction  
 * Relevant covariates
 
 The experimental design should determine the downstream statistical framework.
@@ -546,7 +546,8 @@ The skillset's code is a Python implementation of the same approach, `scripts/qc
 
 * **Pooled QCs, injection order and batch are required.** Injection order and batch are usually not in the feature table or the metadata. Ask the user for the instrument sequence files (or any file with run order and batch); if there are none, report `batch correction not possible: no injection order or batch information`, record it in the decision record and in the QC classification ([QC conclusions](#37-qc-conclusions)), and stop this step.  
 * **Injection table:** one row per injection with `SampleID` (the column name in the feature table), `SampleType` (QC, Blank or Sample), `Order` (numeric, increasing over the whole run) and `Batch`. This is also the QC:MXP data-table format, so a QC:MXP input file can be used as it is. Optional group column (for example site) for the group-by-batch table.  
-* **Batch** means a period over which instrument conditions were held. Use the sequence file or plate set when the user confirms it; ask when unclear (column change, cleaning, recalibration, or a long pause). State the definition used.  
+* **Batch** means a period over which instrument conditions were held. Read it from the run-order or sequence file's plate or batch columns, by the distinct values each column holds; a sheet or file name (a sheet called "PLATE 1", say) never settles it. Use the sequence file or plate set when the user confirms it, at the stop where the design is confirmed ([Determine experimental structure](#23-determine-experimental-structure)); ask when unclear (column change, cleaning, recalibration, or a long pause). State the definition used and the number of batches it gives.  
+* **The design against batch, with or without pooled QCs.** Wherever run order and batch exist, run `python3 -I <skill>/scripts/run_limited.py <skill>/scripts/qcrsc.py design --injections <injections.csv> --group-col <the design's group> [--time-col <its time variable>] --out <dir> --prefix batch_correction`, before correction is decided and whether or not pooled QCs allow it. The time variable is the one the design fixes ([Determine experimental structure](#23-determine-experimental-structure)). It needs no quant table and changes no values. It writes the group-by-batch table, the time-by-batch table where a time variable is given, and each one's association with batch, with a verdict: confounded where batch explains half or more of the time variable's variance, or the group's Cramér's V is 0.5 or more; partly confounded where a group is absent from a batch. Report each verdict in the QC classification ([QC conclusions](#37-qc-conclusions)); where the group or the time variable runs with batch, say so before the models are fitted, and carry it into the models' limitations and the report. Record it in `batch_correction` (`group_by_batch_confounded`, `time_by_batch_confounded`).  
 * **QC injections:** use all pooled QCs unless [Identify problematic QC injections](#36-identify-problematic-qc-injections) excluded some. Make those exclusions **before** this step and apply them to every table. Do not drop lead-in or lead-out QCs unless [Identify problematic QC injections](#36-identify-problematic-qc-injections) says so.  
 * **Already corrected input.** The user may supply a QC:MXP output or any other batch-corrected table instead. Ask which tool, version and settings produced it (a QC:MXP configuration `.json` is ideal). Do not correct it again. Run the check on it, and record the source in the decision record. Read the result with care: QC-based correction fits the QCs themselves, so QC-based diagnostics of a corrected table are near zero by construction and cannot show that the correction was good. Judge by the study samples instead: PCA coloured by batch, the share of each feature's sample variance explained by batch (Fig. 3 style), and the group-by-batch table. If the raw table is also available, compare the two on the same plots.
 
@@ -630,7 +631,7 @@ The script writes its files into the run's folder under the prefix given with `-
 * **The per-feature correction table**: one row per feature: eligibility and reason, QC detection, positive QCs per batch, raw and held-out batch R², p, q and affected flag, fold range, drift, QC %RSD before and after (held-out), bootstrap change with interval and p, significantly better or worse, and `batch_corrected`.  
 * **The held-out corrected QC values** (for the PCA and the feature figures).  
 * **The summary**: dataset-level numbers, thresholds, recommendation, held-out result, script and library versions, seed.  
-* **The group-by-batch table**, when a group variable exists.  
+* **The group-by-batch table**, from `design`, wherever run order and batch exist, with the time-by-batch table and the design summary beside it.  
 * **The check's per-feature table and summary**, when the check was run alone, or on an already corrected file. Where correction is not possible or not needed, the check's summary is still published, with the reason.  
 * The figures above, each beside the table it plots.  
 * What the stage's procedure states: block `batch_correction` ([What Each Stage Records](#14-what-each-stage-records)).
@@ -1960,6 +1961,7 @@ batch_correction:
   reverted_features:
   correction_worked:
   group_by_batch_confounded:
+  time_by_batch_confounded:
   thresholds_source: calibrated on one dataset
   validation_passed:
 

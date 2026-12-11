@@ -25,8 +25,10 @@ Running the rehearsal is the most complete way to run this skill: live, on a rea
 question. A headless agent session runs each mode on study MSV000082221 and its GNPS2 Everything
 Bagel task, and each stop it makes is answered, by a relay, as the skill's author answered it. The check
 scripts then compare everything the session published, its run state and its reports with the
-gold run. When every check passes, the skill has no regressions: its analysis, interpretation and
-answers agree with what the gold run established, within the tolerances `REHEARSAL.md` sets.
+gold run. When the rehearsal passes (`REHEARSAL.md`, the verdict: G1 for validity, I6, I3 and I5
+for the final result), the skill has no regressions: its interpretation reaches the gold run's
+conclusions, within the tolerances `REHEARSAL.md` sets; the interim checks show where the steps
+before it departed.
 
 The skill under test is installed only in the QA folder, `~/dev/qa-metabolomics`, never
 machine-wide. Its deploy step creates the QA folder where it is missing and installs there a fresh
@@ -98,9 +100,18 @@ budget; for each check step, how many checks passed, failed and were not found. 
 in `runs/rehearsal/log`.
 
 The relay, `answer.py`, is a separate headless agent with no tools, on the same model as the
-session under test. It is given only the session's last message, `answers.md` and the run's
-communities, answers the stop asked and only that stop, and relays the approval words, "Approve
-and publish", only where `answers.md` approves. It costs a few cents a stop.
+session under test, run with the project's settings only and no MCP server; it stops the run if
+its session reports any tool but EndConversation. It is given the sections of `answers.md` for
+the mode, with the run's facts (communities, gate, goal short names) filled into their
+`{{placeholders}}` before it reads them; the conversation so far, the last three replies whole and
+the earlier ones cut to the part that asks; and the session's last message. It answers the stops
+that message asks and only those: each decision given whole, in `answers.md`'s own words; a row
+marked `[staged]` only at the stop that asks it; an unlisted question with the session's own
+recommendation, or "no preference". It returns each item it answered with the row it used, and
+the code checks that each answer holds that row's words, asks once again where one does not, and
+logs it as RELAY DRIFT where it still does not. Whether the approval words, "Approve and publish",
+are given is decided in code, from the answer, never by the relay's own report. It costs a few
+cents a stop.
 
 ### The steps
 

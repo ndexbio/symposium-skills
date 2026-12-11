@@ -180,6 +180,35 @@ def case_a_missing_run_json_is_named():
     return code == 1 and out.startswith("run.json: not readable JSON"), out
 
 
+def case_the_group_by_batch_table_is_required_where_batch_exists():
+    arts = artifacts()
+    d = arts["data_batch"]
+    del d["artifact"]["group_by_batch"]
+    d["objects"] = [o for o in d["objects"] if o["name"] != "group_by_batch_csv"]
+    code, out = run_check(arts)
+    ok = code == 1 and "data_batch.group_by_batch: the table, as a property" in out
+    return ok and check_stages.conditional_tables(RECORD_MD) == {"batch": {"group_by_batch"}}, out
+
+
+def case_the_group_by_batch_table_is_not_required_without_batch():
+    arts = artifacts()
+    d = arts["data_batch"]
+    del d["artifact"]["group_by_batch"]
+    d["objects"] = [o for o in d["objects"] if o["name"] != "group_by_batch_csv"]
+    d["artifact"]["check_summary"] = ("item,value\nstatus,batch correction not possible: no injection order or "
+                                      "batch information\n")
+    code, out = run_check(arts)
+    return code == 0 and out.strip() == "complete", out
+
+
+CASES += [
+    ("the group-by-batch table is required where run order and batch exist",
+     case_the_group_by_batch_table_is_required_where_batch_exists),
+    ("the group-by-batch table is not required without run order or batch",
+     case_the_group_by_batch_table_is_not_required_without_batch),
+]
+
+
 CASES += [
     ("each reuse answer passes, trimmed and case aside", case_each_reuse_answer_passes_in_canonical_form),
     ("a reuse that is not none, communities or goals is named", case_a_reuse_that_is_not_one_of_the_three_is_named),

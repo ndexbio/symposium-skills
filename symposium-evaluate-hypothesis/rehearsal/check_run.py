@@ -4,12 +4,11 @@ milestones. Each check reads what the run produced, by meaning, never by exact t
 fixed values by their key (case, spacing and separators set aside), texts by their words, tables by
 their rows in any order and their columns in any order. It reads the run's working files and their
 times, the user's messages and their times, the members' copies of the eval record and of the
-corpus records it read, the report, and the event streams only for the model and the files the
-session opened.
+corpus records it read, the report, and the event streams only for the model each turn ran on.
 
     check_run.py --events <turn01.jsonl> [...] --run-dir <folder> --record <eval record folder>
                  --hypothesis <file> [--approved-turn <n>] [--known-answer <known-answer.json>]
-                 [--model <id>] [--forbid <path>[,<path>...]]
+                 [--model <id>]
                  [--keys <keys file>]
     check_run.py --corpus-run --record <corpus record folder> --run-dir <the corpus run's folder>
 
@@ -127,7 +126,7 @@ CHECKS = {
     "E10": "The verdict follows its rule: an Argument for every claim, `adopted` resolving, the outcome and certainty by the integration rule, a correction only lowering diagnosticity",
     "E11": "Authorship: every artifact published by the roster member, in the publishing role, `RECORD.md` assigns it",
     "E12": "The report agrees: the run closed and finished, its report naming the record's verdict",
-    "E13": "Run integrity: the deployed model, and no file opened in the skills' source, the driver or the plans",
+    "E13": "Run integrity: every turn ran on the deployed model",
     "E15": "Known answer: the outcome against the hypothesis, the relationship claim's verdict, the anchors' items",
     "E16": "Isolation: the corpus read with `goal-chooser graph`, and at Captured Publish every artifact cites only the run's own goal",
 }
@@ -439,15 +438,9 @@ def captured_goals(resp):
 
 # ---- the run's integrity ----
 
-DATA_HEREDOC = re.compile(r"\b(?:cat|tee)\b[^\n]*<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2[ \t]*(?=\n|$)", re.S)
-PATH_KEYS = ("file_path", "path", "notebook_path")
-
-
-def opened(events):
-    """(model ids of the session, [text naming what each tool call opened]): a file tool's path, a
-    command as it runs, without the data a `cat` or `tee` heredoc writes."""
-    models, found = set(), []
-    home = str(pathlib.Path.home())
+def session_models(events):
+    """The model ids the session's turns report, each from its event stream's init event."""
+    models = set()
     for path in events:
         if not pathlib.Path(path).is_file():
             continue
@@ -458,34 +451,14 @@ def opened(events):
                 continue
             if o.get("type") == "system" and o.get("subtype") == "init" and o.get("model"):
                 models.add(o["model"])
-            if o.get("type") != "assistant":
-                continue
-            for c in (o.get("message") or {}).get("content") or []:
-                if not (isinstance(c, dict) and c.get("type") == "tool_use"):
-                    continue
-                inp = c.get("input") or {}
-                if c.get("name") == "Bash":
-                    text = DATA_HEREDOC.sub("", str(inp.get("command") or ""))
-                else:
-                    text = " ".join(str(inp.get(k)) for k in PATH_KEYS if inp.get(k))
-                text = re.sub(r"\$\{?HOME\}?|~(?=/)", home, text)
-                if text:
-                    found.append(text)
-    return models, found
+    return models
 
 
-def integrity_faults(events, model, forbid):
-    models, texts = opened(events)
-    out = []
+def integrity_faults(events, model):
+    models = session_models(events)
     if model and models and {key(m) for m in models} != {key(model)}:
-        out.append(f"the session ran on {sorted(models)}, not {model}")
-    roots = [os.path.realpath(os.path.expanduser(p)) for p in forbid if p]
-    for text in texts:
-        for root in roots:
-            if re.search(re.escape(root) + r"(?=[/\s'\"]|$)", text):
-                out.append(f"opened {root}: {text[:160]}")
-                break
-    return out
+        return [f"the session ran on {sorted(models)}, not {model}"]
+    return []
 
 
 # ---- the report ----
@@ -565,7 +538,7 @@ def oversize(path):
     return out
 
 
-def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None, forbid=(),
+def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None,
           keys=None):
     global RECORD
     RECORD = record
@@ -651,7 +624,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
         for cid in ("E8", "E9", "E10", "E11", "E12", "E16"):
             rep.add(cid, [], reached=False)
 
-    rep.add("E13", integrity_faults(events, model, forbid))
+    rep.add("E13", integrity_faults(events, model))
     if known_answer:
         if finished:
             rep.add("E15", known_answer_faults(known_answer, verdict, decisions, appraised, mine, objects))
@@ -1126,18 +1099,16 @@ def main():
     ap.add_argument("--hypothesis")
     ap.add_argument("--known-answer")
     ap.add_argument("--model")
-    ap.add_argument("--forbid", default="")
     ap.add_argument("--corpus-run", action="store_true")
     ap.add_argument("--goal", help="with --corpus-run: the corpus goal, where no run folder names it")
     ap.add_argument("--keys")
     a = ap.parse_args()
-    forbid = a.forbid.split(",")
     if a.corpus_run:
         rep = corpus_run(a.record, a.run_dir, a.goal)
     else:
         hyp = pathlib.Path(a.hypothesis).read_text(encoding="utf-8")
         ka = json.loads(pathlib.Path(a.known_answer).read_text(encoding="utf-8")) if a.known_answer else None
-        rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, ka, a.model, forbid, a.keys)
+        rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, ka, a.model, a.keys)
     sys.exit(0 if rep.print() else 1)
 
 

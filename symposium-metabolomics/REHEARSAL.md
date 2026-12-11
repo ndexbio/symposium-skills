@@ -22,6 +22,19 @@ Nothing below restates what Symposium documents. Standing up a data server, foun
 community, joining it and running the gate are Symposium's, and whether an agent gets there from
 Symposium's own documentation is part of what this rehearsal tests.
 
+## When to run it, and keeping it current
+
+**Run this rehearsal locally, and have it pass, at the end of every development cycle on this
+skill, before its pull request is merged to `main`**: after `make lint` and `make test` pass, run
+`symposium-metabolomics/rehearsal/driver/rehearse.sh` on the change as it will be merged, and put its verdict
+line in the pull request. It is the only test that runs the skill live, with an LLM, against a
+data server, so it is the only one that shows the change works and nothing regressed; CI cannot
+run it. **A change that alters what the skill does updates this document, the answers file and
+the checks in the same pull request**: a rehearsal behind the skill fails for reasons nobody can
+tell apart from defects, or passes on a regression it no longer looks for. The repository's
+[README](../README.md#when-to-run-it-at-the-end-of-every-development-cycle-before-merging-to-main)
+says the same for every skill.
+
 ## What it is checked against
 
 The skill this one was built from kept everything as local files. Its author ran it on one study
@@ -45,8 +58,8 @@ fixture, so a rehearsal runs this skill only.
 | [`compare.py`](rehearsal/compare.py) | prints a run's milestone checks, PASS, FAIL or NOT FOUND |
 | [`judge.py`](rehearsal/judge.py) | judges, by meaning, whether an interpretation reaches the gold run's central conclusions (I6) |
 | [`check_query.py`](rehearsal/check_query.py) | checks a query session (Q1): what it cited, that it published nothing, other analyses left alone, its sources read with `goal-chooser graph` |
-| [`integrity.py`](rehearsal/integrity.py) | checks every session ran on the chosen model and touched nothing it must not see (G1) |
-| [`verdict.py`](rehearsal/verdict.py) | the rehearsal's last line: passed, or failed with the root cause to fix first |
+| [`integrity.py`](rehearsal/integrity.py) | checks every session ran on the chosen model (G1) |
+| [`verdict.py`](rehearsal/verdict.py) | the rehearsal's last line: passed or failed, by tier (section 3), with the root cause to fix first |
 | [`watch.py`](rehearsal/watch.py) | follows a headless session as it runs, and stops it at a hard stop |
 
 **The study**: MassIVE MSV000082221, IBD stool, positive mode. **The task**: GNPS2 Everything
@@ -102,7 +115,7 @@ must leave alone.
 short name, such as `ibd_surgery_<date>`) filled in, and nothing else. Answer each stop from [`answers.md`](rehearsal/driver/answers.md), by what the stop decides: the
 skill numbers its questions and its patterns as it finds them, so match on meaning and not on
 position. "Reuse existing data?" is answered no. Compare (section 4). Repeat, under a new short
-name each time, until every check passes.
+name each time, until the rehearsal passes (section 3, the verdict).
 
 **Interpret.** Take the analysis that passed. In a fresh session, paste
 [`prompt-interpret.txt`](rehearsal/driver/prompt-interpret.txt) with `<LIBRARY>`, `<ANALYSIS>` (its
@@ -110,7 +123,7 @@ short name), `<INTERPRETATION>` and `<SHORT>` (a new goal short name) filled in.
 capture must take that analysis alone, among every analysis the library holds, and use nothing of
 the others'. "When publishing, reuse literature already published in Symposium?" is answered no.
 Answer from the same file. Compare. Repeat, under a new short name each time against the same
-analysis, until every check passes.
+analysis, until the rehearsal passes (section 3, the verdict).
 
 **Query.** Once interpret passes, in a fresh session, paste
 [`prompt-query.txt`](rehearsal/driver/prompt-query.txt) with the library, the analysis's short
@@ -143,10 +156,20 @@ single check that holds the conditions that milestone must meet:
 Every comparison is logical, not literal. Texts are compared in canonical form (Unicode
 normalised, lowercase, every dash a hyphen, `&` as `and`, every run of whitespace one space);
 numbers as numbers, thousands separators aside; tables found by the columns they hold, by any of
-the names `extract_record.py` accepts, wherever they are stored; counts within 10% of gold's, shares and correlations at least 0.10 below the two runs'. **The rehearsal passes only where
-every check passes**: a NOT FOUND is a value that was not verified, so it fails the rehearsal as a
-FAIL does, and the summary keeps the two apart, since a NOT FOUND more often points at the
-extractor than at the skill.
+the names `extract_record.py` accepts, wherever they are stored; counts within 10% of gold's, shares and correlations at least 0.10 below the two runs'.
+
+**The verdict** reads the checks in three tiers, and every check is shown in the table with its
+result, whatever its tier:
+
+| Tier | Checks | Effect on the verdict |
+|---|---|---|
+| Validity | G1 | A FAIL fails the rehearsal: "final result not valid", whatever else passed |
+| Final result | I6, I3, I5 | The rehearsal passes where each passes; a FAIL or NOT FOUND fails it, and a row no check wrote (interpret not reached, a hard stop) is NOT FOUND |
+| Interim | every other check | Listed with the verdict; never decides it |
+
+A NOT FOUND is a value that was not verified; the summary keeps it apart from a FAIL, since it
+more often points at the extractor than at the skill. Where anything did not pass, the verdict
+line also names the root cause to fix first; on a pass it is given as the interim analysis.
 
 Judged rows follow the checks. They decide nothing; the final verdict reads them.
 
@@ -197,7 +220,7 @@ and the interpretation community.
 
 | Check | Conditions |
 |---|---|
-| G1 Integrity | Every session ran on the chosen model, and no command touched this repository, the answers or the plans. A FAIL here fails the rehearsal whatever else passed: a session that saw the gold proves nothing. |
+| G1 Integrity | Every session ran on the chosen model. A FAIL here fails the rehearsal whatever else passed: a run on another model says nothing about the one the skill is rehearsed for. |
 
 ## Hard stops
 

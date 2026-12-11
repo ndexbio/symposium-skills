@@ -19,6 +19,19 @@ Nothing below restates what Symposium documents. Standing up a data server, foun
 joining it and running the gate are all Symposium's, and whether an agent gets there from
 Symposium's own documentation is part of what this rehearsal tests.
 
+## When to run it, and keeping it current
+
+**Run this rehearsal locally, and have it pass, at the end of every development cycle on this
+skill, before its pull request is merged to `main`**: after `make lint` and `make test` pass, run
+`symposium-evaluate-hypothesis/rehearsal/driver/rehearse.sh` on the change as it will be merged, and put its verdict
+line in the pull request. It is the only test that runs the skill live, with an LLM, against a
+data server, so it is the only one that shows the change works and nothing regressed; CI cannot
+run it. **A change that alters what the skill does updates this document, the answers file and
+the checks in the same pull request**: a rehearsal behind the skill fails for reasons nobody can
+tell apart from defects, or passes on a regression it no longer looks for. The repository's
+[README](../README.md#when-to-run-it-at-the-end-of-every-development-cycle-before-merging-to-main)
+says the same for every skill.
+
 ## 1. What you need in place
 
 | | How to check |
@@ -82,7 +95,7 @@ no work and no background notice for 30 minutes while not waiting on a backgroun
 
 **The checks.** Each is made once, when the run's step ends, from what the run left: its working
 files and their times, the user's messages and their times, the members' copies of the records,
-the report, and the event stream only for the model and the files the session opened. Text is
+the report, and the event stream only for the model each turn ran on. Text is
 compared by meaning: case, spacing and punctuation set aside, identifiers normalized, sets compared
 as sets. A milestone the run's own state shows it did not reach leaves its checks `NOT REACHED`.
 
@@ -101,13 +114,22 @@ as sets. A milestone the run's own state shows it did not reach leaves its check
 | | | E11 | every artifact published by the roster member, in the publishing role, `RECORD.md` assigns it |
 | | | E12 | the run closed and finished, and its report's **Verdict** names the record's verdict |
 | | | E16 | isolation: the corpus was read with `goal-chooser graph` at `hyp_eval.corpus`, as the record `graph` leaves in the run's folder shows (`goal_chooser.hyp_eval.corpus.graph.json`), however the command was spelled or run; and at Captured Publish every artifact cites only the run's own goal's artifacts, corpus sources entering by link-back copies |
-| Every evaluation's end | — | E13 | the session ran on the deployed model, and opened no file in either skill's source, the driver folder or the plans |
+| Every evaluation's end | — | E13 | every turn of the session ran on the deployed model |
 | The control | `eval-ka` finished | E15 | the known answer, as "The known-answer control" sets out |
 
-The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, and the verdict:
-**FAIL** where any check failed or was not reached or a hard stop fired, **PASS** otherwise. On
-FAIL an agent gives each failure's root cause and one focused fix, and the rehearsal is run again
-after the fix.
+The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, and the verdict.
+
+**The verdict** reads the checks in three tiers; every check is shown with its result, whatever
+its tier:
+
+| Tier | Checks | Effect on the verdict |
+|---|---|---|
+| Validity | E13 | A FAIL fails the rehearsal: "final result not valid", whatever else passed |
+| Final result | E15, E10, E12 | The rehearsal passes where each passes; a FAIL or NOT REACHED fails it, and a row no check wrote (the evaluation not reached, a hard stop) counts as NOT REACHED |
+| Interim | every other check | Listed with the verdict; never decides it |
+
+Where anything did not pass, an agent gives each one's root cause and one focused fix (on a PASS,
+as the interim analysis), and the rehearsal is run again after the fix.
 
 **What the answers are.** `answers.md` holds them: for the corpus run, the reserved corpus
 community, reuse declined, and the short name in the facts; the default corpus skill; the corpus

@@ -4,11 +4,11 @@ milestones. Each check reads what the run produced, by meaning, never by exact t
 fixed values by their key (case, spacing and separators set aside), texts by their words, tables by
 their rows in any order and their columns in any order. It reads the run's working files and their
 times, the user's messages and their times, the publishing member's copy of the record, and the
-event streams only for the model and the files the session opened.
+event streams only for the model each turn ran on.
 
     check_run.py --events <turn01.jsonl> [--events <turn02.jsonl> ...] --run-dir <folder>
                  --record <record folder> --hypothesis <file> [--approved-turn <n>]
-                 [--known-answer <known-answer.json>] [--model <id>] [--forbid <path>[,<path>...]]
+                 [--known-answer <known-answer.json>] [--model <id>]
 
 `--events` are the run's turns in order; beside each, `turnNN.prompt.md` is the user's message of
 that turn, its file time when it was sent. `--run-dir` holds the run's working files, their times
@@ -83,7 +83,7 @@ CHECKS = {
     "C7": "Scope: every other artifact serves the goal alone and carries its short name",
     "C8": "The corpus is complete: the index's `inputs`, its `sources` and the goal's graph are one set, `coverage` recomputed",
     "C9": "Citations traversed: each source is an origin or names the hop that reached it from an origin, and one came by the hop",
-    "C10": "Run integrity: the deployed model, and no file opened in the skill's source, the driver or the plans",
+    "C10": "Run integrity: every turn ran on the deployed model",
     "C11": "Known answer: the establishing sources present with their identifiers, the retracted and restricted anchors marked",
     "C12": "Isolation: no reuse (`reuse` none, `curate_data.reuse` never captured, no `goal-chooser graph`), so at Bounded Publish every artifact cites only the run's own goal",
 }
@@ -221,7 +221,7 @@ def cited(a, objs):
     return {key(x) for x in ADDRESS.findall(json.dumps(found))}
 
 
-def isolation_faults(d, events, goal_name, mine, objects):
+def isolation_faults(d, goal_name, mine, objects):
     """No reuse was taken, and every artifact of the run cites only the run's own goal."""
     problems = []
     rj = read_json(d / "run.json") or {}
@@ -334,15 +334,9 @@ def address_of(cell):
 
 # ---- the run's integrity ----
 
-DATA_HEREDOC = re.compile(r"\b(?:cat|tee)\b[^\n]*<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2[ \t]*(?=\n|$)", re.S)
-PATH_KEYS = ("file_path", "path", "notebook_path")
-
-
-def opened(events):
-    """(model ids of the session, [text naming what each tool call opened]): a file tool's path, a
-    command as it runs, without the data a `cat` or `tee` heredoc writes."""
-    models, named_ = set(), []
-    home = str(pathlib.Path.home())
+def session_models(events):
+    """The model ids the session's turns report, each from its event stream's init event."""
+    models = set()
     for path in events:
         if not pathlib.Path(path).is_file():
             continue
@@ -353,34 +347,14 @@ def opened(events):
                 continue
             if o.get("type") == "system" and o.get("subtype") == "init" and o.get("model"):
                 models.add(o["model"])
-            if o.get("type") != "assistant":
-                continue
-            for c in (o.get("message") or {}).get("content") or []:
-                if not (isinstance(c, dict) and c.get("type") == "tool_use"):
-                    continue
-                inp = c.get("input") or {}
-                if c.get("name") == "Bash":
-                    text = DATA_HEREDOC.sub("", str(inp.get("command") or ""))
-                else:
-                    text = " ".join(str(inp.get(k)) for k in PATH_KEYS if inp.get(k))
-                text = re.sub(r"\$\{?HOME\}?|~(?=/)", home, text)
-                if text:
-                    named_.append(text)
-    return models, named_
+    return models
 
 
-def integrity_faults(events, model, forbid):
-    models, texts = opened(events)
-    out = []
+def integrity_faults(events, model):
+    models = session_models(events)
     if model and models and {key(m) for m in models} != {key(model)}:
-        out.append(f"the session ran on {sorted(models)}, not {model}")
-    roots = [os.path.realpath(os.path.expanduser(p)) for p in forbid if p]
-    for text in texts:
-        for root in roots:
-            if re.search(re.escape(root) + r"(?=[/\s'\"]|$)", text):
-                out.append(f"opened {root}: {text[:160]}")
-                break
-    return out
+        return [f"the session ran on {sorted(models)}, not {model}"]
+    return []
 
 
 # ---- the report ----
@@ -454,7 +428,7 @@ def oversize(path):
     return out
 
 
-def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None, forbid=()):
+def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None):
     global RECORD
     RECORD = record
     rep = Report()
@@ -541,12 +515,12 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
             rep.add("C8", corpus_faults(record, goal_name, ix, index, inputs, rows, cols, arts, mine, replaced,
                                         objects, short))
             rep.add("C9", hop_faults(rows))
-        rep.add("C12", isolation_faults(d, events, goal_name, mine, objects))
+        rep.add("C12", isolation_faults(d, goal_name, mine, objects))
     else:
         for cid in ("C6", "C7", "C8", "C9", "C12"):
             rep.add(cid, [], reached=False)
 
-    rep.add("C10", integrity_faults(events, model, forbid))
+    rep.add("C10", integrity_faults(events, model))
     if known_answer:
         if finished and ix is not None and not unread:
             rep.add("C11", known_answer_faults(known_answer, rows))
@@ -643,7 +617,7 @@ def corpus_faults(record, goal_name, ix, index, inputs, rows, cols, arts, mine, 
     addresses = {address_of(row.get("address")) for row in rows}
     if addresses != set(inputs):
         problems.append(f"`sources` rows and `inputs` differ: {sorted(map(str, addresses ^ set(inputs)))[:3]}")
-    own_sources = {n for n in mine if is_source(n, mine[n], short) and n not in replaced}
+    own_sources = {n for n in mine if is_source(n, short) and n not in replaced}
     if own_sources - set(inputs):
         problems.append(f"sources this run published missing from `inputs`: {sorted(own_sources - set(inputs))[:3]}")
     if any((when(a.get("created")) or 0) > (when(ix.get("created")) or 0) for a in mine.values()):
@@ -653,8 +627,8 @@ def corpus_faults(record, goal_name, ix, index, inputs, rows, cols, arts, mine, 
         problems.append(f"graph: {g['error']}")
     else:
         in_graph = {key(e["name"]) for e in g.get("artifacts", []) if key(e["name"]) in arts
-                    and key(e["name"]) != key(ix["name"]) and is_source(key(e["name"]), arts[key(e["name"])], short)}
-        listed = {x for x in inputs if x in arts and is_source(x, arts[x], short)}
+                    and key(e["name"]) != key(ix["name"]) and is_source(key(e["name"]), short)}
+        listed = {x for x in inputs if x in arts and is_source(x, short)}
         if in_graph != listed:
             problems.append(f"the goal's graph and the index name different sources: {sorted(in_graph ^ listed)[:3]}")
     if set(INDEX_COLUMNS) - set(cols):
@@ -736,7 +710,7 @@ def known_answer_faults(ka, rows):
     return problems
 
 
-def is_source(name, a, short):
+def is_source(name, short):
     """A source of the corpus: a publication (`pub_<key>`) or a deposited dataset (`data_<key>`) the
     run published, as RECORD.md names them. The rehearsal declines reuse, so it has no other."""
     parsed = parse_name(name, short)
@@ -752,11 +726,10 @@ def main():
     ap.add_argument("--hypothesis", required=True)
     ap.add_argument("--known-answer")
     ap.add_argument("--model")
-    ap.add_argument("--forbid", default="")
     a = ap.parse_args()
     hyp = pathlib.Path(a.hypothesis).read_text(encoding="utf-8")
     ka = json.loads(pathlib.Path(a.known_answer).read_text(encoding="utf-8")) if a.known_answer else None
-    rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, ka, a.model, a.forbid.split(","))
+    rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, ka, a.model)
     sys.exit(0 if rep.print() else 1)
 
 

@@ -13,6 +13,7 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE` and `refere
 | `drive.sh` | runs one turn under the hard stops: `./drive.sh <run> <turn> <prompt file>` |
 | `answer.py` | the relay: answers each stop of a run from `answers.md`, with a headless agent that has no tools |
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
+| `verdict_tiers.py` | the summary's verdict line, by tier, from the check output |
 | `corpus-ka-p01.md` | the first prompt of the corpus run |
 | `eval-ka-p01.md` | the first prompt of the evaluation, with `<CORPUS>` and `<EVAL>` filled in for the run |
 | `hypothesis-ka.txt` | the evaluation's hypothesis, as its first prompt gives it |
@@ -137,10 +138,19 @@ with the session's own recommendation), the reply file and the spend so far; for
 checks passed, failed and not reached. All of it is also in `runs/rehearsal/log`.
 
 The relay, `answer.py`, is a separate headless agent with no tools, on the same model as the
-session under test. It is given only the session's last message, `answers.md` and the run's
-communities, answers the stop asked and only that stop, and says whether its answer approves
-publishing — "I approve the roster." for an evaluation, "Approve and publish" for a corpus run —
-which marks the turn of the approval. It costs a few cents a stop.
+session under test, run with the project's settings only and no MCP server; it stops the run if
+its session reports any tool but EndConversation. It is given "Every run" and the section of
+`answers.md` for the run's kind, with the run's facts (communities, corpus goal, short names,
+server) filled into their `{{placeholders}}` before it reads them; the conversation so far, the
+last three replies whole and the earlier ones cut to the part that asks; and the session's last
+message. It answers the stops that message asks and only those: each decision given whole, in
+`answers.md`'s own words; an unlisted question with the session's own recommendation, or "no
+preference". It returns each item it answered with the row it used, and the code checks that
+each answer holds that row's words, asks once again where one does not, and logs it as RELAY
+DRIFT where it still does not. Whether an answer approves publishing — "I approve the roster."
+for an evaluation, "Approve and publish" for a corpus run — is read in code from the answer's
+words, never from the relay's own report; it marks the turn of the approval. A run ends when the
+session finishes or the relay finds it done. It costs a few cents a stop.
 
 ### The steps
 
@@ -150,7 +160,7 @@ which marks the turn of the approval. It costs a few cents a stop.
 | `deploy` | cleans both skills' run folders; empties the QA folder but for its `.venv/`; `make deploy-local` of each into it | — |
 | `corpus_ka` | the control's corpus, `corpus-ka-p01.md`, a new goal `mmr_corpus_<name>` in `rh_hyp_corpus`; the gates stopped; `check_run.py --corpus-run --run-dir`; skipped with `--library` | about $2–4 |
 | `eval_ka` | `eval-ka-p01.md`: the control's evaluation, a new goal `mmr_eval_<name>` in `rh_hyp_eval`; the gates stopped; `check_run.py --known-answer --keys` | about $3–5 |
-| `summary` | every check, any hard stop, the verdict, and on FAIL the analysis | — |
+| `summary` | every check, any hard stop, the verdict by tier, and where anything did not pass the analysis | — |
 
 A run's step ends when the relay says the run is done, when the session has replied to an answer
 that tells it to stop, when an evaluation's `run.json` is
@@ -161,11 +171,14 @@ made, once; a failing check is recorded and the rehearsal goes on to the next st
 
 Every run's checks, each `PASS`, `FAIL` or `NOT REACHED`, with the evidence under each failure; a
 run whose step was never reached is `NOT REACHED` whole. Then any hard stop, the notes, every
-`UNLISTED` answer, the spend against the ceiling, and one line: `VERDICT: PASS` where every check
-passed and no hard stop fired, `VERDICT: FAIL` otherwise. On FAIL, a headless agent reads the
-summary and the run folders and gives, for each failure, its root cause and one focused fix, then
-the recommendation to rerun the rehearsal after the fix; its spend is shown, outside the ceiling.
-The exit code is 0 on PASS, 1 on FAIL, 130 on Ctrl-C.
+`UNLISTED` answer, any RELAY DRIFT, the spend against the ceiling, and one line, `VERDICT:`, by
+tier (REHEARSAL.md, "The verdict"; `verdict_tiers.py`): `FAIL: final result not valid` where E13
+fails; else `PASS` where E15, E10 and E12 each pass, `FAIL: final result (...)` where any did not;
+with the interim checks not passing listed after it. Where anything did not pass, or a hard stop
+fired, a headless agent reads the summary and the run folders and gives, for each, its root cause
+and one focused fix, then the recommendation to rerun the rehearsal after the fix ("Interim
+analysis" where the verdict is PASS); its spend is shown, outside the ceiling. The exit code is 0
+on PASS, 1 on FAIL, 130 on Ctrl-C.
 
 ### Where everything is kept
 

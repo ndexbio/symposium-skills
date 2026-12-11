@@ -56,6 +56,17 @@ commands, its goal isolation levels, a skill's own types registered with `publis
 
 ### Changed
 
+- **RECORD.md says what a run reads while it builds the record**: its input set, the composite
+  graph `goal-chooser graph` gives for the goals the user chose at `hyp_eval.corpus`, and its own goal's
+  artifacts in its run folder; of a record copy, only the files the graph names, never the
+  folder listed or searched, an example's form included.
+- **Rehearsal:** the relay answers in `answers.md`'s own words, from "Every run" and the section
+  for the run's kind with the run's facts filled in and the conversation so far, checked in code
+  and logged as RELAY DRIFT where it strays; approval is read from the answer's words in code, and
+  the relay no longer stops a run; the relay and the analysis agent run with project settings only
+  and no MCP server; the verdict is
+  decided by tier (validity E13; final result E15, E10, E12; the rest interim).
+
 - **The tier is fixed for a study of the claim's own readout** (HYP-EVAL.md, "Tier"): an item
   that measures the readout the claim names, in its context, comparing with and without the cause,
   is *establishing*, by experiment or by observation, a cohort, a case-control study or a

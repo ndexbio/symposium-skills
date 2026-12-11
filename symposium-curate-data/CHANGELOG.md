@@ -50,6 +50,16 @@ commands, its goal isolation levels, and `publishing start --size-classes` with
 
 ### Changed
 
+- **RECORD.md says what a run reads while it builds the record**: its input set, the composite
+  graph `goal-chooser graph` gives for the goals the user chose at `curate_data.reuse`, where it reuses, and its own goal's
+  artifacts in its run folder; of a record copy, only the files the graph names, never the
+  folder listed or searched, an example's form included.
+- **Rehearsal:** the relay answers in `answers.md`'s own words, with the run's facts filled in and
+  the conversation so far, checked in code and logged as RELAY DRIFT where it strays; approval is
+  read from the answer's words in code; the relay and the analysis agent run with project settings
+  only and no MCP server; the verdict is
+  decided by tier (validity C10; final result C11, C8; the rest interim).
+
 - **`run.json`'s `reuse` is exactly `"none"` or `"goals"`** (SKILL.md); the communities and goals
   `curate_data.reuse` captured stay in its response file.
 - **The rehearsal judges what a run produced, not how it was worded or run.** C12 takes whether

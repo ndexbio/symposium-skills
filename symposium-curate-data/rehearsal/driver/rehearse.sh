@@ -36,7 +36,6 @@ model=${MODEL:-claude-sonnet-5-5}
 CEILING=${CEILING:-25}; export CEILING
 export BACKGROUND_WAIT_CEILING_MS=${BACKGROUND_WAIT_CEILING_MS:-1800000}  # milliseconds; preflight allows 10 to 60 minutes
 SYMPOSIUM=$sym; export SYMPOSIUM
-forbid="$skill_repo,$HOME/.claude/plans"
 
 usage() { echo "rehearse.sh [--run bile|mmr]; --help prints its usage" >&2; exit 2; }
 which=mmr
@@ -92,12 +91,13 @@ stop_gates() { pkill -f "gate --watch.*$community/" 2>/dev/null; return 0; }  # 
 analysis() {  # an agent's reading of the failures: root cause and one focused fix each
   local out
   out=$(cd "$skill_repo" && claude -p --model "$model" --output-format json --add-dir "$R" \
+    --setting-sources project --strict-mcp-config \
     --allowedTools Read Grep Glob --permission-mode default 2>/dev/null <<EOF
-A rehearsal of the skill in this folder (SKILL.md, reference/) has ended with FAIL. Its summary is
+A rehearsal of the skill in this folder (SKILL.md, reference/) has ended ($1). Its summary is
 below; the run folders are in $R (each run's turnNN.prompt.md, turnNN.reply.md, turnNN.jsonl event
 stream, rundir/ working files) and its checks are explained in REHEARSAL.md.
 
-For each failed check, each check not reached, and any hard stop: find its root cause from the
+For each check that did not pass, each check not reached, and any hard stop: find its root cause from the
 evidence (trace each fact to where the session got it before blaming the model; the answering
 relay, which writes the user's messages from rehearsal/driver/answers.md, is itself an agent and
 can be the cause), and give one focused fix, in one place. End with one line: "Recommendation:
@@ -110,31 +110,39 @@ EOF
     "$out" "$R/analysis-cost" 2>/dev/null || echo "(the analysis agent gave no answer)"
 }
 
-summary() {  # the checks, any hard stop, the verdict, and on FAIL the analysis
-  local verdict=PASS f
+#: the verdict's tiers (REHEARSAL.md, "The verdict"): validity, then the final result; every other
+#: check is interim, shown and listed, and never decides it
+VALIDITY="C10"
+FINAL="C11 C8"
+
+summary() {  # the checks, any hard stop, the verdict, and where anything did not pass the analysis
+  local verdict f
   : > "$R/summary"
   {
     echo "REHEARSAL $name of symposium-curate-data"
     for f in "$R"/checks/*.txt; do
       [ -f "$f" ] || continue
       echo ""; echo "$(basename "$f" .txt):"; sed 's/^/  /' "$f"
-      grep -qE '^(FAIL|NOT REACHED)' "$f" && verdict=FAIL
     done
     for f in $RUN_OF; do
-      [ -f "$R/checks/${f#*:}.txt" ] || { echo ""; echo "${f#*:}: NOT REACHED"; verdict=FAIL; }
+      [ -f "$R/checks/${f#*:}.txt" ] || { echo ""; echo "${f#*:}: NOT REACHED"; }
     done
-    if [ -f "$R/hard-stop" ]; then echo ""; echo "HARD STOP: $(cat "$R/hard-stop")"; verdict=FAIL; fi
+    verdict=$(cat "$R"/checks/*.txt 2>/dev/null | python3 "$here/verdict_tiers.py" "$VALIDITY" "$FINAL")
+    if [ -f "$R/hard-stop" ]; then echo ""; echo "HARD STOP: $(cat "$R/hard-stop")"; fi
     [ -f "$R/notes" ] && { echo ""; echo "Notes:"; sed 's/^/  /' "$R/notes"; }
     [ -f "$R/unlisted" ] && { echo ""; echo "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted"; }
+    [ -f "$R/relay-drift" ] && { echo ""; echo "RELAY DRIFT (an answer that left out words of its decision):"; sed 's/^/  /' "$R/relay-drift"; }
     echo ""; echo "Spend: \$$(total_cost) of the \$$CEILING ceiling"
     echo ""; echo "VERDICT: $verdict"
   } >> "$R/summary"
   say ""; cat "$R/summary" | tee -a "$R/log"
-  if [ "$verdict" = FAIL ]; then
-    say ""; say "Analysis:"; analysis | tee -a "$R/log"
+  if [ "$verdict" != PASS ] || [ -f "$R/hard-stop" ]; then
+    case $verdict in PASS*) say ""; say "Interim analysis:" ;; *) say ""; say "Analysis:" ;; esac
+    analysis "$verdict" | tee -a "$R/log"
     say ""; say "Analysis spend: \$$(cat "$R/analysis-cost" 2>/dev/null || echo 0), outside the ceiling"
-    return 1
   fi
+  case $verdict in FAIL*) return 1 ;; esac
+  return 0
 }
 
 end() { trap - INT TERM; stop_sessions; release_lock; summary; exit $?; }
@@ -186,13 +194,17 @@ drive_run() {  # run community short_name first_prompt
     esac
     say "  reply: $d/turn$t.reply.md; session \$$(run_cost "$run"), rehearsal \$$(total_cost)"
     if ! out=$(python3 "$here/answer.py" --reply "$d/turn$t.reply.md" --kind curate --context "$(context_for "$comm" "$short")" \
-        --out "$d/p$(printf %02d $((n + 1))).md"); then
+        --fact "community=$comm" --fact "server=$server" --fact "member=$member" --fact "gate=$gate" \
+        --fact "short_name=$short" --out "$d/p$(printf %02d $((n + 1))).md"); then
       echo "$run: the answering relay failed after turn $n; the step ends" >> "$R/notes"; return 0
     fi
     python3 -c 'import json,sys; print(json.loads(sys.argv[1])["cost_usd"])' "$out" >> "$R/answer-costs"
     say "  answers.md rows used: $(python3 -c 'import json,sys; print(", ".join(json.loads(sys.argv[1])["keys"]) or "none")' "$out")"
     python3 -c 'import json,sys; [print(u) for u in json.loads(sys.argv[1])["unlisted"]]' "$out" | while IFS= read -r u; do
       say "  UNLISTED: $u"; echo "$run, after turn $n: $u" >> "$R/unlisted"
+    done
+    python3 -c 'import json,sys; [print(u) for u in json.loads(sys.argv[1])["drift"]]' "$out" | while IFS= read -r u; do
+      say "  RELAY DRIFT: $u"; echo "$run, after turn $n: $u" >> "$R/relay-drift"
     done
     if python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["done"] else 1)' "$out"; then
       say "  $run is done"; return 0
@@ -211,7 +223,7 @@ checks() {  # run community hypothesis [known_answer]: the run's checks, once, a
   [ -d "$records/$comm/$member" ] && { $sym sync --user-context "$comm/$member" > "$d/sync.log" 2>&1 \
     || echo "$run: the record sync failed ($d/sync.log); the checks read the copy as it stands" >> "$R/notes"; }
   python3 -I "$reh/check_run.py" "${ev[@]}" --run-dir "$d/rundir" --record "$(record "$comm")" --hypothesis "$hyp" \
-    --model "$model" --forbid "$forbid" ${known:+--known-answer "$known"} \
+    --model "$model" ${known:+--known-answer "$known"} \
     $( [ -f "$d/approved-turn" ] && echo --approved-turn "$(cat "$d/approved-turn")" ) > "$R/checks/$run.txt" 2>&1
   if grep -q '^Traceback' "$R/checks/$run.txt" || ! grep -qE '^(PASS|FAIL|NOT REACHED)' "$R/checks/$run.txt"; then
     echo "FAIL         check_run.py did not complete (above)" >> "$R/checks/$run.txt"

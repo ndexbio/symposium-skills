@@ -13,6 +13,23 @@ and the policies on embedding, fidelity and discourse ([SKILL.md](../SKILL.md), 
 reaches Symposium"). Which type each structure of the evaluation becomes, its name, and what is
 always in it, is this document's.
 
+## What a run reads while it builds the record
+
+A run's data is its input set: the composite graph `goal-chooser graph` gives for every goal the
+user chose at `hyp_eval.corpus` ([SKILL.md](../SKILL.md)), and the artifacts the run builds for
+its own goal, in its run folder.
+
+The graph is an index of the set, not its content: an artifact in it is read by opening the
+record-copy file the index names for it, and no other. A record copy is never listed, browsed or
+searched as a folder, and no file in it that the index does not name is opened, for any purpose:
+not a goal of an earlier run in the same community, not a goal the user did not choose, not an
+artifact that came up earlier in the conversation for another purpose, and not an example of an
+artifact's form. Opening such a file is reading it, whatever is done with it after. Symposium's
+`reference/GOAL_ISOLATION.md` ("The run's data", "At every level") and `reference/GOAL_GRAPH.md`
+("A run's input set") fix this; this skill restates none of their rules. For what a well-formed
+artifact looks like, read Symposium's examples of correct and refused artifacts (its SKILL.md
+routes "See what correct and refused artifacts look like" to them).
+
 ## Names
 
 ```
