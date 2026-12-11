@@ -30,6 +30,12 @@ its name, and what is always in it, is this document's.
 Within an artifact, a table held in a property is reached through a Content named
 `<property>_csv`.
 
+How each artifact is sized when published is [size_classes.json](size_classes.json), under the
+rules of Symposium's `reference/SIZING.md`. Everything this skill publishes is content a Ground
+cites, or an extracted Argument, so nothing is moved to a file: an artifact over the size the
+community's embedding policy asks review at is refused when published, to be narrowed to the
+passages or the rows that bear on the hypothesis.
+
 ## The artifacts
 
 | Artifact | Type | Role | Topic | Always there |

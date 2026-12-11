@@ -91,7 +91,8 @@ give the user the statement as a warning and go on. On `Version success`, or whe
 carries neither statement, go on.
 
 **The Symposium in place has to have the `run`, `goal-chooser` (with `graph`) and `publishing`
-commands, and document goals, their graphs and the goal isolation levels.** `/symposium --help` lists its commands, and its own routing of
+commands, with `publishing start --size-classes`, and document goals, their graphs, the goal
+isolation levels and sizing what a run publishes.** `/symposium --help` lists its commands, and its own routing of
 what to read says what it documents. Where either is missing, tell the user to update it from the
 same releases page before going on.
 
@@ -174,9 +175,12 @@ sets out.
 **Then start publishing, before searching**, as "The flow at a call site" of Symposium's
 `publishing` commands sets out: settle the gate with the user, then run `/symposium publishing
 start --skill symposium-curate-data --community <community> --goal-name-property short_name
-(--gate-handle <h> | --no-gate)`. Where it refuses because the short name is taken, ask the user
-for another and run it again with `--goal-short-name <n>`. This checks the short name and the
-gate; nothing is published until the review table, as
+(--gate-handle <h> | --no-gate)`, adding `--size-classes <skill>/reference/size_classes.json`,
+`<skill>` being the folder this SKILL.md is in. Where it refuses because the short name is taken,
+ask the user for another and run it again with `--goal-short-name <n>`. This checks the short name
+and the gate, and has every artifact sized when published
+([reference/size_classes.json](reference/size_classes.json), under Symposium's
+`reference/SIZING.md`); nothing is published until the review table, as
 [`CURATING.md`](reference/CURATING.md#the-review-display) sets it out, is approved.
 
 ## What the run publishes, and under which names

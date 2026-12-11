@@ -6,6 +6,24 @@ frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
 
+## 0.4.0 — 2026-12-10
+
+Needs Symposium Skill 0.4.3, with `publishing start --size-classes` and `reference/SIZING.md`.
+
+### Added
+
+- **What a run publishes is sized.** `reference/size_classes.json` classes each artifact's
+  properties under the rules of Symposium's `reference/SIZING.md`, and `publishing start` is
+  given it with `--size-classes`. Everything the skill publishes is content a Ground cites, or an
+  extracted Argument, so nothing is moved to a file: an artifact over the embedding policy's
+  review size is refused when published, to be narrowed to the passages or rows that bear on the
+  hypothesis.
+
+### Changed
+
+- **The rehearsal reads the corpus index's tables embedded or as a file**, and notes each of the
+  run's artifacts over EMBED_REVIEW without failing on it.
+
 ## 0.3.0 — 2026-12-02
 
 Needs Symposium Skill 0.4.3, with its `run`, `goal-chooser` (with `graph`) and `publishing`

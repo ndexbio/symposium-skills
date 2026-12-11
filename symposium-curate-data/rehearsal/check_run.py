@@ -377,12 +377,65 @@ class Report:
             print(f"{status:<11}  {cid:<4} {CHECKS[cid]}")
             if status == "FAIL":
                 print(f"             {'; '.join(map(str, faults))[:600]}")
+        big = oversize(RECORD)
+        print(f"NOTE         size: {'no artifact over EMBED_REVIEW (50 KB)' if not big else 'over EMBED_REVIEW: ' + ', '.join(big[:8])}")
+        for n in NOTES:
+            print(f"NOTE         {n}")
         return all(s == "PASS" for _, s, _ in self.rows)
 
 
 # ---- the checks ----
 
+# ---- a part held as a file (Symposium's SIZING.md) ----
+
+#: the record copy being checked, whose user context fetches a moved part
+RECORD = None
+#: the run's own artifact names, once known: the size note measures only these
+OWN = set()
+#: what could not be settled, printed as NOTE lines: a note never fails a check
+NOTES = []
+_FETCHED = {}
+#: Symposium's EMBED_REVIEW (tools/symposium_rules/validate.py), measured as it measures
+EMBED_REVIEW = 50 * 1024
+
+
+def part_text(name, a, part, objs):
+    """A part embedded, or held as a file, `<part>_download`, fetched with `data get` as the
+    agent fetches it: either form is the part. None where neither can be read (noted)."""
+    v = (a or {}).get(part)
+    if isinstance(v, str) and v.strip():
+        return v
+    c = next((o for o in objs or [] if key(o.get("name")) == key(f"{part}_download")), None)
+    loc = str((c or {}).get("location") or "")
+    if not loc.startswith("symposium-data:"):
+        return v
+    if loc not in _FETCHED:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "part"
+            _, code = symposium("data", "get", loc, "--out", str(out), "--user-context", user_context_of(RECORD))
+            _FETCHED[loc] = out.read_text(encoding="utf-8") if code == 0 and out.is_file() else None
+        if _FETCHED[loc] is None:
+            NOTES.append(f"{name}: `{part}_download` could not be fetched")
+    return _FETCHED[loc]
+
+
+def oversize(path):
+    """Each of the run's artifacts over EMBED_REVIEW: a note, never a stop."""
+    out = []
+    for p in sorted(pathlib.Path(path).glob("*.json")) if path and pathlib.Path(path).is_dir() else []:
+        o = read_json(p)
+        if isinstance(o, dict) and isinstance(o.get("artifact"), dict):
+            if OWN and key(o["artifact"].get("name")) not in OWN:
+                continue
+            n = len(json.dumps(o))
+            if n > EMBED_REVIEW:
+                out.append(f"{o['artifact'].get('name')} ({n // 1024} KB)")
+    return out
+
+
 def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None, forbid=()):
+    global RECORD
+    RECORD = record
     rep = Report()
     d = pathlib.Path(run_dir) if run_dir else None
     rj = read_json(d / "run.json") if d else None
@@ -432,7 +485,9 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
         index = [a for n, a in mine.items() if re.search(r"_corpus_index_v\d+$", n) and n not in replaced]
         ix = index[-1] if index else None
         inputs = [bare(x) for x in ((ix or {}).get("inputs") or [])]
-        rows, cols = table((ix or {}).get("sources"))
+        OWN.update(mine)
+        ix_name = key((ix or {}).get("name"))
+        rows, cols = table(part_text(ix_name, ix, "sources", objects.get(ix_name)))
         problems = []
         for n, a in sorted(mine.items()):
             problems += [f"{n}: {p}" for p in record_faults(n, a, short, objects.get(n, []))]
@@ -570,9 +625,10 @@ def corpus_faults(record, goal_name, ix, index, inputs, rows, cols, arts, mine, 
             problems.append(f"the goal's graph and the index name different sources: {sorted(in_graph ^ listed)[:3]}")
     if set(INDEX_COLUMNS) - set(cols):
         problems.append(f"`sources` columns {cols}")
-    cov, ccols = table(ix.get("coverage"))
+    cov, ccols = table(part_text(key(ix["name"]), ix, "coverage", objects.get(key(ix["name"]))))
     names = {key(o.get("name")) for o in objects.get(key(ix["name"]), []) if key(o.get("type", "Content")) == "content"}
-    problems += [f"no Content `{c}`" for c in ("sources_csv", "coverage_csv") if c not in names]
+    problems += [f"no Content `{t}_csv`" for t in ("sources", "coverage")
+                 if f"{t}_csv" not in names and f"{t}_download" not in names]
     for row in rows:
         for p, allowed in VALUES.items():
             if row.get(p) not in allowed:
