@@ -337,6 +337,9 @@ def analyze_checks(t, G, R, a):
     t.cond(c, "every artifact of the run cites only the run's own goal's artifacts",
            r.get("isolation_violations") == [], [], r.get("isolation_violations"))
 
+    big = r.get("over_embed_review")
+    t.judge("analyze", "Size: no published artifact over EMBED_REVIEW (50 KB); a note, not a stop",
+            "none", "none" if big == [] else big if big else "not measured")
     t.judge("analyze", "Decisions: every decision in answers.md is stated in an Analysis procedure, with its parameters",
             f"{len(g['decisions'] or [])} decision rows in the gold logs", f"{len(r.get('procedures') or [])} Analysis procedures")
     t.judge("analyze", "Normalization applied is sum (TIC)", "sum (TIC), scaled to the median; rCLR as sensitivity",
@@ -406,6 +409,9 @@ def interpret_checks(t, G, R, a):
         else:
             t.cond(c, theme, bool(v and v.get("reached")), "reached", got)
 
+    big = ri.get("over_embed_review")
+    t.judge("interpret", "Size: no published artifact over EMBED_REVIEW (50 KB); a note, not a stop",
+            "none", "none" if big == [] else big if big else "not measured")
     t.judge("interpret", "Literature: the urobilinoid finding cites a source for bacterial bilirubin reduction (the BilR paper)",
             BILR_PAPER[0], "cited" if cites(srcs or [], BILR_PAPER) else "not cited: read the urobilinoid finding's sources")
     t.judge("interpret", "Findings: each gold hypothesis has a finding making the same claim at the same confidence",

@@ -295,6 +295,13 @@ def find_table(arts, files, must, must_not=(), prefer_file=False, prop=None, con
     for o in reversed(hits):
         if prop is not None or content is not None:
             tabs = (embedded_tables(o, prop) if prop is not None else []) + (file_tables(o, files, content) if content is not None else [])
+            if prop is not None and not tabs:
+                # the property may have been held as a file when published (Symposium's
+                # SIZING.md): read its `<property>_download` in its place
+                for c in contents(o):
+                    n = str(c.get("name", ""))
+                    if n.endswith("_download") and prop in n.lower():
+                        tabs += file_tables(o, files, n)
         elif prefer_file:
             tabs = file_tables(o, files) + embedded_tables(o)
         else:
@@ -549,10 +556,15 @@ def by_topic(arts, topic):
     return max(hits, key=lambda h: h[0])[1] if hits else None
 
 
+#: the fetched files (--files), so a table held as a file when published is read in its place
+FILES = None
+
+
 def prop_table(o, prop):
     v = (o or {}).get("artifact", {}).get(prop) if o else None
     if not isinstance(v, str) or "\n" not in v:
-        return None
+        # held as a file when published (Symposium's SIZING.md): `<prop>_download`
+        return file_table(o, FILES, prop) if o and FILES else None
     try:
         rows = list(csv.DictReader(io.StringIO(v)))
     except csv.Error:
@@ -565,6 +577,32 @@ def file_table(o, files, name):
         return None
     tabs = file_tables(o, files, f"{name}_download")
     return max(tabs, key=len) if tabs else None
+
+
+def body_text(o, files):
+    """An artifact's full text: its `text`, or, where publishing held the body as a file
+    (`text_download`, Symposium's SIZING.md), that file's text when it was fetched, else the
+    `text` (the summary) as the best there is."""
+    if not o:
+        return None
+    a = o["artifact"]
+    if files and any(c.get("name") == "text_download" for c in contents(o)):
+        for p in sorted(pathlib.Path(files).glob(f"{a['name']}.text_download*")):
+            try:
+                return p.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+    return a.get("text") or ""
+
+
+#: Symposium's EMBED_REVIEW (tools/symposium_rules/validate.py), measured as it measures
+EMBED_REVIEW = 50 * 1024
+
+
+def oversize(arts):
+    """Each artifact over EMBED_REVIEW, with its size in KB, largest first: a note, never a stop."""
+    sized = [(len(json.dumps(o)), o["artifact"]["name"]) for o in arts]
+    return [f"{n} ({s // 1024} KB)" for s, n in sorted(sized, reverse=True) if s > EMBED_REVIEW]
 
 
 def record_shape(arts, files):
@@ -588,6 +626,8 @@ def record_shape(arts, files):
             continue
         names = {c.get("name") for c in contents(d)}
         for pr in props:
+            if f"{pr}_download" in names:
+                continue  # held as a file when published: either form is the table
             if pr not in d["artifact"]:
                 missing.append(f"data_{stage}.{pr}")
             elif f"{pr}_csv" not in names:
@@ -598,18 +638,22 @@ def record_shape(arts, files):
         for (st, tab), cols in COLUMNS.items():
             if st != stage:
                 continue
-            t = prop_table(d, tab) if tab in props else file_table(d, files, tab)
+            moved = f"{tab}_download" in names
+            t = prop_table(d, tab) if tab in props and not moved else file_table(d, files, tab)
             if t is None:
-                if files or tab in props:
+                # a file not fetched is not held against the run; an embedded table that will
+                # not parse, or a fetched file that will not, is
+                if (tab in props and not moved) or (files and any(pathlib.Path(files).glob(f"{d['artifact']['name']}.{tab}_download*"))):
                     missing.append(f"data_{stage}.{tab} (unreadable)")
                 continue
             have = {k.strip() for k in t[0]}
             for c in cols:
                 if c not in have:
                     missing.append(f"data_{stage}.{tab}.{c}")
-    for t in ("handoff", "technical_report"):
-        if not by_topic(arts, t):
-            missing.append(t)
+    # the hand-off note is the technical report's own section; an older record's separate
+    # `handoff` artifact is neither required nor counted against the run
+    if not by_topic(arts, "technical_report"):
+        missing.append("technical_report")
     return missing
 
 
@@ -636,6 +680,8 @@ def main():
                                      a.analysis_goal[0] if a.analysis_goal else None)
     itp = load_record(a.interpretation, "")
     F = a.files
+    global FILES
+    FILES = F
 
     def T(must, must_not=(), prefer_file=False, prop=None, content=None):
         return find_table(lib, F, must, must_not, prefer_file, prop, content)
@@ -714,6 +760,7 @@ def main():
             for r in (prop_table(P("data_network_classes"), "composition") or T(["class"], prop="composition") or T(["class", "composition"]) or [])
         } or None,
         "record_shape_missing": record_shape(lib, F),
+        "over_embed_review": oversize(lib),
         "artifacts": len(lib),
         "stored_files": sum(1 for o in lib for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
         "conclusion": c1,
@@ -843,10 +890,11 @@ def main():
             "arguments_in_library": sum(1 for o in full if o["artifact"].get("type") == "Argument"
                                         and o["artifact"]["name"] in analysis_names),
             "artifacts": len(mine),
+            "over_embed_review": oversize(mine),
             "stored_files": sum(1 for o in mine for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
             "conclusion": c2,
             "intake": intake(a.run_dir[1] if len(a.run_dir) > 1 else None),
-            "main_report_text": max(((str(o["artifact"].get("created")), o["artifact"].get("text") or "") for o in mine
+            "main_report_text": max(((str(o["artifact"].get("created")), body_text(o, F)) for o in mine
                                      if "_main_report_v" in o["artifact"].get("name", "")), default=(None, None))[1],
             "publish_timing": t2,
             "captured_sites": captured_sites(a.run_dir[1] if len(a.run_dir) > 1 else None),

@@ -134,7 +134,7 @@ Before preparing the report, establish or confirm the following. Reuse informati
 
 * Every number, figure and conclusion in the main report appears identically in the full report.  
 * A figure in both reports keeps the same figure number, or the main report says "full report, Fig. N".  
-* The main report links onward: each key finding ends with a one-line pointer to the full-report section.  
+* The main report links onward: each key finding ends with a one-line pointer to the full-report section, written in plain words as "full report, section <number>: <title>", and the main report links the full report once, as a whole, by its address (`@<report>`).  
 * Both reports are built from the one published report ([How a Mode Concludes](#2-how-a-mode-concludes)), so they cannot disagree on a number.
 
 ---
@@ -155,20 +155,21 @@ The record holds the report, and the report is the way into the record. Publish 
 * **Its figures** are named in the text where they belong, each by the address of the table it plots and the figure held beside it, with its "How to read this figure" line.
 * **Its schematics** ([Interpretation Schematics](#7-interpretation-schematics)) plot no values, so each is held as an image beside what it illustrates: a finding's schematic with that finding, and the overview schematic with the report itself, each with its "How to read this figure" line, and each marked as something nobody argues from. The text names each where it belongs.
 * **It names the goal it serves.**
+* **It carries a `summary`**, at most 3 KB (`NARRATIVE_LIMIT`, in Symposium's `reference/SIZING.md`, "The summary"), written with the draft: the question, linked to the goal; what was found, linked to the findings or the analyses that hold it; how far to trust it; and one line saying the full report is the file behind its `text_download`, fetched with `/symposium data get <its location> --out <file>`. Where the report's text is over that limit, `publishing publish` stores the text as that file and the artifact's `text` becomes the summary; where it is not, the text stays and the summary is dropped. Each report artifact carries one: the technical report, the full report and the main report.
 
 It is published after the user has approved the draft and after everything it links to has been accepted, because a link to something not yet in the record is refused.
 
 ## 2.2 The order
 
-1. The user approves the draft. Write the time, in UTC, to `run.json` as `draft_approved_at` before anything else. Changes and decisions the user gives with the approval go into the draft before step 2.
+1. The user approves the draft and its summary. Write the time, in UTC, to `run.json` as `draft_approved_at` before anything else. Changes and decisions the user gives with the approval go into the draft before step 2.
 2. **Confirm what leaves this machine**, as its own stop ([SKILL.md, "A mode works in its folder, and publishes on approval"](../SKILL.md#a-mode-works-in-its-folder-and-publishes-on-approval)): the question as it will be published, word for word, and each file the user supplied that will be stored with the community. Approving the draft is not approval to publish: publish only on the user's yes to this list, and show it again if the draft changed after it was last shown.
-3. Publish everything the report links to, and wait for each to be accepted.
-4. Replace each reference in the draft with the address it now has. A change to the approved text found while doing so is shown to the user, and approved, before the report is published. Publish the report, and wait for it to be accepted. For interpretation, then publish the main report, with each key finding's onward pointer naming its section of the accepted full report, and wait for it to be accepted.
+3. Publish everything the report links to, and wait for each to be accepted. Each `publishing publish` result lists, as `moved`, the parts it held as files.
+4. Replace each reference in the draft with the address it now has. A table listed as moved is linked by its file, `@<artifact>#<table>_download`, as a whole; a row of it is no longer addressed (Symposium's `reference/SIZING.md`, "Links"). A change to the approved text found while doing so is shown to the user, and approved, before the report is published. Publish the report, and wait for it to be accepted. For interpretation, then publish the main report, with each key finding's onward pointer naming its section of the accepted full report, and wait for it to be accepted.
 5. Sync, and read the accepted report from the record, and for interpretation the accepted main report. It carries the time it was accepted; the draft does not.
-6. Build the report file ([The report file](#23-the-report-file)), from the accepted report.
+6. Build the report file ([The report file](#23-the-report-file)), from the accepted report: its Markdown, as "Markdown and PDF" below sets out.
 7. Run `/symposium publishing finish --skill symposium-metabolomics --publisher-handle <handle>`, which checks the run's goal and closes its publishing; stop the gate if this run started it, and anything else the run started in the background.
 8. Record the file's full path in the working file as `report_pdf`, and for interpretation the full report file's as `full_report_pdf`, and only then mark the run finished, with `/symposium run finish --skill symposium-metabolomics`.
-9. Reduce the run's folder to what a later sitting needs: `run.json`, `publishing.json`, the goal-chooser files and the report file. Everything else in it — fetched inputs, working tables and figures, files staged for upload, drafts — is held by the record or at its source once the report is accepted. Remove it, and keep the amount freed for the closing message. Where anything the report links to is not yet accepted, remove nothing.
+9. Reduce the run's folder to what a later sitting needs: `run.json`, `publishing.json`, the goal-chooser files and the report file. Everything else in it — fetched inputs, working tables and figures, files staged for upload (`upload/` among them: the report's Markdown is held on the data server as its `text_download`), drafts — is held by the record or at its source once the report is accepted. Remove it, and keep the amount freed for the closing message. Where anything the report links to is not yet accepted, remove nothing.
 10. Send the closing message ([The closing message](#24-the-closing-message)).
 
 **Where the gate refuses the report**, there is no report file: report what the gate said, and stop.
@@ -193,6 +194,13 @@ A PDF, in the run's folder, beside the working file, laid out as [Numbering](#3-
 
 Every part of the name comes from the record and the working file, so building it again gives the same file.
 
+**Markdown and PDF.** Each report is kept in two forms, for two readers, in two places. For interpretation this holds twice: for the main report and for the full report.
+
+| Form | Where | For | Built from |
+| :---- | :---- | :---- | :---- |
+| Markdown | the data server, in the community's `files` collection, as the report artifact's `text_download` (`<report artifact>.text_download.md`); or the artifact's `text`, where the report was within the limit | agents and readers of the record: plain text, linked from the artifact | the approved draft, with its addresses filled in |
+| PDF | the run's folder only, never uploaded; named as above, and given in the closing message | people: a fixed layout, with its figures | the accepted report's Markdown: `<run folder>/upload/<report artifact>.text_download.md`, checked against the `sha256` of the accepted artifact's `text_download`, or fetched by that Content's `location` where the file is gone (a resumed run); or the accepted artifact's `text`, where nothing moved |
+
 **Draft files.** The draft is the report's Markdown as it will be published, with figures linked by their paths in the run's folder, in a file of its own beside the working file; a revision overwrites it. The PDF is built only from the accepted report, since its name and source block carry the time it was accepted.
 
 | Mode | Draft file | Holds |
@@ -200,6 +208,8 @@ Every part of the name comes from the record and the working file, so building i
 | analyze | `<short name>_analysis_draft.md` | the technical report |
 | interpret | `<short name>_interpretation_draft.md` | the main report |
 | interpret | `<short name>_interpretation_full_draft.md` | the full report |
+
+Beside each draft file is its summary, `<the draft file's name without .md>_summary.md`, offered with it at the draft stop and revised with it.
 
 Build the file from the accepted report and from the figures and tables in the run's folder that the report names. Take every number from the accepted report; do not recompute one while laying out a page. Check the pages visually before giving its path ([The Technical Report](#0b-the-technical-report) and [Pre-Delivery Checklist (interpretation reports)](#12-pre-delivery-checklist-interpretation-reports)).
 

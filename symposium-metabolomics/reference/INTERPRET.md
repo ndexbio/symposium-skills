@@ -7,7 +7,8 @@ Nothing is published until the user approves those drafts and then confirms what
 machine ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
 The analysis is read from the library's record, as its publisher left it: the question it
-served, each stage's procedure, the result tables, the hand-off note and the technical report.
+served, each stage's procedure, the result tables, and the technical report with its "Hand-off note"
+section.
 [ANALYZE.md](ANALYZE.md) says what each of those holds. Only the analysis chosen at intake is
 read, as [Inputs](#3-inputs) sets out.
 
@@ -344,7 +345,7 @@ Required inputs include:
 * GNPS2 task information  
 * relevant source files or task identifiers  
 * each stage's procedure (the decisions made, by whom, with what parameters)  
-* the hand-off note and the technical report
+* the technical report, and its "Hand-off note" section: the open items, next steps and areas of interest analyze left. The report's body is its `text_download` where it was held as a file (Symposium's `reference/SIZING.md`, "Reading")
 
 Optional inputs may include:
 

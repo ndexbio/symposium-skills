@@ -68,6 +68,16 @@ def case_a_missing_stage_is_named():
     return ok, out
 
 
+def case_a_table_moved_to_a_file_counts_as_present():
+    arts = artifacts()
+    d = arts["data_detection_rate"]
+    del d["artifact"]["bins"]
+    d["objects"] = [o for o in d["objects"] if o["name"] != "bins_csv"]
+    d["objects"].append({"name": "bins_download", "type": "Content"})
+    code, out = run_check(arts)
+    return code == 0 and out.strip() == "complete", out
+
+
 def case_a_missing_table_and_file_are_named():
     arts = artifacts()
     d = arts["data_detection_rate"]

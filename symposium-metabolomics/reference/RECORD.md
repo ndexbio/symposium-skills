@@ -31,6 +31,14 @@ Within an artifact, a table held in a property is reached through a Content name
 `<property>_csv`; a file through a Content named `<name>_download`; a figure through
 `<name>_figure_download`; the code an Analysis ran through `code_download`.
 
+How each artifact is sized when published is [size_classes.json](size_classes.json), under the
+rules of Symposium's `reference/SIZING.md`. A table over its limit is moved by `publishing
+publish` into a file and reached through `<property>_download` in place of `<property>_csv`; a
+report's or a conjecture's body over its limit is moved the same way into `text_download`, and its
+`text` becomes the `summary` it was built with. Every narrative artifact — each report and each
+conjecture — is built with a `summary` ("SIZING.md", "The summary"). A reader takes a table or a
+body in either form.
+
 ## The goal identifies the run
 
 Each mode opens with one ResearchGoal, role `principal`, topic `goal`. Its `text` is the question
@@ -56,11 +64,13 @@ work in a community", says how goals are listed and which artifacts belong to on
 ## Analyze
 
 Role `importer` for the imports, `analyst` for every Analysis and its outputs, `scout` for the
-hand-off note and the report.
+report.
 
 ### Imports
 
-One Data artifact per input the analysis used, topic `input_<key>`. Those marked *always* are
+One Data artifact per input the analysis used, topic `input_<key>`. An input held at gnps2.org
+cites its location there; a file the user supplied, which has no location of its own, is stored
+with the community and cited from the import's `download` Content. Those marked *always* are
 imported by every analysis, unless the approved reuse table reuses them:
 
 | Key | Input |
@@ -78,7 +88,7 @@ imported by every analysis, unless the approved reuse table reuses them:
 
 One Analysis per stage, topic `analysis_<stage>`, its `procedure` stating the stage's block of
 [ANALYZE.md, "What Each Stage Records"](ANALYZE.md#14-what-each-stage-records) and naming the section it carried out, as
-`ANALYZE.md, "<heading>"`. Its outputs follow, each `produced_by` it. A stage the
+`ANALYZE.md, "<heading>"`. Its outputs follow, each a Data artifact `produced_by` it. A stage the
 reuse table reuses is not published again; the run's later Analyses cite its outputs.
 
 | Stage | Output topic | Tables (properties; files) |
@@ -95,8 +105,8 @@ reuse table reuses is not published again; the run's later Analyses cite its out
 | `removed_review` | `data_removed_review` | `flagged`, `added_back` |
 | `followup_<key>` | `data_followup_<key>` | one per follow-up the user approved: `summary`; files as it needs |
 
-Then the hand-off note, topic `handoff`, and the report, topic `technical_report`, each a
-NonGroundable: they orient a reader, and nothing is argued from them.
+Then the report, topic `technical_report`, a NonGroundable: it orients a reader, and nothing is
+argued from it.
 
 ### The columns that are always there
 
@@ -121,14 +131,14 @@ for conjectures, `scout` for the report.
 |---|---|---|
 | ResearchGoal | `goal` | as above |
 | Pointer to a table of an analysis | `pointer_<library topic>` | the rows a finding or analysis turns on, reproduced exactly, as a property with a groundable `rows_csv` ("Pointers") |
-| Literature source | `source_<key>` | the source, as the community's documents set out; its authors and identifier; a pointer where it comes from another community's cache ("Pointers") |
-| Data the run fetched | `data_<key>` | as the community's documents set out |
+| Literature source | `source_<key>` | a ScientificPublication: the source, as the community's documents set out; its authors and identifier; a pointer where it comes from another community's cache ("Pointers") |
+| Data the run fetched | `data_<key>` | a Data artifact, as the community's documents set out |
 | Pattern scan | `analysis_pattern_scan`, output `data_pattern_scan` | the Phase 1 scan as an Analysis; its output Data holds the table `patterns`, columns `pattern_id`, `theme`, `title`, `members`, `lower`, `higher`, `mean_log2fc`, `tier`, `tag`, `verdict`, `meaning`, one row per pattern evaluated, and the file `pattern_members`, columns `pattern_id`, `row_id` |
 | Additional analysis | `analysis_<key>`, output `data_<key>` | as for analyze |
 | Finding | `finding_<key>` | an Argument, as "A finding" sets out; its schematic as `schematic_figure_download` |
-| Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it |
+| Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it, built with its `summary`: the conjecture in a few sentences, linked to the patterns it rests on |
 | Report | `report` | a NonGroundable: the full report; the overview schematic as `overview_figure_download` |
-| Main report | `main_report` | a NonGroundable, published once the full report is accepted: the main report's text, in the structure [REPORT.md](REPORT.md), "Two Reports", gives it, its statements linked to the record as the full report's are, and each key finding ending with the address of its section in the full report |
+| Main report | `main_report` | a NonGroundable, published once the full report is accepted: the main report's text, in the structure [REPORT.md](REPORT.md), "Two Reports", gives it, its statements linked to the record as the full report's are, each key finding ending "full report, section <number>: <title>", naming its section in the full report in plain words, and the full report linked once as `@<report>` |
 
 ## A finding
 

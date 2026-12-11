@@ -19,7 +19,8 @@ response`.
    created. Where it is to be created, found and join it, as Symposium documents. Then settle with
    the user where its gate runs, and run `/symposium publishing start --skill
    symposium-metabolomics --community <interpretation community> --goal-name-property short_name
-   (--gate-handle <h> | --no-gate)`, which checks that the goal short name is free there; where it
+   (--gate-handle <h> | --no-gate) --size-classes <skill>/reference/size_classes.json`, which
+   checks that the goal short name is free there; where it
    is taken, ask the user for another, suggesting one, and run it again with
    `--goal-short-name <n>`.
 3. **"When publishing, reuse literature already published in Symposium?"**, right after
@@ -72,7 +73,10 @@ A Ground cites an address in its own record. Where an analysis is in the interpr
 a Ground cites the analysis's embedded tables directly. Every other table a finding or an analysis
 uses — one the analysis holds as a file, or one in another community — is brought in as a
 **pointer**, as [RECORD.md](RECORD.md), "Pointers", sets out. Copy by script, and compare the copy
-with its source before submitting.
+with its source before submitting. A table or a report body the analysis holds as a file is found
+as its `<part>_download` Content and fetched as Symposium's `reference/SIZING.md`, "Reading", sets
+out; read either form. A pointer copies only the rows a finding turns on: one that would copy a
+whole large table is refused when published.
 
 ## Literature
 

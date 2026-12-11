@@ -13,7 +13,8 @@ approval, closing — is in [SKILL.md](../SKILL.md); this document holds what is
    found and join it, taking the user through the paths Symposium documents for standing up a
    data server, founding a community and joining it. Then settle with the user where the
    library's gate runs, and run `/symposium publishing start --skill symposium-metabolomics
-   --community <library> --goal-name-property short_name (--gate-handle <h> | --no-gate)`, which
+   --community <library> --goal-name-property short_name (--gate-handle <h> | --no-gate)
+   --size-classes <skill>/reference/size_classes.json`, which
    checks that the goal short name is free there; where it is taken, ask the user for another,
    suggesting one, and run it again with `--goal-short-name <n>`. Check that the run is new ([SKILL.md](../SKILL.md), "A run is new, or it is said to exist already"). The run's goal is
    opened on approval ([SKILL.md](../SKILL.md), "A mode works in its folder, and publishes on

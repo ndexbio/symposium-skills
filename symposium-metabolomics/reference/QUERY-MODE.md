@@ -46,8 +46,10 @@ kind in it. Search that set for the question's terms, as Symposium sets out for 
 set, and read the artifacts that match: their properties, each Analysis's `procedure`, the tables
 they embed, the findings, conjectures and reports. An interpretation's
 graph includes the analysis tables it cites; a question about interpretations alone may draw on
-them, labelled as cited. A table held as a file is fetched into a temporary folder under
-`<user home>/.symposium-metabolomics/` and removed when the answer is given. How a cited artifact
+them, labelled as cited. A table or a report body held as a file — a `<part>_download` Content, as Symposium's
+`reference/SIZING.md`, "Reading", sets out — is fetched into a temporary folder under
+`<user home>/.symposium-metabolomics/` and removed when the answer is given; where a report's body
+was moved, its `text` is its summary. How a cited artifact
 was made is asked of Symposium for that artifact alone, when the question turns on it.
 
 ## 4. Answer

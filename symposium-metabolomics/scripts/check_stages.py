@@ -6,7 +6,8 @@ Reads every artifact JSON in `<run folder>/artifacts/` and checks it against the
 reference/RECORD.md: each input its Imports table marks *always*, as an import with topic
 `input_<key>`; and ("Stages") for each stage, an Analysis with topic `analysis_<stage>` and its
 Data with topic `data_<stage>`, holding each table the row names (as a property and its `<table>_csv`
-Content) and each file (a `<file>_download` Content). Each Analysis's `procedure` names the section of
+Content, or, where publishing moved it to a file, a `<table>_download` Content: Symposium's
+reference/SIZING.md) and each file (a `<file>_download` Content). Each Analysis's `procedure` names the section of
 reference/ANALYZE.md it carried out, as `ANALYZE.md, "<heading>"`, with a heading that is there.
 A stage or input the approved reuse table reuses is named with --reused (`<stage>`, `input_<key>`)
 and is not looked for.
@@ -110,6 +111,8 @@ def check(run: Path, reused: set[str]) -> list[str]:
             continue
         contents = {o.get("name") for o in data.get("objects", []) if o.get("type") == "Content"}
         for t in tables:
+            if f"{t}_download" in contents:
+                continue  # moved to a file when published
             if t not in data["artifact"]:
                 missing.append(f"data_{stage}.{t}: the table, as a property")
             if f"{t}_csv" not in contents:

@@ -140,13 +140,13 @@ def case_scripts_are_kept_in_the_run_code_folder():
 
 
 def case_record_states_types_and_the_main_report():
-    """RECORD.md and REPORT.md: the rule for types, the report and hand-off as NonGroundable, the
+    """RECORD.md and REPORT.md: the rule for types, the technical report as a NonGroundable, the
     main report as its own artifact checked by the closing, and genre for findings."""
     rec = " ".join((REF / "RECORD.md").read_text(encoding="utf-8").split())
     rep = " ".join((REF / "REPORT.md").read_text(encoding="utf-8").split())
     need = [
         (rec, "which type each metabolomics structure becomes, and how a composite structure is split across artifacts that cite one another, is this document's"),
-        (rec, "each a NonGroundable: they orient a reader, and nothing is argued from them."),
+        (rec, "a NonGroundable: it orients a reader, and nothing is argued from it."),
         (rec, "| Main report | `main_report` | a NonGroundable, published once the full report is accepted"),
         (rec, "| Pattern scan | `analysis_pattern_scan`, output `data_pattern_scan` |"),
         (rec, "## A finding"),

@@ -263,7 +263,8 @@ give the user the statement as a warning and go on. On `Version success`, or whe
 carries neither statement, go on.
 
 **The Symposium in place has to have the `run`, `goal-chooser` (with `graph`) and `publishing`
-commands, and document goals, their graphs and the goal isolation levels.** `/symposium --help` lists its commands, and its own routing of what to read
+commands, with `publishing start --size-classes`, and document goals, their graphs, the goal
+isolation levels and sizing what a run publishes.** `/symposium --help` lists its commands, and its own routing of what to read
 says what it documents. Where either is missing, tell the user to update it from the same releases
 page before going on.
 
@@ -294,7 +295,7 @@ concepts here makes this skill legible; it stands in for none of that reading.
 | `analyst` | each stage of the analysis, and each table it produces |
 | `researcher` | each finding argued from the tables, and the analyses a hypothesis calls for |
 | `hypothesize` | a hypothesis offered before the evidence is in |
-| `scout` | the hand-off note and the report |
+| `scout` | the report |
 
 **2. Read, before building anything:** the **operating instructions for a Member**; the
 **charter of each publishing role** the mode uses; the **standing policies** on where a result
@@ -371,7 +372,9 @@ files. In this skill's terms:
   was recommended.
 - **A table is a stage's output.** One a reader can read is embedded. A larger one is described
   and held as a file; analyze cannot know which of its rows a later finding will turn on, so it
-  embeds none.
+  embeds none. How large is too large, and how a part becomes a file, is Symposium's
+  `reference/SIZING.md`, which `publishing publish` applies with this skill's
+  [reference/size_classes.json](reference/size_classes.json).
 - **A figure** is held beside the table it plots, with a line saying how to read it that states
   no result.
 - **A schematic plots no values**, so it has no table to sit beside. An interpretation

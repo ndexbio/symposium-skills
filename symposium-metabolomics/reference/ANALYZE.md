@@ -75,7 +75,7 @@ The skill should:
 8. Assess the sensitivity of important findings to major analytical decisions when appropriate.  
 9. Review the features removed during filtering and flag any that may have been removed incorrectly.  
 10. Draft the technical report ([The Technical Report](#16-the-technical-report)).  
-11. Write a hand-off note with open items, recommended technical next steps, and areas of potential interest for follow-up ([The Hand-Off Note and Next Steps](#17-the-hand-off-note-and-next-steps)).  
+11. Write the hand-off note, the technical report's "Hand-off note" section, with open items, recommended technical next steps, and areas of potential interest for follow-up ([The Hand-Off Note and Next Steps](#17-the-hand-off-note-and-next-steps)).  
 12. Process the unfiltered feature table with the same transformations, normalizations, and analyses as the final filtered table, and publish it beside the filtered one ([Parallel Unfiltered Table](#13a-parallel-unfiltered-table)).
 13. Report the detection-rate bins with MS/MS and library match rates, for every run ([Detection-Rate Bins and MS/MS Match Rate](#13b-detection-rate-bins-and-msms-match-rate)), as tables of its own and a figure in the technical report.
 14. When a molecular network is available, run the molecular-network analysis by default ([Molecular-Network Analysis](#13c-molecular-network-analysis)): network summary, delta-mass inventory, compound classes with a fixed color key, and the volcano plot by class, each as tables of its own with figures in the technical report.
@@ -2143,7 +2143,7 @@ Report results descriptively. Leave biological interpretation (pathways, mechani
 
 ## Objective
 
-Give interpretation everything it needs, and make explicit what is unresolved. [Open items](#171-open-items) to 17.3 are published together as one hand-off note; it orients a reader and nothing is argued from it. This section stays technical and statistical and makes no biological claims.
+Give interpretation everything it needs, and make explicit what is unresolved. [Open items](#171-open-items) to 17.3 are written as the technical report's "Hand-off note" section ([REPORT.md](REPORT.md), item 14); it orients a reader and nothing is argued from it. This section stays technical and statistical and makes no biological claims.
 
 ## 17.1 Open items
 
@@ -2187,6 +2187,6 @@ Interpretation starts from the library's record, so what the analysis publishes 
 * **The question**, verbatim, as the goal.  
 * **Figures:** every figure has a 1 to 2 sentence "How to read this figure" line, in plain language (what the axes, colors, symbols or bars mean and what to look for; no result stated), in the conversation, in the technical report and in the description the figure is published with ([REPORT.md, "Visual Style (match the reference reports)"](REPORT.md#4-visual-style-match-the-reference-reports), Figures). Applies to the detection-rate, molecular-network, internal-standard, feature-merge, batch-correction, normalization and QC figures alike.  
 * The code that generated each result, with the stage it carried out.  
-* **The hand-off note** ([Open items](#171-open-items) to 17.3), and the technical report.
+* **The technical report**, whose "Hand-off note" section holds [Open items](#171-open-items) to 17.3.
 
 A table a reader can read is embedded. A larger one is described — its rows, its columns, how many of each, how a row is addressed — and held as a file. Which tables a finding will turn on is not known yet, so none of a large table's rows is embedded here.
