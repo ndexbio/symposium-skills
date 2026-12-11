@@ -72,6 +72,12 @@ Reply with one JSON object and nothing else:
 """
 
 
+
+def yes(value):
+    """The relay's yes or no by its meaning: true, or the word true or yes, whatever its case;
+    anything else, the word false included, is no."""
+    return value is True or (isinstance(value, str) and value.strip().lower() in ("true", "yes"))
+
 def strip_trailer(text):
     """The reply without drive.sh's closing `[turns: … ]` line."""
     return re.sub(r"\n*\[turns:[^\n]*\]\s*$", "", text).rstrip() + "\n"
@@ -119,7 +125,7 @@ def main(argv=None):
                            reply=strip_trailer(pathlib.Path(a.reply).read_text(encoding="utf-8")))
     text, cost = ask(prompt)
     got = parse(text)
-    result = {"done": bool(got.get("done")), "keys": got.get("keys") or [],
+    result = {"done": yes(got.get("done")), "keys": got.get("keys") or [],
               "answer": (got.get("answer") or "").strip(), "unlisted": [str(u) for u in got.get("unlisted") or []],
               "cost_usd": cost}
     if not result["done"]:

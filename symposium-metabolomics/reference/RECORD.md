@@ -35,9 +35,10 @@ How each artifact is sized when published is [size_classes.json](size_classes.js
 rules of Symposium's `reference/SIZING.md`. A table over its limit is moved by `publishing
 publish` into a file and reached through `<property>_download` in place of `<property>_csv`; a
 report's or a conjecture's body over its limit is moved the same way into `text_download`, and its
-`text` becomes the `summary` it was built with. Every narrative artifact — each report and each
-conjecture — is built with a `summary` ("SIZING.md", "The summary"). A reader takes a table or a
-body in either form.
+`text` becomes its summary. Every narrative artifact — each report and each conjecture — is built
+with its summary file beside its artifact file, `<artifact name>.summary.md` beside
+`<artifact name>.json` ("SIZING.md", "The summary"); the summary is never a property. Nothing else
+of an artifact changes when it is published. A reader takes a table or a body in either form.
 
 ## The goal identifies the run
 
@@ -136,7 +137,7 @@ for conjectures, `scout` for the report.
 | Pattern scan | `analysis_pattern_scan`, output `data_pattern_scan` | the Phase 1 scan as an Analysis; its output Data holds the table `patterns`, columns `pattern_id`, `theme`, `title`, `members`, `lower`, `higher`, `mean_log2fc`, `tier`, `tag`, `verdict`, `meaning`, one row per pattern evaluated, and the file `pattern_members`, columns `pattern_id`, `row_id` |
 | Additional analysis | `analysis_<key>`, output `data_<key>` | as for analyze |
 | Finding | `finding_<key>` | an Argument, as "A finding" sets out; its schematic as `schematic_figure_download` |
-| Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it, built with its `summary`: the conjecture in a few sentences, linked to the patterns it rests on |
+| Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it, built with its summary file beside it: the conjecture in a few sentences, linked to the patterns it rests on |
 | Report | `report` | a NonGroundable: the full report; the overview schematic as `overview_figure_download` |
 | Main report | `main_report` | a NonGroundable, published once the full report is accepted: the main report's text, in the structure [REPORT.md](REPORT.md), "Two Reports", gives it, its statements linked to the record as the full report's are, each key finding ending "full report, section <number>: <title>", naming its section in the full report in plain words, and the full report linked once as `@<report>` |
 

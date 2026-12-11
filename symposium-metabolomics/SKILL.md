@@ -225,10 +225,14 @@ interpret run also publishes through Symposium's `publishing` commands. What is 
   and digits joined by underscores; where `run start` refuses one, correct it and run it again.
   At every later sitting of the run,
   run the same command with the same short name before anything else.
-- **`run.json` holds**, beyond the fields `RUNS.md` sets out: the mode; the task ID and host; the
-  question, verbatim; every intake answer, with each file the user supplied named by its full path, and every decision the user made, each with what it
-  decides; for analyze, `reuse` (`none`, `communities` or `goals`, with what `analyze.reuse`
-  captured) and the reuse table as approved; for interpret, its `analysis_sources`, its answer to
+- **`run.json` holds**, beyond the fields `RUNS.md` sets out, these fields by these names and
+  types, which [scripts/check_stages.py](scripts/check_stages.py) checks before the analyze draft:
+  `mode`, exactly `"analyze"`, `"interpret"` or `"query"`; for analyze, `task`, an object
+  `{"id": "<task ID>", "host": "<host>"}`; `question`, the question as a string, verbatim; and for
+  analyze, `reuse`, exactly `"none"`, `"communities"` or `"goals"` — what `analyze.reuse` captured
+  stays in its response file, `goal_chooser.analyze.reuse.response.json`, and nowhere else. It also
+  holds every intake answer, with each file the user supplied named by its full path, and every decision the user made, each with what it
+  decides; for analyze, the reuse table as approved; for interpret, its `analysis_sources`, its answer to
   reusing published literature, and `literature_sources`, and the patterns with their state; the time the user approved the draft,
   in UTC, as `draft_approved_at`, written before anything else is done on that approval; every stop
   the memory guard made, as `memory_guard_stops` ([On scripts](#on-scripts)); for interpret, the
@@ -426,7 +430,8 @@ correction, is the one analysis piece shipped, because a correction validated ag
 implementation should not be rewritten each time; [reference/ANALYZE.md, "Batch and drift correction (QCRSC)"](reference/ANALYZE.md#310-batch-and-drift-correction-qcrsc)
 says when it runs. [scripts/check_stages.py](scripts/check_stages.py) checks, before the draft
 report, that every stage has written what it publishes
-([reference/ANALYZE.md, "Stages"](reference/ANALYZE.md#stages)).
+([reference/ANALYZE.md, "Stages"](reference/ANALYZE.md#stages)), and that `run.json` holds the
+fields "The run, and its working file" fixes, by their names and types.
 [scripts/closing.py](scripts/closing.py) prints the closing message after its first line, from
 the working file, once it has checked the report is the mode's
 ([reference/REPORT.md, "The closing message"](reference/REPORT.md#24-the-closing-message)).

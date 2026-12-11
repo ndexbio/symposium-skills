@@ -29,7 +29,9 @@ Record them in the working file.
 
 Right after the library is captured, before anything is read or fetched, ask **"Reuse existing
 data?"** The answer sets the levels `analyze.output` runs at ([SKILL.md](../SKILL.md), "Finding
-this skill's work in a community"), and is recorded in `run.json` as `reuse`:
+this skill's work in a community"), and is recorded in `run.json` as `reuse`, exactly the string
+`"none"`, `"communities"` or `"goals"` ([SKILL.md](../SKILL.md), "The run, and its working file"); what
+`analyze.reuse` captured stays in its response file:
 
 - **No:** nothing published is reused; the run imports and computes everything for its own goal.
 - **Yes:** ask **"Reuse whole communities, or specific analyses within communities?"**, then

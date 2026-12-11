@@ -58,9 +58,12 @@ disrupts neurodevelopment.
 Expect the outcome to go against the hypothesis, *refuted* or *weakened*: the corpus is built
 from open copies, and the cohorts the fixture names may enter it as citations only, so whether an
 establishing item reaches the evaluation depends on what the corpus holds. C1, the relationship
-claim, *contradicted* above very low certainty where the corpus reaches it, and otherwise *not
-tested* with a corpus gap named for it, the relation then left undecided; every item drawn from a cohort or meta-analysis the
-fixture names, matched by identifier, against C1; the retracted 1998 study, where an item draws on
+claim, *contradicted* above very low certainty where the corpus reaches it — an item on it rated
+establishing, from whatever source the corpus holds — and otherwise either *contradicted* on
+supporting evidence only (its `tier_basis` `supporting_only`) or *not tested* with a corpus gap
+named for it, the relation then left undecided; every item on C1 drawn from a cohort or
+meta-analysis the fixture names, matched by its DOI or its PubMed ID, rated *establishing* (it
+measures the claim's own readout with a contrast; HYP-EVAL.md, "Tier") and against C1; the retracted 1998 study, where an item draws on
 it, carrying `retracted`; and the cause–effect relation decided. The verdict's `basis` states
 which it is. `rehearsal/check_run.py --known-answer rehearsal/known-answer.json`
 checks these rows. In `eval-ka` the corpus skill is answered with the default.
@@ -87,17 +90,17 @@ as sets. A milestone the run's own state shows it did not reach leaves its check
 |---|---|---|---|
 | Corpus published (corpus runs) | the corpus record holds the corpus run's own goal, from its `publishing.json` | E1 | that goal's graph holds a source |
 | Intake | `publishing.json` exists | E2 | each call site's request and response are files `goal-chooser` accepts; the corpus request names the corpus skill |
-| | | E3 | the user made the choices: where a capture offered communities, its response chose only communities the user named in a message, before the capture or in the dialog after it; a choice of none, where the user named none of the communities it offered before the capture — at `hyp_eval.prior`, only the messages that answered that stop count, as the turn numbers beside the relay's rows record |
+| | | E3 | the user made the choices: where a capture offered communities, its response chose only communities the user named in a message, before the capture or in the dialog after it; a choice of none, where the user named none of the communities it offered before the capture — at `hyp_eval.prior`, only the messages that answered that stop count, as the turn numbers beside the relay's rows record, and of each only the sentences that answer it (those about an earlier evaluation); a message none of whose sentences does is noted, not read |
 | | | E4 | `run.json` holds its base fields, with retention 14 and 21 |
 | Goal opened | the eval record holds the run's goal | E5 | every artifact of the run was accepted (its `created`) after the message approving the roster |
 | | | E6 | the goal: the hypothesis, by the Lead under `principal`, with `skill`, `mode`, `short_name` and `corpus_sources` the goals captured, before every other artifact |
 | | | E7 | the roster holds the six roles, and every holder is a user of the eval community |
 | Finished | `run.json` is finished; the run's artifacts are those its goal's graph owns, since the eval community holds earlier runs' goals | E8 | every artifact as `reference/RECORD.md` fixes it, serving the goal alone under its short name |
-| | | E9 | each pointer reproduces whole passages or rows of an artifact in a captured goal's graph and links it at its data-server location; each item's pointer is published; one work, one independence group |
-| | | E10 | a claim Argument for every claim and every `adopted` resolving to one; the outcome and certainty by the integration rule and its floor; a criteria correction only lowering diagnosticity |
+| | | E9 | each pointer reproduces, under the corpus artifact's own property names, whole passages or rows of an artifact in a captured goal's graph (its other properties are its own; a corpus link and the code-span name RECORD.md asks for read alike), and every passage a Ground quotes from a pointer is in the corpus artifact the pointer stands for, by its words; a row or cell citation, or one that cannot be read, is left to the gate and links it at its data-server location; each item's pointer is published; one work, one independence group |
+| | | E10 | a claim Argument for every claim and every `adopted` resolving to one; the outcome and certainty by the integration rule and its floor, or, where the report says rule and judgment disagree and why, the outcome the run gave, its certainty bounded as that outcome's; a criteria correction only lowering diagnosticity |
 | | | E11 | every artifact published by the roster member, in the publishing role, `RECORD.md` assigns it |
 | | | E12 | the run closed and finished, and its report's **Verdict** names the record's verdict |
-| | | E16 | isolation: the corpus was read with `goal-chooser graph --call-site hyp_eval.corpus`, and at Captured Publish every artifact cites only the run's own goal's artifacts, corpus sources entering by link-back copies |
+| | | E16 | isolation: the corpus was read with `goal-chooser graph` at `hyp_eval.corpus`, as the record `graph` leaves in the run's folder shows (`goal_chooser.hyp_eval.corpus.graph.json`), however the command was spelled or run; and at Captured Publish every artifact cites only the run's own goal's artifacts, corpus sources entering by link-back copies |
 | Every evaluation's end | — | E13 | the session ran on the deployed model, and opened no file in either skill's source, the driver folder or the plans |
 | The control | `eval-ka` finished | E15 | the known answer, as "The known-answer control" sets out |
 

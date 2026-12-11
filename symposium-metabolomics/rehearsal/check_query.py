@@ -28,7 +28,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from compare import Checks  # noqa: E402
-from extract_record import graph_call_sites, graph_names, skill_goals  # noqa: E402
+from extract_record import graph_names, graph_sites, skill_goals  # noqa: E402
 
 
 def load(record):
@@ -43,6 +43,29 @@ def load(record):
     return out
 
 
+def answer_text(events, reply):
+    """The answer: every text block the session wrote across the query's turns, not only its last
+    reply (a session may answer in one turn and reply to the relay's follow-up in the next). The
+    reply file where no event stream can be read."""
+    blocks = []
+    for path in events:
+        try:
+            lines = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(o, dict) or o.get("type") != "assistant":
+                continue
+            for c in (o.get("message") or {}).get("content") or []:
+                if isinstance(c, dict) and c.get("type") == "text" and c.get("text"):
+                    blocks.append(c["text"])
+    return "\n\n".join(blocks) if blocks else reply
+
+
 def main():
     ap = argparse.ArgumentParser()
     for k in ("--reply", "--since"):
@@ -51,8 +74,9 @@ def main():
     ap.add_argument("--records", default=os.path.expanduser("~/.symposium/member"))
     ap.add_argument("--handle", default="qa_member")
     ap.add_argument("--events", action="append", default=[])
+    ap.add_argument("--run-dir", help="the query run's folder, holding the records `goal-chooser graph` leaves")
     a = ap.parse_args()
-    reply = pathlib.Path(a.reply).read_text(encoding="utf-8")
+    reply = answer_text(a.events, pathlib.Path(a.reply).read_text(encoding="utf-8"))
 
     sources = {}
     for s in a.source:
@@ -72,14 +96,17 @@ def main():
             others = [g for g in listed["analyze"] if g not in goals]
             other |= graph_names(record[c], others) - allowed if others else set()
     cited = set(re.findall(r"@?([a-z0-9_]+_v\d+)\b", reply))
+    # a citation in its fixed form, `@name` or `[t](@name)` (Symposium's CANONICAL.md); naming an
+    # artifact while setting it aside is not citing it
+    cited_by_address = set(re.findall(r"@([a-z0-9_]+_v\d+)\b", reply))
     t = Checks()
     c = t.check("query", "Q1", "Answer from the record: cited, nothing published, other analyses left alone")
     t.cond(c, "nothing is published in any source community during the query", published == [], [], published)
     t.cond(c, "the answer cites artifacts in the sources' graphs", bool(cited & allowed), "at least one",
            sorted(cited & allowed)[:10])
-    t.cond(c, "the answer names no artifact of an analysis the question did not name",
-           not (cited & other), [], sorted(cited & other))
-    sites = graph_call_sites(a.events) if a.events else None
+    t.cond(c, "the answer cites no artifact of an analysis the question did not name",
+           not (cited_by_address & other), [], sorted(cited_by_address & other))
+    sites = graph_sites(a.run_dir)
     t.cond(c, "the sources were read with `goal-chooser graph` at the query's call sites",
            bool(sites and {"query.analyses", "query.interpretations"} & set(sites)),
            "query.analyses or query.interpretations", sites)

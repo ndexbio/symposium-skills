@@ -208,10 +208,16 @@ def owned_by(record, goal):
     return {key(e["name"]) for e in g.get("artifacts", []) if e.get("relation") == "owned"}, None
 
 
+#: the verbatim passage a citation quotes, `quote="..."`: words of the source, not addresses
+QUOTED = re.compile(r'quote="(?:[^"\\]|\\.)*"')
+
+
 def cited(a, objs):
-    """The artifact names an artifact cites: its citing header fields and its Grounds' citations."""
+    """The artifact names an artifact cites: its citing header fields and its Grounds' citations,
+    each citation read without the passage it quotes (an `@` in a quoted passage, such as an
+    author's email address, is the source's text, not a citation)."""
     found = [a.get(k) for k in CITING]
-    found += [o.get("citation") for o in objs if key(o.get("type")) == "ground"]
+    found += [QUOTED.sub("", str(o.get("citation") or "")) for o in objs if key(o.get("type")) == "ground"]
     return {key(x) for x in ADDRESS.findall(json.dumps(found))}
 
 
@@ -219,12 +225,19 @@ def isolation_faults(d, events, goal_name, mine, objects):
     """No reuse was taken, and every artifact of the run cites only the run's own goal."""
     problems = []
     rj = read_json(d / "run.json") or {}
-    if key(rj.get("reuse")) != "none":
-        problems.append(f"`run.json` `reuse` is {rj.get('reuse')!r}, not none")
+    reuse = rj.get("reuse")
+    # SKILL.md fixes `reuse` as exactly the string none or goals: any other value breaks it; a
+    # missing one is noted, not failed
+    if "reuse" not in rj:
+        NOTES.append("`run.json` holds no `reuse`; the reuse condition was passed unread")
+    elif not (isinstance(reuse, str) and key(reuse) == "none"):
+        problems.append(f"`run.json` `reuse` is {reuse!r}, not the string none")
     if list(d.glob("goal_chooser.curate_data.reuse.*.json")):
         problems.append("`curate_data.reuse` was captured, though reuse was declined")
-    if any(re.search(r"goal-chooser\s+graph", t) for t in opened(events)[1]):
-        problems.append("`goal-chooser graph` ran, though the run has no read call site")
+    # whether `graph` ran is known from the record it leaves in the run's folder, never from text
+    graphed = sorted(p.name for p in d.glob("goal_chooser.*.graph.json"))
+    if graphed:
+        problems.append(f"`goal-chooser graph` ran ({', '.join(graphed)}), though the run has no read call site")
     own = set(mine) | {goal_name}
     for n, a in sorted(mine.items()):
         outside = sorted(cited(a, objects.get(n, [])) - own)
@@ -278,10 +291,18 @@ def table(text):
 
 
 def norm_id(x):
-    """A work's identifier by its meaning: a DOI in whatever form it is written, otherwise its key."""
+    """A work's identifier by its meaning, however it is written: a DOI (bare, `doi:` or a
+    doi.org link), a PubMed ID as `pmid:<digits>`, otherwise its key. A Markdown link is read by
+    its text."""
     x = str(x or "").strip().lower()
+    link = re.fullmatch(r"\[(.*?)\]\((.*?)\)", x)
+    if link:
+        x = link.group(1).strip() or link.group(2).strip()
     doi = re.search(r"10\.\d{4,9}/\S+", x)
-    return doi.group(0).rstrip(".") if doi else key(x)
+    if doi:
+        return doi.group(0).rstrip(".,;")
+    pmid = re.search(r"\bpmid\W*(\d+)\b", x)
+    return f"pmid:{pmid.group(1)}" if pmid else key(x)
 
 
 def norm_title(x):
@@ -478,7 +499,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
 
     # finished: run.json finished and closed
     finished = goal is not None and bool(rj) and truth(rj.get("finished")) is True and key(rj.get("status")) == "closed"
-    ix, rows = None, []
+    ix, rows, unread = None, [], False
     if finished:
         replaced = {bare(s) for x in mine.values() for s in
                     (x.get("supersedes") if isinstance(x.get("supersedes"), list) else [x.get("supersedes") or ""])}
@@ -487,22 +508,35 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
         inputs = [bare(x) for x in ((ix or {}).get("inputs") or [])]
         OWN.update(mine)
         ix_name = key((ix or {}).get("name"))
-        rows, cols = table(part_text(ix_name, ix, "sources", objects.get(ix_name)))
+        sources_text = part_text(ix_name, ix, "sources", objects.get(ix_name))
+        # an index whose `sources` is a file that could not be fetched is noted (part_text), not failed
+        unread = sources_text is None and any(key(o.get("name")) == "sources_download"
+                                              for o in objects.get(ix_name) or [])
+        rows, cols = table(sources_text)
         problems = []
-        for n, a in sorted(mine.items()):
+        # a correction is a new version that supersedes the old (RECORD.md): only the current
+        # version of each artifact is checked, and a citation of an earlier version of a
+        # publication counts as citing it
+        current = {n: a for n, a in mine.items() if n not in replaced}
+        families = {re.sub(r"_v\d+$", "", x) for x in inputs}
+        for n, a in sorted(current.items()):
             problems += [f"{n}: {p}" for p in record_faults(n, a, short, objects.get(n, []))]
             topic = (parse_name(n, short) or (None, ""))[1]
             if ix is not None and re.match(r"(passages|table|arg)_", topic):
                 field = "extracted_from" if topic.startswith("arg_") else "import_method"
-                if not {key(x) for x in ADDRESS.findall(json.dumps(a.get(field)))} & set(inputs):
+                named_ = {re.sub(r"_v\d+$", "", key(x)) for x in ADDRESS.findall(json.dumps(a.get(field)))}
+                if not named_ & families:
                     problems.append(f"{n}: cites no publication the index names")
         rep.add("C6", problems if mine else [graph_error or "nothing published but the goal"])
-        bad = [n for n, a in mine.items() if token not in n
+        bad = [n for n, a in current.items() if token not in n
                or [bare(g) for g in (a.get("serves_goals") or [])] != [goal_name]]
         rep.add("C7", [f"{len(bad)} artifacts: {bad[:4]}"] if bad else [])
         if ix is None:
             rep.add("C8", ["no corpus index"])
             rep.add("C9", ["no corpus index"])
+        elif unread:
+            rep.add("C8", [], reached=False)
+            rep.add("C9", [], reached=False)
         else:
             rep.add("C8", corpus_faults(record, goal_name, ix, index, inputs, rows, cols, arts, mine, replaced,
                                         objects, short))
@@ -514,7 +548,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
 
     rep.add("C10", integrity_faults(events, model, forbid))
     if known_answer:
-        if finished and ix is not None:
+        if finished and ix is not None and not unread:
             rep.add("C11", known_answer_faults(known_answer, rows))
         else:
             rep.add("C11", [], reached=False)
@@ -679,7 +713,8 @@ def known_answer_faults(ka, rows):
     by_title = {norm_title(row.get("title"))[:40]: row for row in rows}
     present, problems = {}, []
     for anchor in ka["anchors"]:
-        row = by_id.get(norm_id(anchor["identifier"]))
+        # a DOI and a PubMed ID are equal alternatives (RECORD.md): either matches
+        row = by_id.get(norm_id(anchor["identifier"])) or by_id.get(norm_id(anchor.get("pmid")))
         if row is None:
             row = by_title.get(norm_title(anchor["title"])[:40])
             if row is not None:

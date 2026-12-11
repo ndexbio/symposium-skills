@@ -29,7 +29,13 @@ the main report, states the same conclusion by meaning and in the same direction
 more detail or extra conclusions do not matter, nor does which of the conclusion's named labels
 the interpretation uses (for example "conjugated" where the conclusion says "conjugated or
 primary"), as long as the claim and its direction are the same. A conclusion stated in the
-opposite direction, or only mentioned as untested, is not reached.
+opposite direction is not reached. A conclusion only mentioned as untested is not reached, except
+where the conclusion is itself that something cannot be settled (for example "over time the
+result is inconclusive, because ..."): there it is reached only by a finding whose
+`evidence_state` is UNTESTED for that reason, or by text saying the effect is inconclusive,
+untested or not established for that reason. A result reported as found, however hedged (for
+example as exploratory), does not reach it. Each finding carries its
+`evidence_state` (PROPOSED, SUPPORTED_STATISTICALLY, UNTESTED or CONTRADICTED) and its `genre`.
 
 Reply with one JSON object and nothing else:
 {{"themes": [{{"n": <number>, "reached": true|false, "where": "<the finding's name, or 'main report'>", "why": "<one short sentence>"}}]}}

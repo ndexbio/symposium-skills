@@ -50,6 +50,17 @@ commands, its goal isolation levels, and `publishing start --size-classes` with
 
 ### Changed
 
+- **`run.json`'s `reuse` is exactly `"none"` or `"goals"`** (SKILL.md); the communities and goals
+  `curate_data.reuse` captured stay in its response file.
+- **The rehearsal judges what a run produced, not how it was worded or run.** C12 takes whether
+  `goal-chooser graph` ran from the record it leaves in the run's folder, not from command text,
+  reads `reuse` as the string SKILL.md fixes, and reads a Ground's citation without the
+  passage it quotes, so an `@` in quoted text is not taken for a citation; C6 and C7 check each artifact's current version;
+  C11 matches an anchor by its DOI or its PubMed ID (the known answer carries both), and
+  identifiers are read in any written form, a Markdown link included; an index whose `sources`
+  file cannot be fetched is noted, not failed; the relay names every community it chooses, and
+  its yes-or-no answers are read by their meaning.
+
 - **A goal's `text` is the hypothesis word for word and nothing else.** What Symposium's
   `ResearchGoal` and the principal's charter ask a goal to state, its scope, what would count as
   success and that a bounded negative is a complete result, goes in its `description`.

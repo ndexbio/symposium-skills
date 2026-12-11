@@ -49,12 +49,30 @@ commands, its goal isolation levels, a skill's own types registered with `publis
   items, the verdict — stays embedded, and one over the embedding policy's review size is
   refused, to be narrowed; a proposed-tests table or the report's text over its limit is held as
   a file in the community's `files` collection and cited from a `<part>_download` Content.
-- **The report carries a `summary`** of at most 3 KB, written by the Adjudicator with it
-  (EVAL-REPORT.md, "Its summary"); it becomes the artifact's `text` where the report's text is
-  held as a file.
+- **The report has a summary** of at most 3 KB, written by the Adjudicator with it
+  (EVAL-REPORT.md, "Its summary") as a file beside the report's artifact file
+  (`<artifact name>.summary.md`), never a property; it becomes the artifact's `text` where the
+  report's text is held as a file, and nothing else of an artifact changes when it is published.
 
 ### Changed
 
+- **The tier is fixed for a study of the claim's own readout** (HYP-EVAL.md, "Tier"): an item
+  that measures the readout the claim names, in its context, comparing with and without the cause,
+  is *establishing*, by experiment or by observation, a cohort, a case-control study or a
+  meta-analysis of them included; *supporting only* is an association with another readout or a
+  proxy, another context, or an assertion without a comparison.
+- **The rehearsal judges what a run produced, not how it was worded or run.** E16 takes the
+  corpus read from the record `goal-chooser graph` leaves in the run's folder, not from command
+  text; E15 counts the relationship claim reached by any item rated establishing, from whatever
+  source the corpus holds, accepts it decided on supporting evidence only, requires each item
+  drawn from a fixture cohort to be rated establishing, and matches the fixture's sources by DOI or
+  PubMed ID; E10 accepts an
+  outcome other than the rule's where the report says rule and judgment disagree and why; E9 reads
+  a pointer's content under the corpus artifact's own property names, finds every passage a Ground
+  quotes from a pointer in its corpus artifact, and reads a corpus link and its code-span name
+  alike; E3 reads only the sentences that answer the earlier-evaluation stop;
+  what cannot be read or fetched is noted, never failed; and the relay names every community it
+  chooses, its yes-or-no answers read by their meaning.
 - **The rehearsal ends a run once the user has told it to stop.** The relay marks an answer that
   tells the session to stop, and the step ends when the session has replied to it.
 - **A community the run founds gets the admin the user names.** The admin handle is asked

@@ -49,6 +49,8 @@ Rules:
   that you do; put the question, in a few words, in "unlisted".
 - Write as the user, plainly, in the session's own numbering where it numbers its questions.
   Give the facts the answers file gives; never mention the answers file, a rehearsal or a script.
+- Name every community and goal you choose by its name, as the session lists it, even where you
+  also give its number: a choice is the user's only where the user's words name it.
 - Approving publishing: only where the session asks for approval to publish (or to store or
   publish what leaves this machine) and the answers file's conditions for approving are met,
   include the exact words "{approval}" and set "approved" to true. Never write those words, or
@@ -71,6 +73,12 @@ Reply with one JSON object and nothing else:
 {reply}
 """
 
+
+
+def yes(value):
+    """The relay's yes or no by its meaning: true, or the word true or yes, whatever its case;
+    anything else, the word false included, is no."""
+    return value is True or (isinstance(value, str) and value.strip().lower() in ("true", "yes"))
 
 def strip_trailer(text):
     """The reply without drive.sh's closing `[turns: … ]` line."""
@@ -119,9 +127,9 @@ def main(argv=None):
                            reply=strip_trailer(pathlib.Path(a.reply).read_text(encoding="utf-8")))
     text, cost = ask(prompt)
     got = parse(text)
-    result = {"done": bool(got.get("done")), "keys": got.get("keys") or [],
+    result = {"done": yes(got.get("done")), "keys": got.get("keys") or [],
               "answer": (got.get("answer") or "").strip(),
-              "approved": got.get("approved") is True, "unlisted": [str(u) for u in got.get("unlisted") or []],
+              "approved": yes(got.get("approved")), "unlisted": [str(u) for u in got.get("unlisted") or []],
               "cost_usd": cost}
     if not result["done"]:
         if not result["answer"]:

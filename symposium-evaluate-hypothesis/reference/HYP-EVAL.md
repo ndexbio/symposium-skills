@@ -400,9 +400,12 @@ dose–response gradient, or where the plausible biases would have run against w
 
 **Two fixed labels.**
 
-- **Tier** — *establishing*, where the item observes the readout the claim names, in the context
-  the claim names; *supporting only*, where it shows an association, a context, or a reviewer's
-  assertion.
+- **Tier** — *establishing*, where the item measures the readout the claim names, in the context
+  the claim names, comparing with and without the cause (exposed and unexposed), whether by
+  experiment or by observation: a cohort or case-control study of the claim's own readout, or a
+  meta-analysis of such studies, is establishing; *supporting only*, where it shows an association
+  with another readout or a proxy, a context other than the claim's, or a reviewer's assertion
+  without a comparison.
 - **Contrast** — whether the item compares with and without the cause, or observes one condition;
   and whether, in the population it studied, the effect could have been seen at all.
 

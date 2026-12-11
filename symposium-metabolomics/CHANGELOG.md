@@ -48,15 +48,29 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   file in the community's `files` collection and cited from a `<part>_download` Content; content
   a finding grounds on (pointers, sources, interpret's own data) stays embedded, and a pointer
   that copies a whole large table is refused, to be narrowed to the rows the finding turns on.
-- **Each report and each conjecture carries a `summary`** of at most 3 KB, drafted beside the
-  report as `<draft>_summary.md` and approved with it; it becomes the artifact's `text` where the
-  body is held as a file.
+- **Each report and each conjecture has a summary** of at most 3 KB, a file beside its artifact
+  file (`<artifact name>.summary.md`), never a property; a report's is drafted beside the report
+  as `<draft>_summary.md` and approved with it. It becomes the artifact's `text` where the body is
+  held as a file; nothing else of an artifact changes when it is published, so the stage tables
+  named `summary` are published as built.
 - **Markdown and PDF** (REPORT.md, "The report file"): each report's Markdown is held on the data
   server, as its `text_download`, for agents and readers of the record; its PDF stays in the
   run's folder, for people, built from that Markdown checked against its digest.
 
 ### Changed
 
+- **`run.json`'s fields are fixed by name and type** (SKILL.md, "The run, and its working file"):
+  `mode`, `task` as `{"id", "host"}`, `question`, and for analyze `reuse`, exactly `"none"`,
+  `"communities"` or `"goals"`, what `analyze.reuse` captured staying in its response file.
+  `scripts/check_stages.py` checks them before the analyze draft.
+- **The rehearsal judges what a run produced, not how it was worded or run.** What a session read
+  through `goal-chooser graph` is taken from the records `graph` leaves in the run's folder, not
+  from command text; a query's answer is everything the session wrote across its turns, and it fails only
+  on an address citation of an analysis the question did not name; `reuse`,
+  the mode, evidence states, genres and class names are compared in canonical form, tables keyed
+  by the column RECORD.md names; I6 reaches "over time inconclusive" by a finding UNTESTED for
+  that reason, as RECORD.md requires; and the relay's yes-or-no answers are read by their
+  meaning.
 - **Reports reach the user as file paths.** No report's text is put in the conversation. The
   draft stop offers each draft by its file in the run's folder, under a fixed name
   (REPORT.md, "The report file", "Draft files"); the closing message is the space freed, then what

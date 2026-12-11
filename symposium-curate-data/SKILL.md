@@ -55,8 +55,9 @@ through Symposium's `publishing` commands. What is this skill's own:
 - **`run.json` holds**, beyond the fields `RUNS.md` sets out: the hypothesis, word for word; the
   facets; the scale; every source with everything known about it; the decisions and publications
   recorded against each; the handle of the member who publishes; and `reuse`, the answer to
-  "Reuse existing data?" (`none`, or `goals` with the communities and goals `curate_data.reuse`
-  captured). Its `status` is one of
+  "Reuse existing data?": exactly the string `"none"` or `"goals"`. The communities and goals
+  `curate_data.reuse` captured stay in its response file,
+  `goal_chooser.curate_data.reuse.response.json`, and nowhere else. Its `status` is one of
   `intake`, `search`, `review`, `publishing`, `closed`.
 - **`publishing.json`** is written by Symposium's `publishing` commands; read it with
   `/symposium publishing status --skill symposium-curate-data`.

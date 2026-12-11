@@ -202,14 +202,16 @@ is the agent's experience, and it belongs in none of the eight.
 
 ## Its summary
 
-**The Adjudicator writes the report's `summary` with it**, at most 3 KB (`NARRATIVE_LIMIT`, in
+**The Adjudicator writes the report's summary with it**, at most 3 KB (`NARRATIVE_LIMIT`, in
 Symposium's `reference/SIZING.md`, "The summary"): the hypothesis, linked to the goal; the
 verdict and its certainty, linked to the verdict Argument; the claims it turns on, each linked to
 its Argument; how far to trust it; and one line saying that the full report is the file behind
 the artifact's `text_download`, fetched with `/symposium data get <its location> --out <file>`.
-Only the fixed words, as in the report. Where the report is over that limit, `publishing publish`
-holds its text as that file and the artifact's `text` becomes the summary; where it is not, the
-text stays and the summary is dropped.
+Only the fixed words, as in the report. The summary is a file, never a property: it is written
+beside the report's artifact file, `<artifact name>.summary.md` beside `<artifact name>.json`,
+where `publishing publish` reads it and refuses the report without it. Where the report is over
+that limit, `publishing publish` holds its text as that file and the artifact's `text` becomes
+the summary; where it is not, the text stays as built.
 
 ## Showing it: the report file
 

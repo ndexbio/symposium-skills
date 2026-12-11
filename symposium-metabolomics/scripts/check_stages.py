@@ -10,7 +10,10 @@ Content, or, where publishing moved it to a file, a `<table>_download` Content: 
 reference/SIZING.md) and each file (a `<file>_download` Content). Each Analysis's `procedure` names the section of
 reference/ANALYZE.md it carried out, as `ANALYZE.md, "<heading>"`, with a heading that is there.
 A stage or input the approved reuse table reuses is named with --reused (`<stage>`, `input_<key>`)
-and is not looked for.
+and is not looked for. It also checks the fields of `<run folder>/run.json` that SKILL.md ("The
+run, and its working file") fixes by name and type: `mode` is `analyze`, `task` is
+`{"id", "host"}` with both strings, `question` a string, and `reuse` exactly `none`, `communities`
+or `goals` (trimmed, case aside).
 
 Prints `complete`, exit 0; or each thing missing, one per line, exit 1. Standard library only.
 """
@@ -75,6 +78,37 @@ def by_topic(artifacts: list[dict], topic: str) -> dict | None:
     return max(hits, key=lambda h: h[0])[1] if hits else None
 
 
+REUSE = ("none", "communities", "goals")
+
+
+def canon(value) -> str | None:
+    return value.strip().lower() if isinstance(value, str) else None
+
+
+def run_json_faults(run: Path) -> list[str]:
+    """The fields SKILL.md fixes in run.json, each missing or of the wrong type named."""
+    try:
+        rj = json.loads((run / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return [f"run.json: not readable JSON ({e})"]
+    if not isinstance(rj, dict):
+        return ["run.json: not a JSON object"]
+    faults = []
+    if canon(rj.get("mode")) != "analyze":
+        faults.append(f"run.json mode: {rj.get('mode')!r}, not \"analyze\"")
+    task = rj.get("task")
+    if not (isinstance(task, dict) and all(isinstance(task.get(k), str) and task[k].strip()
+                                           for k in ("id", "host"))):
+        faults.append(f'run.json task: {task!r}, not {{"id": "<task ID>", "host": "<host>"}}')
+    if not (isinstance(rj.get("question"), str) and rj["question"].strip()):
+        faults.append("run.json question: missing, or not the question as a string")
+    if canon(rj.get("reuse")) not in REUSE:
+        faults.append(f"run.json reuse: {rj.get('reuse')!r}, not exactly one of "
+                      + ", ".join(f'"{r}"' for r in REUSE)
+                      + "; what analyze.reuse captured stays in its response file")
+    return faults
+
+
 def check(run: Path, reused: set[str]) -> list[str]:
     record_md = (REFERENCE / "RECORD.md").read_text(encoding="utf-8")
     stages = stage_table(record_md)
@@ -88,7 +122,8 @@ def check(run: Path, reused: set[str]) -> list[str]:
             artifacts.append(json.loads(f.read_text(encoding="utf-8")))
         except (OSError, ValueError) as e:
             return [f"{f.name} is not readable JSON: {e}"]
-    missing = [f"input_{key}: the import of an input every analysis imports"
+    missing = run_json_faults(run)
+    missing += [f"input_{key}: the import of an input every analysis imports"
                for key in always_imports(record_md)
                if f"input_{key}" not in reused and not by_topic(artifacts, f"input_{key}")]
     for stage, (tables, files) in stages.items():

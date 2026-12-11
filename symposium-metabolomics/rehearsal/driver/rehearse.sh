@@ -402,7 +402,8 @@ query_check() {  # run, then check_query's sources
   local run=$1 d=$RUNS/$1; shift
   sync "$lib"; sync "$int"
   # shellcheck disable=SC2046
-  python3 "$reh/check_query.py" --reply "$(closing "$run")" --since "$(cat "$d/since")" $(events "$run") "$@" > "$d/check.txt" 2>&1 \
+  python3 "$reh/check_query.py" --reply "$(closing "$run")" --since "$(cat "$d/since")" --run-dir "$d/rundir" \
+    $(events "$run") "$@" > "$d/check.txt" 2>&1 \
     || grep -qE '^(PASS|FAIL|NOT FOUND) ' "$d/check.txt" \
     || not_found "Q1 the answer" "check_query.py could not run (see $d/check.txt)" "$d/check.txt"
   rows "$run" "$d/check.txt"

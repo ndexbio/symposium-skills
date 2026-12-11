@@ -36,7 +36,9 @@ appraised items, the verdict — always stays embedded; one over the size the co
 policy asks review at is refused, to be narrowed to what the judgments rely on. A table of the
 proposed tests over its limit is moved by `publishing publish` into a file, reached through
 `<property>_download` in place of `<property>_csv`; the report's text over its limit is moved the
-same way into `text_download`, and its `text` becomes the `summary` it was built with. A reader
+same way into `text_download`, and its `text` becomes its summary, the file written beside the
+report's artifact file, `<artifact name>.summary.md` beside `<artifact name>.json`; the summary
+is never a property, and nothing else of an artifact changes when it is published. A reader
 takes a table or the report's text in either form.
 
 ## The artifacts
@@ -54,7 +56,7 @@ takes a table or the report's text in either form.
 | The Adjudicator's own reading | `Argument` | Adjudicator, `researcher` | `adjudication_<id>` | as for a claim Argument |
 | Verdict | `Argument` | Adjudicator, `researcher` | `verdict` | `outcome`, `certainty`, `relation_decided`, `mechanism_decided`, `basis`, `claims_tested`, `claims_total`; the table `decisions`; its Grounds cite each adopted Argument's primary Assertion |
 | Proposed tests | `NonGroundable` | Methodologist, `hypothesize` | `proposed_tests` | the tables `gaps`, `tests` and `abstentions`; `recommendation` |
-| Report | `NonGroundable`, as [EVAL-REPORT.md](EVAL-REPORT.md) sets out | Adjudicator, `scout` | `report` | `summary`, as [EVAL-REPORT.md](EVAL-REPORT.md) sets out |
+| Report | `NonGroundable`, as [EVAL-REPORT.md](EVAL-REPORT.md) sets out | Adjudicator, `scout` | `report` | its summary file beside its artifact file, as [EVAL-REPORT.md](EVAL-REPORT.md) sets out |
 
 A criteria correction is a superseding `ClaimSet`, `claim_set_v2`, naming in its
 `supersedes_rationale` the claim, the rating as fixed, the corrected rating, and the item that

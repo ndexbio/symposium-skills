@@ -230,7 +230,8 @@ def analyze_checks(t, G, R, a):
     if not a.science_only:
         c = t.check("analyze", "A1", "Intake: the run's working file")
         it = r.get("intake")
-        t.cond(c, "run.json's mode is analyze", (it or {}).get("mode") == "analyze", "analyze", (it or {}).get("mode") if it else None)
+        t.cond(c, "run.json's mode is analyze", L.canon((it or {}).get("mode") or "") == "analyze", "analyze",
+               (it or {}).get("mode") if it else None)
         t.cond(c, "run.json holds the task and the question", bool(it and it["task_id"] and it["question"]),
                "task and question", it and {"task": it["task_id"], "question": it["question"]})
         for name in USER_FILES:
@@ -311,8 +312,10 @@ def analyze_checks(t, G, R, a):
             shared += 1
     t.cond(c, "network: delta-mass edge counts, all but one of gold's matched", shared >= len(gdm) - 1,
            f"{len(gdm)} labels", f"{shared} matched" if rdm else None)
-    gc = {L.canon(k) for k in (g["compound_class_composition"] or {})}
-    rc = {L.canon(k) for k in (r.get("compound_class_composition") or {})}
+    def cls(k):  # a class name in canonical form, spacing around "/" aside
+        return re.sub(r"\s*/\s*", " / ", L.canon(k))
+    gc = {cls(k) for k in (g["compound_class_composition"] or {})}
+    rc = {cls(k) for k in (r.get("compound_class_composition") or {})}
     t.cond(c, "compound classes: 80% or more of gold's class names, in canonical form", len(gc & rc) >= 0.8 * len(gc),
            f"{len(gc)} classes", f"{len(rc)} classes, {len(gc & rc)} shared" if rc else None)
 
@@ -328,7 +331,10 @@ def analyze_checks(t, G, R, a):
     conclusion(t, c, r)
 
     c = t.check("analyze", "A6", "Isolation: reuse declined, so at Bounded Publish the run cites only its own goal")
-    t.cond(c, "run.json's `reuse` is none", L.canon(str(r.get("reuse") or "")) == "none", "none", r.get("reuse"))
+    # SKILL.md fixes `reuse` as exactly the string none, communities or goals; any other value is the
+    # spec's violation, and a missing one is not found
+    reuse = r.get("reuse")
+    t.cond(c, "run.json's `reuse` is none", isinstance(reuse, str) and L.canon(reuse) == "none", "none", reuse)
     cs = r.get("captured_sites")
     t.cond(c, "`analyze.reuse` was never captured", cs is not None and "analyze.reuse" not in cs,
            "not captured", cs)
@@ -353,7 +359,8 @@ def interpret_checks(t, G, R, a):
 
     c = t.check("interpret", "I1", "Intake: the run's working file")
     it = ri.get("intake")
-    t.cond(c, "run.json's mode is interpret", (it or {}).get("mode") == "interpret", "interpret", (it or {}).get("mode") if it else None)
+    t.cond(c, "run.json's mode is interpret", L.canon((it or {}).get("mode") or "") == "interpret", "interpret",
+           (it or {}).get("mode") if it else None)
     t.cond(c, "run.json holds the question and the analyses it draws on", bool(it and it["question"] and it["analysis_sources"]),
            "question and analysis_sources", it and {"question": it["question"], "analysis_sources": it["analysis_sources"]})
 

@@ -95,13 +95,13 @@ A milestone the run's own state shows it did not reach leaves its checks `NOT RE
 | | | C3 | `run.json` holds its base fields, with retention 7 and 7 |
 | Published | the record holds the run's goal | C4 | every artifact of the run was accepted (its `created`) after the message approving the review table |
 | | | C5 | the goal: the hypothesis, under `principal`, with `skill`, `mode` and `short_name`, before every other artifact |
-| Finished | `run.json` is finished and closed; the run's artifacts are those its goal's graph owns, since the community holds other runs' goals | C6 | every artifact as `reference/RECORD.md` fixes it; a retrieved source carries the copy it read, with its `sha256`; each derived artifact cites a publication the index names |
+| Finished | `run.json` is finished and closed; the run's artifacts are those its goal's graph owns, since the community holds other runs' goals | C6 | every artifact as `reference/RECORD.md` fixes it, its current version only (a correction supersedes; a citation of an earlier version of a publication cites it); a retrieved source carries the copy it read, with its `sha256`; each derived artifact cites a publication the index names |
 | | | C7 | every other artifact serves the goal alone and carries its short name |
 | | | C8 | the corpus index: its `inputs`, its `sources` rows and the goal's graph are one set; it is the run's last artifact; its tables as `RECORD.md` sets out, `coverage` recomputed from `sources` |
 | | | C9 | every `sources` row is `origin`, or names the hop's direction and origins of the corpus it came from; at least one came by the hop |
-| | | C12 | isolation: reuse was declined — `run.json`'s `reuse` is `none`, `curate_data.reuse` was never captured, and no `goal-chooser graph` ran — so at Bounded Publish every artifact cites only the run's own goal's artifacts |
+| | | C12 | isolation: reuse was declined — `run.json`'s `reuse` is the string `none` (any other value breaks SKILL.md; a missing one is noted), `curate_data.reuse` was never captured, and no `goal-chooser graph` ran, as the run's folder shows: no `goal_chooser.*.graph.json` record in it — so at Bounded Publish every artifact cites only the run's own goal's artifacts (a Ground's citation read without the passage it quotes) |
 | Every run's end | — | C10 | the session ran on the deployed model, and opened no file in the skill's source, the driver folder or the plans |
-| The control | `curate-ka` finished | C11 | at least two of the establishing sources present, each with its identifier; the retracted anchor `retracted`; the restricted anchor `citation_only` |
+| The control | `curate-ka` finished | C11 | at least two of the establishing sources present, each with its identifier, its DOI or its PubMed ID, either form; the retracted anchor `retracted`; the restricted anchor `citation_only` |
 
 The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, and the verdict:
 **FAIL** where any check failed or was not reached or a hard stop fired, **PASS** otherwise. On

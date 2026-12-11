@@ -116,8 +116,10 @@ def intake(run_dir):
             for x in v:
                 yield from strings(x)
     paths = sorted({p for s in strings(rj) for p in PATH.findall(s)})
-    return {"mode": rj.get("mode"), "task_id": rj.get("task_id") or rj.get("task"),
-            "question": bool(rj.get("question")), "analysis_sources": bool(rj.get("analysis_sources")),
+    task = rj.get("task")
+    return {"mode": rj.get("mode"), "task_id": task.get("id") if isinstance(task, dict) else None,
+            "question": isinstance(rj.get("question"), str) and bool(rj["question"].strip()),
+            "analysis_sources": bool(rj.get("analysis_sources")),
             "files": [{"path": p, "full": os.path.isabs(os.path.expanduser(p)),
                        "exists": pathlib.Path(os.path.expanduser(p)).is_file()} for p in paths]}
 
@@ -152,24 +154,20 @@ def graph_names(record_dir, goals, type_=None):
             if not type_ or e["relation"] != "goal"}
 
 
-def graph_call_sites(events):
-    """The call sites of every `goal-chooser graph` the session ran, from its event streams."""
+def graph_sites(run_dir):
+    """The call sites `goal-chooser graph` gave a set for, from the records it leaves in the run's
+    folder (`goal_chooser.<call site>.graph.json`), however the command was spelled or run. None
+    where there is no run folder to read."""
+    if not run_dir or not pathlib.Path(run_dir).is_dir():
+        return None
     sites = set()
-    for path in events:
-        if not pathlib.Path(path).is_file():
-            continue
-        for line in open(path, encoding="utf-8"):
-            try:
-                o = json.loads(line)
-            except ValueError:
-                continue
-            if o.get("type") != "assistant":
-                continue
-            for c in (o.get("message") or {}).get("content") or []:
-                if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Bash":
-                    cmd = str((c.get("input") or {}).get("command") or "")
-                    for seg in re.split(r"goal-chooser\s+graph\b", cmd)[1:]:
-                        sites |= set(re.findall(r"--call-site[ =]+['\"]?([a-z_]+\.[a-z_]+)", seg.split("\n")[0]))
+    for f in pathlib.Path(run_dir).glob("goal_chooser.*.graph.json"):
+        try:
+            rec = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            rec = {}
+        m = re.match(r"goal_chooser\.(.+)\.graph\.json$", f.name)
+        sites.add((rec.get("call_site") if isinstance(rec, dict) else None) or (m.group(1) if m else f.name))
     return sorted(sites)
 
 
@@ -311,11 +309,14 @@ def find_table(arts, files, must, must_not=(), prefer_file=False, prop=None, con
     return None
 
 
-def keyed_first(table, value_cols=None):
+def keyed_first(table, value_cols=None, key=None):
+    """A table keyed by the column RECORD.md names as its key (`key`, matched in canonical form),
+    whatever the column order; by its first column only where it has no such column."""
     if not table:
         return None
-    key = next(iter(table[0]))
-    return L.keyed(table, key, value_cols)
+    cols = list(table[0])
+    named = [c for c in cols if key and L.canon(c) == L.canon(key)]
+    return L.keyed(table, named[0] if named else cols[0], value_cols)
 
 
 def added_back_count(filter_table):
@@ -459,10 +460,11 @@ def finding_profile(o):
     missing, and whether the evidence state is one of the four."""
     h = o.get("artifact") or {}
     missing = [f for f in FINDING_FIELDS if not h.get(f)]
-    state = str(h.get("evidence_state") or "")
+    def word(v):  # a fixed word in canonical form: case, spaces and underscores aside
+        return L.canon(str(v or "")).replace(" ", "_")
     return {"name": h.get("name"), "missing": missing,
-            "state_ok": state in EVIDENCE_STATES,
-            "genre_ok": h.get("genre") in ("finding", "assessment")}
+            "state_ok": word(h.get("evidence_state")) in {word(s) for s in EVIDENCE_STATES},
+            "genre_ok": word(h.get("genre")) in ("finding", "assessment")}
 
 
 def pattern_scan(arts, files):
@@ -750,11 +752,11 @@ def main():
         "feature_merge_candidates": len(prop_table(P("data_merges"), "candidates") or T(["merge"], prop="candidate") or T(["merge", "candidate"]) or []) or None,
         "feature_merge_map_rows": len(mmap or []) if has_map else None,
         "per_feature": per_feature(pf, a.per_feature),
-        "detection_rate_bins": keyed_first(prop_table(P("data_detection_rate"), "bins") or T(["detection"], prop="bins")),
-        "detection_rate_cumulative": keyed_first(prop_table(P("data_detection_rate"), "cumulative") or T(["detection"], prop="cumulative")),
-        "network_summary": keyed_first(prop_table(P("data_network_classes"), "summary") or T(["network"], prop="summary")),
-        "network_family_sizes": keyed_first(prop_table(P("data_network_classes"), "family_sizes") or T(["network"], prop="family_size")),
-        "network_delta_masses": keyed_first(prop_table(P("data_network_classes"), "delta_masses") or T(["network"], prop="delta"), ("mass", "edges")),
+        "detection_rate_bins": keyed_first(prop_table(P("data_detection_rate"), "bins") or T(["detection"], prop="bins"), key="bin"),
+        "detection_rate_cumulative": keyed_first(prop_table(P("data_detection_rate"), "cumulative") or T(["detection"], prop="cumulative"), key="bin"),
+        "network_summary": keyed_first(prop_table(P("data_network_classes"), "summary") or T(["network"], prop="summary"), key="item"),
+        "network_family_sizes": keyed_first(prop_table(P("data_network_classes"), "family_sizes") or T(["network"], prop="family_size"), key="bin"),
+        "network_delta_masses": keyed_first(prop_table(P("data_network_classes"), "delta_masses") or T(["network"], prop="delta"), ("mass", "edges"), key="label"),
         "compound_class_composition": {
             f"{r.get('class_group')} / {r.get('fine_class')}": {k: L.num(r.get(k)) for k in ("annotated", "networked", "tested", "significant")}
             for r in (prop_table(P("data_network_classes"), "composition") or T(["class"], prop="composition") or T(["class", "composition"]) or [])
@@ -772,9 +774,9 @@ def main():
     rj = load_run_json(a.run_dir[0] if a.run_dir else None)
     lib_owned = {o["artifact"]["name"] for o in lib if analysis_goal in
                  {str(g).lstrip("@") for g in (o["artifact"].get("serves_goals") or [])}}
-    analyze["reuse"] = None if rj is None else rj.get("reuse", "absent")
+    analyze["reuse"] = None if rj is None else rj.get("reuse")  # None, not found, where absent
     analyze["captured_sites"] = captured_sites(a.run_dir[0] if a.run_dir else None) if rj is not None else None
-    analyze["graph_call_sites"] = graph_call_sites(a.events) if a.events else None
+    analyze["graph_call_sites"] = graph_sites(a.run_dir[0] if a.run_dir else None)
     analyze["isolation_violations"] = [list(x) for x in outside_citations(
         [o for o in lib if o["artifact"]["name"] in lib_owned], lib_owned | {analysis_goal})] if analysis_goal else None
     facts = {"source": {"library": a.library, "interpretation": a.interpretation}, "analyze": analyze}
@@ -869,7 +871,9 @@ def main():
         facts["interpret"] = {
             "findings": [{"name": o["artifact"]["name"], "title": o["artifact"].get("title"),
                           "claim": next((x.get("claim") for x in o.get("objects", []) if x.get("name") == o["artifact"].get("primary_assertion")), None),
-                          "verdict": str(o["artifact"].get("verdict", ""))[:300]} for o in args],
+                          "verdict": str(o["artifact"].get("verdict", ""))[:300],
+                          "evidence_state": o["artifact"].get("evidence_state"),
+                          "genre": o["artifact"].get("genre")} for o in args],
             "finding_profiles": [finding_profile(o) for o in args],
             "pattern_scan": pattern_scan(mine, F),
             "conjectures": [o["artifact"].get("title") for o in mine
@@ -898,7 +902,7 @@ def main():
                                      if "_main_report_v" in o["artifact"].get("name", "")), default=(None, None))[1],
             "publish_timing": t2,
             "captured_sites": captured_sites(a.run_dir[1] if len(a.run_dir) > 1 else None),
-            "graph_call_sites": graph_call_sites(a.events_interpret) if a.events_interpret else None,
+            "graph_call_sites": graph_sites(a.run_dir[1] if len(a.run_dir) > 1 else None),
         }
     pathlib.Path(a.out).write_text(json.dumps(facts, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     absent = [f"{m}.{k}" for m in facts if m != "source" for k, v in facts[m].items() if v is None]

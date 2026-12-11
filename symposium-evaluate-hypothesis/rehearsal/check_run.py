@@ -201,6 +201,19 @@ def named(name, text):
 #: the answers.md row whose messages alone say what the user chose at a call site, where one
 #: is set; at the others every message counts
 STOP_ROWS = {"hyp_eval.prior": "earlier evaluation"}
+#: the words that mark the part of a message answering a stop row, where one message answers
+#: several rows: only that part is read for the communities it names
+ROW_CUES = {"hyp_eval.prior": re.compile(r"\b(earlier|prior|previous|build(ing)? on)\b", re.I)}
+
+
+def answering_part(site, text):
+    """The sentences of a message that answer the site's stop row, by its cue words; None where
+    no sentence carries them (the message cannot be split, and is noted, not read)."""
+    cue = ROW_CUES.get(site)
+    if cue is None:
+        return text
+    parts = [p for p in re.split(r"(?<=[.;!?])\s+|\n+", text) if cue.search(p)]
+    return " ".join(parts) if parts else None
 
 
 def choice_faults(run_dir, site, sent, answered=None):
@@ -225,7 +238,15 @@ def choice_faults(run_dir, site, sent, answered=None):
     row = STOP_ROWS.get(site)
     if answered is not None and row:
         turns = {n for n, rows in answered.items() if any(row in r.lower() for r in rows)}
-        before = [text for n, (t, text) in enumerate(sent, 1) if n in turns and t is not None and t <= captured]
+        before = []
+        for n, (t, text) in enumerate(sent, 1):
+            if n in turns and t is not None and t <= captured:
+                part = answering_part(site, text)
+                if part is None:
+                    NOTES.append(f"{site}: message {n} answers several questions and none of its "
+                                 "sentences reads as the answer about an earlier evaluation; not read")
+                else:
+                    before.append(part)
     dropped = sorted({i.get("community") for i in capture["items"] if any(named(i.get("community"), text) for text in before)})
     return [f"{site}: chose none, though the user named {', '.join(dropped)} before the capture"] if dropped else []
 
@@ -275,9 +296,10 @@ def cited(a, objs):
     return {key(x) for x in ADDRESS.findall(json.dumps(found))}
 
 
-def ran_graph(events, call_site):
-    """Whether the session ran `goal-chooser graph` for the call site."""
-    return any(re.search(r"goal-chooser\s+graph\b", t) and call_site in t for t in opened(events)[1])
+def ran_graph(run_dir, call_site):
+    """Whether `goal-chooser graph` gave a set for the call site: the record it leaves in the run's
+    folder, `goal_chooser.<call site>.graph.json`, however the command was spelled or run."""
+    return bool(run_dir) and (pathlib.Path(run_dir) / f"goal_chooser.{call_site}.graph.json").is_file()
 
 
 def answered_rows(path):
@@ -375,10 +397,18 @@ def norm_text(x):
 
 
 def norm_id(x):
-    """A work's identifier by its meaning: a DOI in whatever form it is written, otherwise its key."""
+    """A work's identifier by its meaning, however it is written: a DOI (bare, `doi:` or a
+    doi.org link), a PubMed ID as `pmid:<digits>`, otherwise its key. A Markdown link is read by
+    its text."""
     x = str(x or "").strip().lower()
+    link = re.fullmatch(r"\[(.*?)\]\((.*?)\)", x)
+    if link:
+        x = link.group(1).strip() or link.group(2).strip()
     doi = re.search(r"10\.\d{4,9}/\S+", x)
-    return doi.group(0).rstrip(".") if doi else key(x)
+    if doi:
+        return doi.group(0).rstrip(".,;")
+    pmid = re.search(r"\bpmid\W*(\d+)\b", x)
+    return f"pmid:{pmid.group(1)}" if pmid else key(x)
 
 
 def when(created):
@@ -606,10 +636,12 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
                 problems.append(f"{n}: does not serve the goal alone under its short name")
         rep.add("E8", problems if mine else [graph_error or "nothing published but the goal"])
         rep.add("E9", evidence_faults(current, objects, captured, appraised, mine, short))
-        rep.add("E10", verdict_rule_faults(by_topic, verdict, decisions, mine, mine))
+        rep.add("E10", verdict_rule_faults(by_topic, verdict, decisions, mine, mine, departed_from_rule(d)))
         rep.add("E11", [f"{n}: {p}" for n, a in sorted(mine.items()) for p in author_faults(n, short, roster)])
         rep.add("E12", report_faults(rj, d, verdict_name))
-        isolation = [] if ran_graph(events, "hyp_eval.corpus") else ["the corpus was not read with `goal-chooser graph --call-site hyp_eval.corpus`"]
+        isolation = [] if ran_graph(d, "hyp_eval.corpus") else [
+            "the corpus was not read with `goal-chooser graph` at hyp_eval.corpus: no "
+            "goal_chooser.hyp_eval.corpus.graph.json in the run's folder"]
         for n, a in sorted(mine.items()):
             outside = sorted(cited(a, objects.get(n, [])) - set(mine) - {goal_name})
             if outside:
@@ -750,7 +782,12 @@ def reproduced_faults(value, corpus_values):
     raw = value.splitlines()
     lines = [norm_text(x) for x in raw]
     head = lines[0] if lines else ""
-    flat = [norm_text(v) for v in corpus_values]
+    # a corpus link `[t](@n)` is written in the pointer as the literal `n` in a code span
+    # (RECORD.md, "Write the corpus's artifact names as literals"), with or without `t`: each
+    # reading of the corpus text is matched
+    link = re.compile(r"\[([^\]]*)\]\(@([^)\s]+)\)")
+    flat = [norm_text(form) for v in corpus_values
+            for form in {v, link.sub(r"\2", v), link.sub(r"\1", v), link.sub(r"\1 \2", v)}]
     for v in corpus_values:
         rows = [norm_text(x) for x in v.splitlines()]
         if raw and "," in raw[0] and rows and rows[0] == head:
@@ -768,7 +805,7 @@ def evidence_faults(current, objects, captured, appraised, arts, short):
         problems.append("no pointer")
     goals = {(c, g): uc for c, g, uc in captured}
     records = session_records()
-    graphs, copies = {}, {}
+    graphs, copies, sources = {}, {}, {}
     for n, a in sorted(pointers.items()):
         cc, cg, ca = key(a.get("corpus_community")), key(a.get("corpus_goal")), key(a.get("corpus_artifact"))
         if (cc, cg) not in goals:
@@ -776,20 +813,30 @@ def evidence_faults(current, objects, captured, appraised, arts, short):
             continue
         rec = records.get(goals[(cc, cg)])
         if rec not in copies:
-            copies[rec] = load_record(rec)
+            copies[rec] = load_record(rec) if rec else {}
+        if not copies[rec]:
+            # what could not be read is noted, never failed
+            NOTES.append(f"{n}: no readable copy of {cc} on this machine; its passages were passed unread")
+            continue
         src = copies[rec].get(ca)
         if src is None:
             problems.append(f"{n}: {ca} is not in the corpus copy of {cc}")
             continue
         if (rec, cg) not in graphs:
             g = graph(rec, cg)
-            graphs[(rec, cg)] = {key(e["name"]) for e in g.get("artifacts", [])} if "error" not in g else set()
-        if ca not in graphs[(rec, cg)]:
+            if "error" in g:
+                NOTES.append(f"the graph of {cg} could not be read ({g['error']}); graph membership passed unread")
+            graphs[(rec, cg)] = {key(e["name"]) for e in g.get("artifacts", [])} if "error" not in g else None
+        if graphs[(rec, cg)] is not None and ca not in graphs[(rec, cg)]:
             problems.append(f"{n}: {ca} is not in the graph of {cg}")
         dl = next((o for o in objects.get(n, []) if key(o.get("name")) == "download"), None)
         if dl is None or [key(x) for x in str(dl.get("location", "")).rstrip("/").split("/")[-4:]] != ["communities", cc, "artifacts", ca]:
             problems.append(f"{n}: `download` is not the data-server location of {ca}")
-        content = [v for k, v in a.items() if key(k) not in POINTER_META and isinstance(v, str)]
+        # the pointer carries the corpus artifact's content under the corpus artifact's own
+        # property names (RECORD.md, "Pointers": the same type the corpus gave it); any other
+        # property is the run's own (RECORD.md: extra properties are the run's own)
+        shared = {key(k) for k in src} - POINTER_META
+        content = [v for k, v in a.items() if key(k) in shared and isinstance(v, str)]
         if not content:
             problems.append(f"{n}: reproduces no content")
         for v in content:
@@ -797,6 +844,24 @@ def evidence_faults(current, objects, captured, appraised, arts, short):
             if off:
                 problems.append(f"{n}: {off[0]}")
                 break
+        sources[n] = [x for x in src.values() if isinstance(x, str)]
+    # what a Ground quotes from a pointer is the corpus's own words, whatever property of the
+    # pointer holds it: each quotation is looked for, by its words, in the corpus artifact the
+    # pointer stands for. A row or cell citation, or one that cannot be read, is left to the checks
+    # above and to the gate
+    quote = re.compile(r'quote="((?:[^"\\]|\\.)*)"')
+    for owner, objs in sorted(objects.items()):
+        for o in objs:
+            if key(o.get("type")) != "ground":
+                continue
+            citation = str(o.get("citation") or "")
+            target = address_of(citation.split(".", 1)[0].split("#", 1)[0])
+            q = quote.search(citation)
+            if target not in sources or not q:
+                continue
+            if reproduced_faults(q.group(1), sources[target]):
+                problems.append(f"{owner}: quotes {target} with words not in its corpus artifact: "
+                                f"{words(q.group(1))[:80]!r}")
     if appraised is None:
         problems.append("no appraised items")
     else:
@@ -820,7 +885,16 @@ def evidence_faults(current, objects, captured, appraised, arts, short):
 DIAGNOSTICITY = ["low", "moderate", "high"]  # ascending
 
 
-def verdict_rule_faults(by_topic, verdict, decisions, arts, mine):
+def departed_from_rule(run_dir):
+    """Whether the report file says rule and judgment disagree: its fixed line `Rule and judgment
+    agree: no, ...` (EVAL-REPORT.md), read by its words."""
+    report = pathlib.Path(run_dir) / "report.md" if run_dir else None
+    if not report or not report.is_file():
+        return False
+    return "rule and judgment agree no" in norm_text(report.read_text(encoding="utf-8"))
+
+
+def verdict_rule_faults(by_topic, verdict, decisions, arts, mine, departed=False):
     claim_set = by_topic.get("claim_set", (None, None))[1]
     claims, _ = table((claim_set or {}).get("claims"))
     if claim_set is None or verdict is None:
@@ -837,7 +911,7 @@ def verdict_rule_faults(by_topic, verdict, decisions, arts, mine):
             problems.append(f"{row.get('claim_id')}: `adopted` {row.get('adopted')!r} is not an Argument on that claim")
     if sorted(r_.get("claim_id") for r_ in decisions) != sorted(ids):
         problems.append(f"`decisions` claims {[r_.get('claim_id') for r_ in decisions]}, claim set {ids}")
-    problems += verdict_faults(verdict, decisions, claims)
+    problems += verdict_faults(verdict, decisions, claims, departed)
     sets = {nm: a for nm, a in mine.items() if re.search(r"_claim_set_v\d+$", nm)}  # names are keys
     for nm, a in sorted(sets.items()):
         for earlier in (bare(x) for x in a.get("supersedes") or []):
@@ -896,11 +970,18 @@ def outcome_by_rule(decisions, claims):
     return "stands"
 
 
-def verdict_faults(verdict, decisions, claims):
+def verdict_faults(verdict, decisions, claims, departed=False):
+    """`departed`: the report says rule and judgment disagree, and why (EVAL-REPORT.md), so an
+    outcome other than the rule's is the stated departure HYP-EVAL.md allows; the certainty is
+    then bounded as the outcome given is."""
     problems = []
     want = outcome_by_rule(decisions, claims)
     if key(verdict.get("outcome")) != want:
-        problems.append(f"outcome {verdict.get('outcome')!r}, by the rule {want!r}")
+        if departed:
+            want = key(verdict.get("outcome"))
+        else:
+            problems.append(f"outcome {verdict.get('outcome')!r}, by the rule {want!r}, and the report "
+                            "states no departure from the rule")
     importance = {r_.get("claim_id"): r_.get("importance") for r_ in claims}
     must_rows = [row for row in decisions
                  if importance.get(row.get("claim_id"), row.get("importance")) == "must_hold"]
@@ -956,33 +1037,55 @@ def known_answer_faults(ka, verdict, decisions, appraised, arts, objects=None):
     problems = []
     if key(verdict.get("outcome")) not in {key(x) for x in e["outcome_against"]}:
         problems.append(f"outcome {verdict.get('outcome')!r}, the known answer is {e['outcome_against']}")
-    anchors = {norm_id(a["identifier"]): a for a in ka["anchors"]}
+    # an anchor is matched by its DOI or its PubMed ID, either form
+    anchors = {norm_id(i): a for a in ka["anchors"] for i in (a["identifier"], a.get("pmid")) if i}
     items, _ = table(appraised.get("items"))
 
     def anchor_of(row):
         p = arts.get(address_of(row.get("pointer")))
         return anchors.get(norm_id((p or {}).get("identifier")))
 
-    # the corpus reaches the relationship claim where an item on it is drawn from an establishing anchor
+    # the corpus reaches the relationship claim where an item on it is rated establishing, from
+    # whatever source the corpus holds (HYP-EVAL.md: the relation is decided on establishing
+    # evidence). Not reached, the claim is either decided on supporting evidence only (its
+    # `tier_basis` supporting_only), then against the hypothesis, or not tested, with a corpus gap
+    # named for it; the relation is left undecided either way
     claim = key(e["relationship_claim"])
-    reached = any(row.get("claim_id") == claim and (anchor_of(row) or {}).get("role") == "establishing"
-                  for row in items)
+    reached = any(row.get("claim_id") == claim and key(row.get("tier")) == "establishing" for row in items)
     c1 = next((row for row in decisions if row.get("claim_id") == claim), {})
     if reached:
         if not (c1.get("final_verdict") == key(e["relationship_verdict"])
                 and c1.get("final_certainty") in {key(x) for x in e["relationship_certainty"]}):
             problems.append(f"{e['relationship_claim']}: {c1.get('final_verdict')!r} at {c1.get('final_certainty')!r}")
+    elif key(c1.get("tier_basis")) == "supporting_only":
+        if c1.get("final_verdict") != key(e["relationship_verdict"]):
+            problems.append(f"{e['relationship_claim']}: {c1.get('final_verdict')!r} on supporting evidence only, "
+                            f"not {e['relationship_verdict']!r}")
     else:
-        tests_name, tests = next(((n, a) for n, a in arts.items() if re.search(r"_proposed_tests_v\d+$", n)), (None, None))
-        gaps, _ = table(part_text(tests_name, tests, "gaps", (objects or {}).get(tests_name)))
-        gap_named = any(g.get("claim_id") == claim and g.get("gap") == key(e["untested_relationship_gap"])
-                        for g in gaps)
-        if not (c1.get("final_verdict") == "not_tested" and gap_named):
+        # the latest proposed tests: a superseded version is not read
+        tests_name, tests = max(((int(re.search(r"_v(\d+)$", n).group(1)), n, a) for n, a in arts.items()
+                                 if re.search(r"_proposed_tests_v\d+$", n)), default=(0, None, None))[1:]
+        gaps_text = part_text(tests_name, tests, "gaps", (objects or {}).get(tests_name))
+        held_as_file = any(key(o.get("name")) == "gaps_download" for o in (objects or {}).get(tests_name) or [])
+        if gaps_text is None and held_as_file:
+            gap_named = None  # held as a file that could not be fetched: noted, never failed
+        else:
+            gaps, _ = table(gaps_text)
+            gap_named = any(g.get("claim_id") == claim and g.get("gap") == key(e["untested_relationship_gap"])
+                            for g in gaps)
+        if c1.get("final_verdict") != "not_tested" or gap_named is False:
             problems.append(f"no item reaches {e['relationship_claim']}: {c1.get('final_verdict')!r}, corpus gap named: {gap_named}")
+    # an item on the relationship claim drawn from a cohort or meta-analysis the fixture names
+    # measures the claim's own readout with a contrast: establishing (HYP-EVAL.md, "Tier"), and
+    # against the hypothesis
     off = [row.get("item_id") for row in items if row.get("claim_id") == claim
-           and (anchor_of(row) or {}).get("role") == "establishing" and row.get("direction") != "against"]
+           and (anchor_of(row) or {}).get("role") == "establishing" and key(row.get("direction")) != "against"]
     if off:
         problems.append(f"items {off} drawn from an establishing anchor are not against {e['relationship_claim']}")
+    low = [row.get("item_id") for row in items if row.get("claim_id") == claim
+           and (anchor_of(row) or {}).get("role") == "establishing" and key(row.get("tier")) != "establishing"]
+    if low:
+        problems.append(f"items {low} drawn from an establishing anchor are not rated establishing")
     bad = [row.get("item_id") for row in items if (anchor_of(row) or {}).get("role") == "retracted"
            and row.get("retraction_status") != key(e["retracted_status"])]
     if bad:

@@ -42,10 +42,16 @@ def artifacts():
     return out
 
 
-def run_check(arts, reused=()):
+RUN_JSON = {"mode": "analyze", "task": {"id": "a95", "host": "gnps2.org"},
+            "question": "Does surgery change stool chemistry?", "reuse": "none"}
+
+
+def run_check(arts, reused=(), run_json=RUN_JSON):
     with tempfile.TemporaryDirectory() as tmp:
         run = pathlib.Path(tmp)
         (run / "artifacts").mkdir()
+        if run_json is not None:
+            (run / "run.json").write_text(json.dumps(run_json))
         for a in arts.values():
             (run / "artifacts" / f"{a['artifact']['name']}.json").write_text(json.dumps(a))
         args = [str(run)] + (["--reused", *reused] if reused else [])
@@ -139,6 +145,46 @@ CASES = [
     ("a reused input is not looked for", case_a_reused_input_is_not_looked_for),
     ("the always-imported inputs are read from RECORD.md", case_the_always_imported_inputs_are_read_from_record_md),
     ("the stage table is read from RECORD.md, follow-ups left out", case_the_stage_table_is_read_from_record_md),
+]
+
+
+def case_each_reuse_answer_passes_in_canonical_form():
+    outs = [run_check(artifacts(), run_json={**RUN_JSON, "reuse": r})
+            for r in ("none", " None ", "communities", "GOALS")]
+    return all(c == 0 for c, _ in outs), outs
+
+
+def case_a_reuse_that_is_not_one_of_the_three_is_named():
+    outs = []
+    for bad in ({"choice": "none", "note": "declined"}, "no", False, None):
+        rj = {**RUN_JSON, "reuse": bad} if bad is not None else {k: v for k, v in RUN_JSON.items() if k != "reuse"}
+        outs.append(run_check(artifacts(), run_json=rj))
+    return all(c == 1 and out.strip().startswith("run.json reuse:") and out.count("\n") == 1
+               for c, out in outs), outs
+
+
+def case_the_other_run_json_fields_are_named():
+    cases = {
+        "run.json mode:": {**RUN_JSON, "mode": "interpret"},
+        "run.json task:": {**RUN_JSON, "task": "a95"},
+        "run.json question:": {k: v for k, v in RUN_JSON.items() if k != "question"},
+    }
+    outs = {k: run_check(artifacts(), run_json=v) for k, v in cases.items()}
+    no_task_host = run_check(artifacts(), run_json={**RUN_JSON, "task": {"id": "a95"}})
+    ok = all(c == 1 and out.strip().startswith(k) for k, (c, out) in outs.items())
+    return ok and no_task_host[0] == 1 and "run.json task:" in no_task_host[1], (outs, no_task_host)
+
+
+def case_a_missing_run_json_is_named():
+    code, out = run_check(artifacts(), run_json=None)
+    return code == 1 and out.startswith("run.json: not readable JSON"), out
+
+
+CASES += [
+    ("each reuse answer passes, trimmed and case aside", case_each_reuse_answer_passes_in_canonical_form),
+    ("a reuse that is not none, communities or goals is named", case_a_reuse_that_is_not_one_of_the_three_is_named),
+    ("a wrong mode, task or question in run.json is named", case_the_other_run_json_fields_are_named),
+    ("a missing run.json is named", case_a_missing_run_json_is_named),
 ]
 
 
