@@ -16,6 +16,9 @@ even labelled: an evaluation is a statement about what this body of evidence sup
 means that while the body is fixed.
 
 **The corpus is read, and only the corpus**, as `goal-chooser graph` gives it for `hyp_eval.corpus`.
+A part of a corpus artifact held as a file, a `<part>_download` Content, is read as Symposium's
+`reference/SIZING.md`, "Reading", sets out: fetched by its location and checked against its
+digest. Read either form.
 Everything this run publishes, and every Message it sends, goes to the eval community.
 
 **Every submission names its member.** You and your sub-agents publish as the member whose role

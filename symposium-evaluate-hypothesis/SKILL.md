@@ -96,7 +96,8 @@ give the user the statement as a warning and go on. On `Version success`, or whe
 carries neither statement, go on.
 
 **The Symposium in place has to have the `run`, `goal-chooser` (with `graph`) and `publishing`
-commands, and document goals, their graphs and the goal isolation levels.** `/symposium --help` lists its commands, and its own routing of
+commands, with `publishing start --size-classes`, and document goals, their graphs, the goal
+isolation levels and sizing what a run publishes.** `/symposium --help` lists its commands, and its own routing of
 what to read says what it documents. Where either is missing, tell the user to update it from the
 same releases page before going on.
 
@@ -240,10 +241,13 @@ As "The flow at a call site" of Symposium's `publishing` commands sets out: the 
 host as the admin, so write `{"hypothesize": ["ClaimSet"]}` to `role_types.json` in the run's
 folder and run `/symposium publishing start --skill symposium-evaluate-hypothesis --community
 <eval community> --goal-name-property short_name --gate-handle <admin> --role-types
-<run folder>/role_types.json`. Where the user says the gate runs elsewhere, pass `--no-gate` in
+<run folder>/role_types.json`, adding `--size-classes <skill>/reference/size_classes.json`,
+`<skill>` being the folder this SKILL.md is in. Where the user says the gate runs elsewhere, pass `--no-gate` in
 place of `--gate-handle`. Where it refuses because the short name is taken, ask the user for
 another and run it again with `--goal-short-name <n>`. This checks the short name and the gate,
-and registers the skill's own type; nothing is published until the roster is approved and the
+registers the skill's own type, and has every artifact sized when published
+([reference/size_classes.json](reference/size_classes.json), under Symposium's
+`reference/SIZING.md`); nothing is published until the roster is approved and the
 team has joined.
 
 ## What the run publishes, and under which names

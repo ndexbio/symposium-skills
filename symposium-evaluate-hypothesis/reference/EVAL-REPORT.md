@@ -200,6 +200,17 @@ reports can be compared only where the same word means the same thing in both.
 **Keep it about the evaluation.** How the run went, what was retried, how long the gate took: that
 is the agent's experience, and it belongs in none of the eight.
 
+## Its summary
+
+**The Adjudicator writes the report's `summary` with it**, at most 3 KB (`NARRATIVE_LIMIT`, in
+Symposium's `reference/SIZING.md`, "The summary"): the hypothesis, linked to the goal; the
+verdict and its certainty, linked to the verdict Argument; the claims it turns on, each linked to
+its Argument; how far to trust it; and one line saying that the full report is the file behind
+the artifact's `text_download`, fetched with `/symposium data get <its location> --out <file>`.
+Only the fixed words, as in the report. Where the report is over that limit, `publishing publish`
+holds its text as that file and the artifact's `text` becomes the summary; where it is not, the
+text stays and the summary is dropped.
+
 ## Showing it: the report file
 
 The record holds the report as an artifact. The user reads it as Markdown: one file, written from
@@ -249,11 +260,16 @@ record and the run's own files, so writing it again gives the same file.
 
 Two parts, in this order.
 
-**1. The report**: the artifact's `text`, character for character. It opens with its own heading.
-Its citations stay as written; an address resolves in the community's record.
+**1. The report**: its full text, character for character. It opens with its own heading. Its
+citations stay as written; an address resolves in the community's record. The full text is the
+artifact's `text`; or, where publishing held it as a file, that file:
+`<run folder>/upload/<report artifact>.text_download.md`, checked against the `sha256` of the
+artifact's `text_download` Content, or fetched by that Content's `location` where the file is gone
+(a resumed run).
 
 **2. `## Record entry`**, after a rule: everything else the artifact's file holds, each property
-once, in the order the file holds it.
+once, in the order the file holds it. Where the report's text was held as a file, the artifact's
+`text` is its summary, and is one of these properties.
 
 - Each other property held under `artifact` is one bullet: `- **<property>** — <value>`. A list
   is written with commas between its items; a number, `true` or `false` as the file writes it.

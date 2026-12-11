@@ -30,6 +30,15 @@ always in it, is this document's.
 
 Every table is CSV text in its property, reached through a Content named `<property>_csv`.
 
+How each artifact is sized when published is [size_classes.json](size_classes.json), under the
+rules of Symposium's `reference/SIZING.md`. What a Ground cites — the claim set, the pointers, the
+appraised items, the verdict — always stays embedded; one over the size the community's embedding
+policy asks review at is refused, to be narrowed to what the judgments rely on. A table of the
+proposed tests over its limit is moved by `publishing publish` into a file, reached through
+`<property>_download` in place of `<property>_csv`; the report's text over its limit is moved the
+same way into `text_download`, and its `text` becomes the `summary` it was built with. A reader
+takes a table or the report's text in either form.
+
 ## The artifacts
 
 | Artifact | Type | Member, role | Topic | Always there |
@@ -45,7 +54,7 @@ Every table is CSV text in its property, reached through a Content named `<prope
 | The Adjudicator's own reading | `Argument` | Adjudicator, `researcher` | `adjudication_<id>` | as for a claim Argument |
 | Verdict | `Argument` | Adjudicator, `researcher` | `verdict` | `outcome`, `certainty`, `relation_decided`, `mechanism_decided`, `basis`, `claims_tested`, `claims_total`; the table `decisions`; its Grounds cite each adopted Argument's primary Assertion |
 | Proposed tests | `NonGroundable` | Methodologist, `hypothesize` | `proposed_tests` | the tables `gaps`, `tests` and `abstentions`; `recommendation` |
-| Report | `NonGroundable`, as [EVAL-REPORT.md](EVAL-REPORT.md) sets out | Adjudicator, `scout` | `report` | — |
+| Report | `NonGroundable`, as [EVAL-REPORT.md](EVAL-REPORT.md) sets out | Adjudicator, `scout` | `report` | `summary`, as [EVAL-REPORT.md](EVAL-REPORT.md) sets out |
 
 A criteria correction is a superseding `ClaimSet`, `claim_set_v2`, naming in its
 `supersedes_rationale` the claim, the rating as fixed, the corrected rating, and the item that

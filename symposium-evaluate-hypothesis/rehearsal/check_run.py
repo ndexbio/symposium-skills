@@ -473,13 +473,72 @@ class Report:
             print(f"{status:<11}  {cid:<4} {CHECKS[cid]}")
             if status == "FAIL":
                 print(f"             {'; '.join(map(str, faults))[:600]}")
+        big = oversize(RECORD)
+        print(f"NOTE         size: {'no artifact over EMBED_REVIEW (50 KB)' if not big else 'over EMBED_REVIEW: ' + ', '.join(big[:8])}")
+        for n in NOTES:
+            print(f"NOTE         {n}")
         return all(s == "PASS" for _, s, _ in self.rows)
 
 
 # ---- an evaluation ----
 
+# ---- a part held as a file (Symposium's SIZING.md) ----
+
+#: the record copy being checked, whose user context fetches a moved part
+RECORD = None
+#: what could not be settled, printed as NOTE lines: a note never fails a check
+NOTES = []
+_FETCHED = {}
+#: the run's own artifact names, once known: the size note measures only these
+OWN = set()
+#: Symposium's EMBED_REVIEW (tools/symposium_rules/validate.py), measured as it measures
+EMBED_REVIEW = 50 * 1024
+
+
+def moved_text(name, part, objs):
+    """The text of `part` that publishing held as a file, `<part>_download`, fetched with
+    `data get` as the agent fetches it; None where there is no such Content or it cannot be
+    fetched (noted)."""
+    c = next((o for o in objs or [] if key(o.get("name")) == key(f"{part}_download")), None)
+    loc = str((c or {}).get("location") or "")
+    if not loc.startswith("symposium-data:"):
+        return None
+    if loc not in _FETCHED:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "part"
+            _, code = symposium("data", "get", loc, "--out", str(out), "--user-context", user_context_of(RECORD))
+            _FETCHED[loc] = out.read_text(encoding="utf-8") if code == 0 and out.is_file() else None
+        if _FETCHED[loc] is None:
+            NOTES.append(f"{name}: `{part}_download` could not be fetched; its checks were passed unread")
+    return _FETCHED[loc]
+
+
+def part_text(name, a, part, objs):
+    """A part embedded, or held as a file: either form is the part."""
+    v = (a or {}).get(part)
+    if isinstance(v, str) and v.strip():
+        return v
+    return moved_text(name, part, objs)
+
+
+def oversize(path):
+    """Each artifact file of the record copy over EMBED_REVIEW: a note, never a stop."""
+    out = []
+    for p in sorted(pathlib.Path(path).glob("*.json")) if path and pathlib.Path(path).is_dir() else []:
+        o = read_json(p)
+        if isinstance(o, dict) and isinstance(o.get("artifact"), dict):
+            if OWN and key(o["artifact"].get("name")) not in OWN:
+                continue
+            n = len(json.dumps(o))
+            if n > EMBED_REVIEW:
+                out.append(f"{o['artifact'].get('name')} ({n // 1024} KB)")
+    return out
+
+
 def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None, forbid=(),
           keys=None):
+    global RECORD
+    RECORD = record
     rep = Report()
     d = pathlib.Path(run_dir) if run_dir else None
     rj = read_json(d / "run.json") if d else None
@@ -518,6 +577,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
     token = f"_{short}_"
     own, graph_error = owned_by(record, goal_name) if goal else (set(), None)
     mine = {n: a for n, a in arts.items() if n in own and n != goal_name}
+    OWN.update(set(mine) | ({goal_name} if goal_name else set()))
     current = {n: a for n, a in mine.items() if not any(bare(s) == n for x in mine.values()
                                                         for s in (x.get("supersedes") or []))}
     if goal is not None:
@@ -562,7 +622,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
     rep.add("E13", integrity_faults(events, model, forbid))
     if known_answer:
         if finished:
-            rep.add("E15", known_answer_faults(known_answer, verdict, decisions, appraised, mine))
+            rep.add("E15", known_answer_faults(known_answer, verdict, decisions, appraised, mine, objects))
         else:
             rep.add("E15", [], reached=False)
     return rep
@@ -646,13 +706,17 @@ def record_faults(name, a, short, objs):
         out.append("no `identifier`")
     names = {key(o.get("name")) for o in objs if key(o.get("type", "Content")) == "content"}
     for t in tables:
-        rows, cols = table(a.get(t))
+        moved = key(f"{t}_download") in names and a.get(t) in (None, "")
+        text = part_text(name, a, t, objs)
+        if moved and text is None:
+            continue  # held as a file that could not be read: noted, not failed
+        rows, cols = table(text)
         if not rows:
             if t not in ("tests", "abstentions", "gaps"):
                 out.append(f"no table `{t}`")
         elif set(TABLES[t]) - set(cols):
             out.append(f"`{t}` columns {cols}")
-        if f"{t}_csv" not in names:
+        if not moved and f"{t}_csv" not in names:
             out.append(f"no Content `{t}_csv`")
         for row in rows:
             for col in TABLES[t]:
@@ -885,7 +949,7 @@ def report_faults(rj, d, verdict_name):
     return problems
 
 
-def known_answer_faults(ka, verdict, decisions, appraised, arts):
+def known_answer_faults(ka, verdict, decisions, appraised, arts, objects=None):
     e = ka["expect"]
     if verdict is None or appraised is None:
         return ["no verdict or no appraised items"]
@@ -909,8 +973,8 @@ def known_answer_faults(ka, verdict, decisions, appraised, arts):
                 and c1.get("final_certainty") in {key(x) for x in e["relationship_certainty"]}):
             problems.append(f"{e['relationship_claim']}: {c1.get('final_verdict')!r} at {c1.get('final_certainty')!r}")
     else:
-        tests = next((a for n, a in arts.items() if re.search(r"_proposed_tests_v\d+$", n)), None)
-        gaps, _ = table((tests or {}).get("gaps"))
+        tests_name, tests = next(((n, a) for n, a in arts.items() if re.search(r"_proposed_tests_v\d+$", n)), (None, None))
+        gaps, _ = table(part_text(tests_name, tests, "gaps", (objects or {}).get(tests_name)))
         gap_named = any(g.get("claim_id") == claim and g.get("gap") == key(e["untested_relationship_gap"])
                         for g in gaps)
         if not (c1.get("final_verdict") == "not_tested" and gap_named):

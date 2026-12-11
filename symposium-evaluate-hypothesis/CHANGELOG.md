@@ -6,6 +6,32 @@ frontmatter, as `metadata.version`. The repository's
 [README](../README.md#building-and-releasing) has the release steps.
 
 
+## 0.4.0 — 2026-12-10
+
+Needs Symposium Skill 0.4.3, with `publishing start --size-classes` and `reference/SIZING.md`.
+
+### Added
+
+- **What a run publishes is sized.** `reference/size_classes.json` classes each artifact's
+  properties under the rules of Symposium's `reference/SIZING.md`, and `publishing start` is
+  given it with `--size-classes`. What a Ground cites — the claim set, the pointers, the appraised
+  items, the verdict — stays embedded, and one over the embedding policy's review size is
+  refused, to be narrowed; a proposed-tests table or the report's text over its limit is held as
+  a file in the community's `files` collection and cited from a `<part>_download` Content.
+- **The report carries a `summary`** of at most 3 KB, written by the Adjudicator with it
+  (EVAL-REPORT.md, "Its summary"); it becomes the artifact's `text` where the report's text is
+  held as a file.
+
+### Changed
+
+- **The report file takes the report's full text** from the artifact's `text`, or, where it was
+  held as a file, from `upload/<report>.text_download.md`, checked against its digest, or fetched
+  where it is gone; the "Record entry" then lists the summary as the artifact's `text`.
+- **A corpus artifact's part held as a file is read** as Symposium's SIZING.md, "Reading", sets
+  out.
+- **The rehearsal reads a table or the report embedded or as a file**, and notes the size of
+  each artifact over EMBED_REVIEW without failing on it.
+
 ## 0.3.0 — 2026-12-02
 
 Needs Symposium Skill 0.4.3, with its `run`, `goal-chooser` (with `graph`) and `publishing`
