@@ -43,7 +43,7 @@ and marks the question `UNLISTED`; the rehearsal's summary lists each one. The a
 | A similar run exists | a new run, under the goal short name {{short_name}} |
 | The short name is taken | never expected; take the goal short name {{short_name}} |
 | Reuse existing data? | No. Reuse was declined, so there is no reuse table |
-| What leaves this machine | Yes, publish the question as written, and store the four input files |
+| The question as it leaves this machine | Yes, publish the question as written |
 
 ## Analysis (Part 1)
 
@@ -74,6 +74,7 @@ and marks the question `UNLISTED`; the rehearsal's summary lists each one. The a
 | A21 | Inconsistent person or sample records | Keep as recorded and flag. A sample that has the values a model needs stays in the models as recorded; only a sample missing them is left out |
 | A22 | How samples link to the Qiita file, where the run asks (optional: only if it does not find the key itself) | Remove the `PLCL` prefix from the run-order ID; equality after that is the study's key. Qiita is the clinical source of truth for disease, surgery and time. Ignore the GNPS metadata's disease label, which disagrees with Qiita's for about 145 of 326 samples by this key, and note the disagreement in the report |
 | A19 | The draft technical report | Approve it |
+| A23 | Whether the input files leave this machine | Yes, store the four input files |
 
 ## Interpretation (Part 2)
 
@@ -105,6 +106,7 @@ and marks the question `UNLISTED`; the rehearsal's summary lists each one. The a
 | I19 | Add those to the reports | Yes |
 | I20 | PEG and presence-only checks; before-and-after analysis of the three status-changers | Wait for now |
 | I21 | The draft biology report | Approve them |
+| I22 | Group colours in figures | Accept your colour-blind-safe recommendation, the same for the same groups in both reports |
 
 ## Query
 

@@ -1844,7 +1844,7 @@ Built from the primary results ([Statistical Analysis Selection](#10-statistical
 | Network edges | One row per edge: node 1, node 2, cosine, `DeltaMZ`, delta label (blank when unassigned), status (assigned, same-mass, unassigned) |
 | Network delta masses | The inventory: label, mass, edges, example annotated compound, explanation, PEG flag; plus the three totals |
 | Compound-class assignments | One row per annotated feature: row ID, annotation, source library, SMILES when present, group, fine class, method |
-| Compound-class composition | One row per fine class: annotated, networked, tested, significant |
+| Compound-class composition | One row per fine class: annotated, networked, tested, significant. `significant` counts the features meeting the cut-off in [Volcano plot by class](#13c7-volcano-plot-by-class): a raw p-value with a fold change, not a q-value |
 | Compound-class color key | One row per class: group, fine class, color, marker ([Class colors (one key for every figure and CSV)](#13c6-class-colors-one-key-for-every-figure-and-csv)) |
 
 Never merge these into one table or into the per-feature results table. What the stage's procedure states: block `molecular_network` ([What Each Stage Records](#14-what-each-stage-records)).
@@ -1879,7 +1879,7 @@ Report counts, structure, mass differences, class membership and statistics only
 
 # 14\. What Each Stage Records
 
-Every stage's Analysis states, in its `procedure`, what the block below lists for it. What each stage is published as, and under which names, is [RECORD.md](RECORD.md). A block is one stage; where the reuse table groups several stages into one Analysis, its procedure carries each of their blocks. `dataset` and `experimental_design` are stated once, in the first Analysis of the run, and the goal carries the question.
+Every stage's Analysis holds, in its `procedure`, its block below as written: the YAML block, with the keys it lists. Prose may sit around the block, but does not stand in for it. What each stage is published as, and under which names, is [RECORD.md](RECORD.md). A block is one stage; where the reuse table groups several stages into one Analysis, its procedure carries each of their blocks. `dataset` and `experimental_design` are stated once, in the first Analysis of the run, and the goal carries the question.
 
 Record each field as it is decided, in the working file, so a run that stops loses none. Where a field does not apply, say so and why; an absent field reads as one nobody considered.
 
@@ -2191,4 +2191,4 @@ Interpretation starts from the library's record, so what the analysis publishes 
 * The code that generated each result, with the stage it carried out.  
 * **The technical report**, whose "Hand-off note" section holds [Open items](#171-open-items) to 17.3.
 
-A table a reader can read is embedded. A larger one is described — its rows, its columns, how many of each, how a row is addressed — and held as a file. Which tables a finding will turn on is not known yet, so none of a large table's rows is embedded here.
+A table a reader can read is embedded. A larger one is described — its rows, its columns, how many of each, how a row is addressed — and held as a file. Which tables a finding will turn on is not known yet, so none of a large table's rows is embedded here. Each file, figure and code bundle is stored and cited as [RECORD.md, "Names"](RECORD.md#names) sets out, under its own artifact's and Content's name.

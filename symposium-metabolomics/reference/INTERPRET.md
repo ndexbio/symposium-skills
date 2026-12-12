@@ -1752,7 +1752,7 @@ When chatting, show the key figure for each pattern or finding as it is discusse
 * Use the group colors the user chose at intake, the same for the same groups throughout the session and in the reports. Do not assume a color scheme; ask first.  
 * Show individual samples or patients where numbers are small.  
 * Show null results when they bear on the interpretation (for example a class that does not differ).  
-* Figures shown in chat are carried into the reports; keep the figure source data and the code so they can be regenerated and published with the report.  
+* Figures shown in chat are carried into the reports; keep the figure source data and the code so they can be regenerated and published with the report, each stored and cited as [RECORD.md, "Names"](RECORD.md#names) sets out.  
 * Number chat figures provisionally (for example "Fig. A", "Fig. B") and renumber in the reports. Do not reuse a label for a different figure.  
 * If a figure cannot be made from the available data, say what is missing and what would make it possible.
 

@@ -343,6 +343,11 @@ def analyze_checks(t, G, R, a):
     t.cond(c, "every artifact of the run cites only the run's own goal's artifacts",
            r.get("isolation_violations") == [], [], r.get("isolation_violations"))
 
+    c = t.check("analyze", "A7", "Files: no two artifacts cite the same stored file")
+    shared = r.get("shared_files")
+    t.cond(c, "each Content of each artifact cites a file of its own (Symposium's SIZING.md, \"Files\")",
+           shared == [], [], shared)
+
     big = r.get("over_embed_review")
     t.judge("analyze", "Size: no published artifact over EMBED_REVIEW (50 KB); a note, not a stop",
             "none", "none" if big == [] else big if big else "not measured")

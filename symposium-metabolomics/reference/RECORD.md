@@ -51,7 +51,14 @@ routes "See what correct and refused artifacts look like" to them).
 
 Within an artifact, a table held in a property is reached through a Content named
 `<property>_csv`; a file through a Content named `<name>_download`; a figure through
-`<name>_figure_download`; the code an Analysis ran through `code_download`.
+`<name>_figure_download`; the code an Analysis ran through `code_download`, the scripts that
+stage ran.
+
+Every file, figure, code bundle and user input file an artifact cites is stored by the run with
+`/symposium data put` in the community's `files` collection, named and stored once as Symposium's
+`reference/SIZING.md`, "Files", sets out: `<artifact name>.<content name>.<extension>`. It is
+cited with the citation and `sha256` the store returned for that name, so each Content of each
+artifact cites a file of its own.
 
 How each artifact is sized when published is [size_classes.json](size_classes.json), under the
 rules of Symposium's `reference/SIZING.md`. A table over its limit is moved by `publishing
@@ -93,7 +100,7 @@ report.
 
 One Data artifact per input the analysis used, topic `input_<key>`. An input held at gnps2.org
 cites its location there; a file the user supplied, which has no location of its own, is stored
-with the community and cited from the import's `download` Content. Those marked *always* are
+with the community as "Names" sets out, and cited from the import's `download` Content. Those marked *always* are
 imported by every analysis, unless the approved reuse table reuses them:
 
 | Key | Input |

@@ -9,6 +9,10 @@ Data with topic `data_<stage>`, holding each table the row names (as a property 
 Content, or, where publishing moved it to a file, a `<table>_download` Content: Symposium's
 reference/SIZING.md) and each file (a `<file>_download` Content). Each Analysis's `procedure` names the section of
 reference/ANALYZE.md it carried out, as `ANALYZE.md, "<heading>"`, with a heading that is there.
+Every block of ANALYZE.md's "What Each Stage Records" is held, as written, in the `procedure` of
+one of the run's Analyses, with each key the block lists: the line `<block>:` and its indented
+`<key>: <value>` lines, read whatever the case, spelling, indentation or code fence; a block
+held in a reused Analysis is not looked for where anything is reused.
 A stage or input the approved reuse table reuses is named with --reused (`<stage>`, `input_<key>`)
 and is not looked for. It also checks the fields of `<run folder>/run.json` that SKILL.md ("The
 run, and its working file") fixes by name and type: `mode` is `analyze`, `task` is
@@ -106,6 +110,87 @@ def headings(analyze_md: str) -> set[str]:
     return found
 
 
+def record_key(k) -> str:
+    """A decision-record key in canonical form: lowercase, letters and digits only, the
+    -ise/-isation spellings read as -ize/-ization."""
+    k = re.sub(r"is(ation|ations|e|ed|es|ing)\b", r"iz\1", str(k or "").lower())
+    return re.sub(r"[^a-z0-9]", "", k)
+
+
+#: a line of a decision record: its indentation, its key, its value
+RECORD_LINE = re.compile(r"^(\s*)([A-Za-z][\w -]*?)\s*:\s*(.*?)\s*(#.*)?$")
+
+
+def stage_blocks(analyze_md: str) -> dict[str, list[str]]:
+    """ANALYZE.md's "What Each Stage Records": each block of its YAML, in canonical form -> the
+    keys it lists, in canonical form."""
+    lines = analyze_md.splitlines()
+    start = next(i for i, line in enumerate(lines)
+                 if re.match(r"#{1,6}\s+.*What Each Stage Records\s*$", line))
+    begin = next(i for i in range(start, len(lines)) if lines[i].strip().startswith("```yaml"))
+    blocks: dict[str, list[str]] = {}
+    current = None
+    for line in lines[begin + 1:]:
+        if line.strip().startswith("```"):
+            break
+        m = RECORD_LINE.match(line)
+        if not m:
+            continue
+        if not m.group(1):
+            current = record_key(m.group(2))
+            blocks[current] = []
+        elif current is not None:
+            blocks[current].append(record_key(m.group(2)))
+    return blocks
+
+
+def procedure_blocks(procedure: str) -> dict[str, set[str]]:
+    """The decision-record blocks a `procedure` holds: block -> the keys under it, both in
+    canonical form. A block is a line `<block>:` with nothing after it, at no indentation, and the
+    indented `<key>: <value>` lines under it; a code fence is read through, a blank line or an
+    indented line of another shape stays in the block, and the next unindented line ends it."""
+    blocks: dict[str, set[str]] = {}
+    current = None
+    for line in str(procedure or "").splitlines():
+        if line.strip().startswith("```") or not line.strip():
+            continue
+        m = RECORD_LINE.match(line)
+        indented = line[:1].isspace()
+        if not indented:
+            current = None
+            if m and not m.group(3):
+                current = record_key(m.group(2))
+                blocks.setdefault(current, set())
+            continue
+        if current is not None and m:
+            blocks[current].add(record_key(m.group(2)))
+    return blocks
+
+
+def block_faults(artifacts: list[dict], blocks: dict[str, list[str]], reused: set[str]) -> list[str]:
+    """Each block of "What Each Stage Records" no Analysis of the run holds, and each key missing
+    from a block one holds. Where anything is reused, a block no Analysis holds is not named: the
+    reused Analysis holds it."""
+    held: dict[str, set[str]] = {}
+    for a in artifacts:
+        if a.get("artifact", {}).get("type") != "Analysis":
+            continue
+        for block, keys in procedure_blocks(a["artifact"].get("procedure") or "").items():
+            held.setdefault(block, set()).update(keys)
+    faults = []
+    for block, keys in blocks.items():
+        if block not in held:
+            if not reused:
+                faults.append(f'{block}: no Analysis\'s procedure holds this block of ANALYZE.md, '
+                              '"What Each Stage Records", as written')
+            continue
+        lacking = [k for k in keys if k not in held[block]]
+        if lacking:
+            faults.append(f"{block}: the block lacks {', '.join(lacking)} (ANALYZE.md, \"What Each "
+                          "Stage Records\": a field that does not apply says so and why)")
+    return faults
+
+
 def by_topic(artifacts: list[dict], topic: str) -> dict | None:
     """The latest version of the artifact whose name ends in `_<topic>_v<N>`."""
     pat = re.compile(r".*_" + re.escape(topic) + r"_v(\d+)$")
@@ -148,7 +233,8 @@ def check(run: Path, reused: set[str]) -> list[str]:
     record_md = (REFERENCE / "RECORD.md").read_text(encoding="utf-8")
     stages = stage_table(record_md)
     conditional = conditional_tables(record_md)
-    titles = headings((REFERENCE / "ANALYZE.md").read_text(encoding="utf-8"))
+    analyze_md = (REFERENCE / "ANALYZE.md").read_text(encoding="utf-8")
+    titles = headings(analyze_md)
     folder = run / "artifacts"
     if not folder.is_dir():
         return [f"no artifacts/ folder in {run}: each stage writes what it publishes there"]
@@ -193,6 +279,7 @@ def check(run: Path, reused: set[str]) -> list[str]:
         for fl in files:
             if f"{fl}_download" not in contents:
                 missing.append(f"data_{stage}.{fl}_download: the file's Content")
+    missing += block_faults(artifacts, stage_blocks(analyze_md), reused)
     return missing
 
 

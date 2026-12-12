@@ -1,6 +1,6 @@
 """Tests of scripts/check_stages.py: it passes a run whose artifacts hold every always-imported
-input and every stage RECORD.md names, and names each input, stage, table, file and section
-citation that is missing.
+input and every stage RECORD.md names, and every block of ANALYZE.md's "What Each Stage Records",
+and names each input, stage, table, file, section citation, block and key that is missing.
 
     python3 -I tests/test_check_stages.py
 
@@ -22,6 +22,7 @@ import check_stages  # noqa: E402
 RECORD_MD = (SKILL / "reference" / "RECORD.md").read_text(encoding="utf-8")
 STAGES = check_stages.stage_table(RECORD_MD)
 IMPORTS = check_stages.always_imports(RECORD_MD)
+BLOCKS = check_stages.stage_blocks((SKILL / "reference" / "ANALYZE.md").read_text(encoding="utf-8"))
 PREFIX = "qa_member_analyst_study"
 
 
@@ -39,7 +40,15 @@ def artifacts():
         objects = [{"name": f"{t}_csv", "type": "Content"} for t in tables]
         objects += [{"name": f"{f}_download", "type": "Content"} for f in files]
         out[f"data_{stage}"] = {"artifact": art, "objects": objects}
+    first = out[f"analysis_{next(iter(STAGES))}"]["artifact"]
+    first["procedure"] += "\n\n" + record_text()
     return out
+
+
+def record_text(blocks=None):
+    """Every block of "What Each Stage Records", as a procedure states it, each field given."""
+    return "\n\n".join(f"{b}:\n" + "\n".join(f"  {k}: stated" for k in keys)
+                       for b, keys in (blocks or BLOCKS).items())
 
 
 RUN_JSON = {"mode": "analyze", "task": {"id": "a95", "host": "gnps2.org"},
@@ -118,6 +127,62 @@ def case_a_missing_import_is_named():
     return code == 1 and "input_msms_spectra: the import of an input every analysis imports" in out, out
 
 
+def case_the_blocks_are_read_from_analyze_md():
+    ok = (BLOCKS["normalization"][:2] == ["inputstate", "method"] and "batchcorrection" in BLOCKS
+          and "provenance" in BLOCKS and "dataset" in BLOCKS)
+    return ok, list(BLOCKS)
+
+
+def case_a_missing_block_is_named():
+    arts = artifacts()
+    first = arts[f"analysis_{next(iter(STAGES))}"]["artifact"]
+    first["procedure"] = first["procedure"].replace("normalization:\n", "normalization_notes\n")
+    code, out = run_check(arts)
+    return code == 1 and "normalization: no Analysis's procedure holds this block" in out, out
+
+
+def case_a_missing_key_is_named():
+    arts = artifacts()
+    first = arts[f"analysis_{next(iter(STAGES))}"]["artifact"]
+    first["procedure"] = first["procedure"].replace("  method: stated\n  normalizationfactor", "  normalizationfactor")
+    code, out = run_check(arts)
+    return code == 1 and "normalization: the block lacks method" in out, out
+
+
+def case_a_block_in_a_fence_or_another_spelling_is_read():
+    arts = artifacts()
+    blocks = {b: k for b, k in BLOCKS.items() if b != "normalization"}
+    first = arts[f"analysis_{next(iter(STAGES))}"]["artifact"]
+    first["procedure"] = ('per ANALYZE.md, "13B. Detection-Rate Bins and MS/MS Match Rate".\n\n'
+                          + record_text(blocks)
+                          + "\n\nThe normalisation, as decided:\n```yaml\nNormalisation:\n"
+                          "    Input State: raw\n    Method: sum (TIC)   # the user's choice\n"
+                          "    Normalisation Factor: total signal\n    data_state: normalized\n"
+                          "    methods_compared:\n      - sum\n      - rCLR\n```")
+    code, out = run_check(arts)
+    return code == 0 and out.strip() == "complete", out
+
+
+def case_blocks_are_gathered_across_the_analyses():
+    arts = artifacts()
+    stages = list(STAGES)
+    first = arts[f"analysis_{stages[0]}"]["artifact"]
+    first["procedure"] = 'per ANALYZE.md, "13B. Detection-Rate Bins and MS/MS Match Rate".\n\n' + record_text(
+        {b: k for b, k in BLOCKS.items() if b != "normalization"})
+    arts[f"analysis_{stages[3]}"]["artifact"]["procedure"] += "\n" + record_text({"normalization": BLOCKS["normalization"]})
+    code, out = run_check(arts)
+    return code == 0 and out.strip() == "complete", out
+
+
+def case_a_block_a_reused_analysis_holds_is_not_named():
+    arts = artifacts()
+    first = arts[f"analysis_{next(iter(STAGES))}"]["artifact"]
+    first["procedure"] = first["procedure"].replace("normalization:\n", "normalization_notes\n")
+    del arts["analysis_merges"], arts["data_merges"]
+    code, out = run_check(arts, reused=["merges"])
+    return code == 0, out
+
+
 def case_a_reused_input_is_not_looked_for():
     arts = artifacts()
     del arts["input_msms_spectra"]
@@ -145,6 +210,12 @@ CASES = [
     ("a reused input is not looked for", case_a_reused_input_is_not_looked_for),
     ("the always-imported inputs are read from RECORD.md", case_the_always_imported_inputs_are_read_from_record_md),
     ("the stage table is read from RECORD.md, follow-ups left out", case_the_stage_table_is_read_from_record_md),
+    ("the decision-record blocks are read from ANALYZE.md", case_the_blocks_are_read_from_analyze_md),
+    ("a missing decision-record block is named", case_a_missing_block_is_named),
+    ("a missing key of a block is named", case_a_missing_key_is_named),
+    ("a block in a code fence, or in another case or spelling, is read", case_a_block_in_a_fence_or_another_spelling_is_read),
+    ("the blocks are gathered across the run's Analyses", case_blocks_are_gathered_across_the_analyses),
+    ("where a stage is reused, a block no Analysis holds is not named", case_a_block_a_reused_analysis_holds_is_not_named),
 ]
 
 

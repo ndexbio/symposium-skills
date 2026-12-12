@@ -233,6 +233,23 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
 - **RECORD.md states each artifact's type** where it did not: a stage's outputs and `data_<key>`
   are Data, `source_<key>` a ScientificPublication, a user's file a Data import citing its stored
   copy.
+- **Every file an artifact cites is its own.** RECORD.md, "Names": each file, figure, code
+  bundle and user input file is stored in `files` as Symposium's SIZING.md, "Files", sets out,
+  `<artifact name>.<content name>.<extension>`, and cited with the citation and `sha256` the store
+  returned for that name; each Analysis's `code_download` is the scripts that stage ran.
+  ANALYZE.md's list of what the library holds, REPORT.md's publishing steps and INTERPRET.md's
+  figures point to it. Symposium's `publishing publish` refuses a Content citing another
+  artifact's or Content's file.
+- **Each stage's decision record is held as written.** ANALYZE.md, "What Each Stage Records":
+  each Analysis's `procedure` holds its block as the YAML block, with the keys it lists; prose
+  around it does not stand in for it. `check_stages.py` names a block no Analysis holds and a key a
+  block lacks, read whatever the case, spelling, indentation or code fence; where a stage is
+  reused, a block no Analysis of the run holds is not named.
+- **The class composition's `significant` is defined where the table is listed:** the features
+  meeting the cut-off in "Volcano plot by class", a raw p-value with a fold change, not a q-value.
+- **Rehearsal.** answers.md asks interpret only to publish the question, and analyze also to
+  store the four input files; it answers interpret's group colours. `compare.py` adds A7, an
+  interim check that no two Contents of the run cite the same stored file.
 
 ## 0.1.0 — 2026-11-17
 

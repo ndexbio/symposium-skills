@@ -183,6 +183,7 @@ Judged rows follow the checks. They decide nothing; the final verdict reads them
 | A4 Publishing | the report is accepted | Nothing is in the library before the user approves publishing; Symposium's one-goal check passes for the run's goal; every artifact, property and column [reference/RECORD.md](reference/RECORD.md) requires is present, a table as a property or a file. |
 | A5 Conclusion | the mode closes | The report is accepted; a PDF is at the path `run.json` names; the closing message names that PDF's location, matched by its file name. |
 | A6 Isolation | the mode closes | Reuse was declined: `run.json`'s `reuse` is the string `none` (any other value breaks SKILL.md, "The run, and its working file"; a missing one is not found), `analyze.reuse` was never captured, and no `goal-chooser graph` ran (no `goal_chooser.*.graph.json` record in the run's folder); so at Bounded Publish, every artifact of the run cites only the run's own goal's artifacts. |
+| A7 Files | the report is accepted | No two Contents of the run's artifacts cite the same stored file: each Content of each artifact cites a file of its own, as Symposium's `reference/SIZING.md`, "Files", sets out. |
 
 Judged: every decision in `answers.md` is stated in an Analysis's procedure; the normalization
 applied is sum (TIC); the user's add-back rule is applied to the features the review flagged.

@@ -616,6 +616,18 @@ def oversize(arts):
     return [f"{n} ({s // 1024} KB)" for s, n in sorted(sized, reverse=True) if s > EMBED_REVIEW]
 
 
+def shared_files(arts):
+    """Each stored file more than one Content of the run cites: "<location>: <artifact>.<content>,
+    ..." (Symposium's SIZING.md, "Files": each Content of each artifact cites a file of its own)."""
+    by = {}
+    for o in arts:
+        for c in contents(o):
+            location = str(c.get("location", ""))
+            if location.startswith("symposium-data:"):
+                by.setdefault(location, []).append(f"{o['artifact']['name']}.{c.get('name')}")
+    return [f"{loc}: {', '.join(sorted(who))}" for loc, who in sorted(by.items()) if len(who) > 1]
+
+
 def record_shape(arts, files):
     """What the profile requires and the record lacks, as a list of short descriptions."""
     missing = []
@@ -773,6 +785,7 @@ def main():
         } or None,
         "record_shape_missing": record_shape(lib, F),
         "over_embed_review": oversize(lib),
+        "shared_files": shared_files(lib),
         "artifacts": len(lib),
         "stored_files": sum(1 for o in lib for c in contents(o) if str(c.get("location", "")).startswith("symposium-data:")),
         "conclusion": c1,
