@@ -271,12 +271,16 @@ isolation levels and sizing what a run publishes.** `/symposium --help` lists it
 says what it documents. Where either is missing, tell the user to update it from the same releases
 page before going on.
 
+**Python: the skill runs Python in its own environment**, built from `requirements.lock.txt`.
+The host needs only Python 3.12 or later with its venv module, and access to PyPI the first time.
+For analyze and interpret, before `run start`, run `python3 -I <skill>/scripts/runtime.py` as a
+step of its own. The first time on a machine it takes a few minutes, so run it in the foreground
+with a long timeout, or as your own tracked background task. It prints the environment's Python as
+`{"python": "<path>"}`. Where it reports an error, give the user its report word for word and
+stop. A query needs only the Symposium skill.
+
 **Then run `/symposium run start …`** ([The run, and its working file](#the-run-and-its-working-file))
 before you fetch or write anything.
-
-**Python**, with numpy, pandas, scipy 1.10 or later, a plotting library and a library that
-writes PDF, for analyze and interpret. Check by importing them. Where one is missing, say which
-and how to install it, and wait. A query needs only the Symposium skill.
 
 **Network access to gnps2.org**, for analyze.
 [reference/GNPS2-FILES.md](reference/GNPS2-FILES.md) says how to test it and what to do where
@@ -435,9 +439,13 @@ fields "The run, and its working file" fixes, by their names and types.
 the working file, once it has checked the report is the mode's
 ([reference/REPORT.md, "The closing message"](reference/REPORT.md#24-the-closing-message)).
 
-**Run every script through the memory guard**, from the run's folder:
-`python3 -I <skill>/scripts/run_limited.py <script> <args…>`, never directly. It stops a script,
-with all its workers, before it exhausts the machine's memory. Never detach a script from the
+**Every Python command you run uses the Python that `runtime.py` prints**, inline commands
+included ([Before you start](#before-you-start)). The skill's own commands, which these documents
+give as `python3 -I <skill>/scripts/<script>`, run as written: `runtime.py`, `run_limited.py`,
+`check_stages.py`, `check_scan.py` and `closing.py` use the standard library only. **Run every script through the memory guard**,
+from the run's folder: `python3 -I <skill>/scripts/run_limited.py <script> <args…>`, never
+directly. The guard runs the script with the skill's environment's Python, and stops it, with all
+its workers, before it exhausts the machine's memory. Never detach a script from the
 session with `nohup`, a trailing `&`, `setsid`, `disown` or `start`: a long script runs in the
 foreground, or as the agent's own tracked background task. Write a model fitted feature by
 feature as [reference/ANALYZE.md, "Per-feature loops and memory"](reference/ANALYZE.md#per-feature-loops-and-memory)
@@ -454,7 +462,8 @@ stop the stage:
 4. Do not run the script again until the user approves the fix.
 
 **When the guard refuses to run** (a line beginning `MEMORY GUARD: cannot`), tell the user. Do not
-run the script any other way.
+run the script any other way. Where the guard prints `MEMORY GUARD: cannot prepare the Python
+environment`, give the user its report word for word and stop.
 
 **On resuming a run, before running any script,** report each `memory_guard_*.json` in the run's
 folder that `memory_guard_stops` does not yet hold, as above.

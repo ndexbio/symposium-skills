@@ -3,8 +3,9 @@
 
     python3 -I <skill>/scripts/run_limited.py <script.py> [script args...]
 
-Run from the run's folder. It starts the script as `<this python> -I <script> <args...>` and
-checks, every POLL_SECONDS, two rules:
+Run from the run's folder. It starts the script as `<runtime python> -I <script> <args...>`, with
+the Python of the skill's own environment, which scripts/runtime.py prepares, and checks, every
+POLL_SECONDS, two rules:
 
   (a) the machine's free memory is below MIN_FREE_PERCENT of physical RAM;
   (b) the script and every process it started together use more than
@@ -14,7 +15,10 @@ When either rule trips, it writes memory_guard_<script>_<UTC>.json in the curren
 one line beginning "MEMORY GUARD: stopped" on stderr, stops the script and all its processes, and
 exits EXIT_MEMORY_GUARD. Where it cannot read memory, or cannot hold the script's processes, it
 does not run the script: it prints a line beginning "MEMORY GUARD: cannot" and exits
-EXIT_MEMORY_GUARD. Otherwise it exits with the script's own exit code.
+EXIT_MEMORY_GUARD. Where the skill's environment cannot be prepared, it does not run the script: it
+prints a line beginning "MEMORY GUARD: cannot prepare the Python environment:" followed by the
+runtime's error report, and exits EXIT_MEMORY_GUARD. Otherwise it exits with the script's own exit
+code.
 
 macOS, Linux and Windows. On macOS and Linux the script leads a new process group; on Windows the
 launcher and the script share a Job Object that ends everything in it if the launcher dies.
@@ -29,6 +33,10 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import runtime  # noqa: E402
 
 MIN_FREE_PERCENT = 10
 MAX_RAM_FRACTION = 0.5
@@ -177,6 +185,11 @@ def script_limit_bytes():
 
 def script_size_bytes(holder):
     return holder.size_bytes()
+
+
+def runtime_python():
+    """The Python of the skill's own environment, prepared first where it is missing or stale."""
+    return str(runtime.ensure())
 
 
 # ------------------------------------------------------- what holds the script
@@ -340,6 +353,11 @@ def main(argv=None):
     shown = os.path.basename(script)
 
     try:
+        python = runtime_python()
+    except runtime.RuntimeUnavailable as e:
+        _say(f"MEMORY GUARD: cannot prepare the Python environment: {json.dumps(e.report)}")
+        return EXIT_MEMORY_GUARD
+    try:
         ram, free, limit = ram_bytes(), free_percent(), script_limit_bytes()
     except Exception:
         _say("MEMORY GUARD: cannot read free memory on this platform; not running unguarded")
@@ -353,7 +371,7 @@ def main(argv=None):
     _say(f"MEMORY GUARD: watching {shown}: stops it below {MIN_FREE_PERCENT}% free memory or above "
          f"{_gb(limit):.1f} GB ({_share()} of {_gb(ram):.1f} GB RAM)")
     started = _now()
-    holder.start([sys.executable, "-I", script, *args])
+    holder.start([python, "-I", script, *args])
 
     def interrupted(signum, frame):
         sys.exit(holder.stop(128 + signum, first=signum))

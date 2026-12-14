@@ -32,8 +32,9 @@ and every other check of the planned steps), the skill ran whole.
 
 The skill under test is installed only in the QA folder, `~/dev/qa-metabolomics`, never
 machine-wide. Its deploy step creates the QA folder where it is missing and installs there a fresh
-build of the working copy with `make deploy-local`, a Python environment from the skill's
-`requirements.lock.txt`, and the four input files. A
+build of the working copy with `make deploy-local`, and the four input files. The session builds
+the skill's own Python environment, `~/.symposium-metabolomics/runtime/`, through the skill, as a
+user's session does. A
 machine-wide copy of `symposium-metabolomics` would be loaded in place of the QA folder's, so the
 rehearsal would test that copy and not the build. It would also put a build under test into
 every other session on the machine. The Symposium skill is the other way round: it is installed
@@ -51,12 +52,14 @@ machine-wide, as every skill built on it expects.
 - the gate run with Symposium's standard command, `gate --watch` (`/symposium gate --watch`, the
   skill's `main.py gate --watch`, or `gate.py --watch`), as the last segment of its command: the
   idle check recognises a gate watcher by that only;
-- no run of your own in `~/.symposium-metabolomics`: the rehearsal cleans that folder;
+- no run of your own in `~/.symposium-metabolomics`: the rehearsal cleans that folder, keeping the
+  skill's own Python environment, `runtime/`, and its build lock;
 - the Symposium skill installed machine-wide (`make deploy-local` in the Symposium repository);
 - `symposium-metabolomics` **not** installed machine-wide;
 - a container runtime, and Symposium's local data server at `127.0.0.1:8790`, with its
   server-level user `qametabroot` set up on this machine;
-- network access to gnps2.org, and `python3`.
+- network access to gnps2.org and PyPI, and `python3` 3.12 or later with its venv module, which
+  the skill builds its environment with.
 
 The first step checks each of these and stops where one is missing.
 
@@ -88,8 +91,8 @@ it:
 - runs only where no other rehearsal of this skill is running, holding the lock
   `~/.symposium-rehearsal-lock-metabolomics` while it runs;
 - cleans what is local: the previous rehearsal's folder, `runs/rehearsal/`; the skill's run folders,
-  `~/.symposium-metabolomics/`, which it marks with a `.rehearsal` file; and the QA folder, emptied of everything but its
-  `.venv/`, so the session starts with nothing an earlier run left. The driver's other `runs/` folders are never touched;
+  `~/.symposium-metabolomics/` but for the skill's own Python environment, `runtime/`, and its build lock, marking the folder with a `.rehearsal` file; and the QA folder, emptied
+  of everything, so the session starts with nothing an earlier run left, and builds the skill's environment through the skill itself. The driver's other `runs/` folders are never touched;
 - prints its steps and their total estimate, then runs every step.
 
 **Ctrl-C** stops it at once, with the session under test, any gate it started and anything left
@@ -122,7 +125,7 @@ cents a stop.
 | Step | What it does | Cost | Budget |
 |---|---|---|---|
 | `preflight` | checks what you need, above, including the Symposium skill's goal isolation levels (0.4.3 or later), and that `~/.symposium-metabolomics` holds only a rehearsal's files; takes the lock; finds the reserved communities, or founds them (admin `qa_gate`, the gate; member `qa_member`) where the server lacks them, and stops where the server and this machine disagree about one | — | — |
-| `deploy` | cleans the skill's run folders; empties the QA folder but for its `.venv/`; `make deploy-local` into it, its Python environment where it is missing, and the four inputs from `rehearsal/inputs/` into its `input/` | — | — |
+| `deploy` | cleans the skill's run folders, keeping its `runtime/`; empties the QA folder; `make deploy-local` into it, and the four inputs from `rehearsal/inputs/` into its `input/` | — | — |
 | `analyze` | a new goal `ibd_surgery_<name>` in `rh_metab_analyze`: the first prompt, then each stop relayed, until the closing `Report file:` line or the relay finds the session finished | about $7–11 | $22 |
 | `check_analyze` | stops the gates; syncs the library, fetches the files the analysis goal's graph cites, runs `extract_record.py` (with the session's events, and under `--reuse` the reused goal's record) and `compare.py --mode analyze`: A1, A2, A4–A7, and A8 under `--reuse` | — | — |
 | `interpret` | interprets that analysis, a new goal `ibd_interpret_<name>` in `rh_metab_interpret` | about $10–13 | $26 |

@@ -16,13 +16,13 @@ if [ "${1:-}" = "--zip" ]; then
 	zip=$2
 	names=$(python3 -m zipfile -l "$zip" | awk 'NR>1 {print $1}')
 	zfail=0
-	for want in SKILL.md LICENSE scripts/qcrsc.py scripts/run_limited.py; do
+	for want in SKILL.md LICENSE requirements.lock.txt scripts/qcrsc.py scripts/run_limited.py scripts/runtime.py; do
 		printf '%s\n' "$names" | grep -qx "symposium-metabolomics/$want" ||
 			{ printf 'FAIL: %s does not hold %s\n' "$zip" "$want" >&2; zfail=1; }
 	done
 	printf '%s\n' "$names" | grep -q '^symposium-metabolomics/reference/.*\.md$' ||
 		{ printf 'FAIL: %s holds no reference document\n' "$zip" >&2; zfail=1; }
-	stray=$(printf '%s\n' "$names" | grep -Ev '^symposium-metabolomics/(SKILL\.md|LICENSE|reference/.*|scripts/.*)?$' || true)
+	stray=$(printf '%s\n' "$names" | grep -Ev '^symposium-metabolomics/(SKILL\.md|LICENSE|requirements\.lock\.txt|reference/.*|scripts/.*)?$' || true)
 	[ -z "$stray" ] || { printf 'FAIL: %s holds what should not ship:\n%s\n' "$zip" "$stray" >&2; zfail=1; }
 	[ "$zfail" -eq 0 ] || exit 1
 	printf 'lint: the zip holds what ships, and only that\n' >&2
@@ -35,12 +35,12 @@ fail=0
 say() { printf '%s\n' "$*" >&2; }
 bad() { say "FAIL: $*"; fail=1; }
 
-# What ships: SKILL.md, reference/ (its documents and the figures they show)
-# and scripts/, with the repository's LICENSE. README.md is read in the
+# What ships: SKILL.md, reference/ (its documents and the figures they show),
+# scripts/ and requirements.lock.txt, with the repository's LICENSE. README.md is read in the
 # repository, before installing; it and everything else stay out of the zip.
 ships() {
 	case "$1" in
-	SKILL.md | reference/* | scripts/*) return 0 ;;
+	SKILL.md | requirements.lock.txt | reference/* | scripts/*) return 0 ;;
 	*) return 1 ;;
 	esac
 }

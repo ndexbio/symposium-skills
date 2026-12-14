@@ -73,7 +73,7 @@ how surgery impacts the metabolome, initially and over time.
 | A container runtime | `docker info` or `podman info` answers |
 | The Symposium skill, in a release that says how a skill built on it keeps a run | `ls <skills>/symposium/reference/RUNS.md` |
 | This skill installed in the QA directory only, never machine-wide, so the session loads the fresh build | `ls ~/dev/qa-metabolomics/.claude/skills/symposium-metabolomics/SKILL.md`, and `ls ~/.claude/skills/symposium-metabolomics` finds nothing |
-| Python with the libraries | `python3 -c "import numpy, pandas, scipy, matplotlib, reportlab, statsmodels, sklearn, openpyxl, networkx"` in the environment the session will use |
+| Python 3.12 or later with its venv module, and access to PyPI: the session builds the skill's own environment, `~/.symposium-metabolomics/runtime/`, from the skill's `requirements.lock.txt` | `python3 -c "import sys, venv; print(sys.version_info >= (3, 12))"` prints `True` |
 | Network access to gnps2.org | `curl -s -o /dev/null -w "%{http_code}\n" -H "Range: bytes=0-400" "https://gnps2.org/resultfile?task=a9552f8e5018401ba4af91934f916289&file=nf_output/networking/filtered_pairs.tsv"` prints `206` |
 | The four input files, in a folder the session can read | copy [`rehearsal/inputs/`](rehearsal/inputs/) into the QA directory as `input/` |
 | A data server, and for each community an admin and a publishing member on this machine | found the communities before the run; Symposium's documents say how |

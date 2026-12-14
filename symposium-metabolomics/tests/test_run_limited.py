@@ -11,6 +11,7 @@ Standard library only; exits 0 when every case passes.
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -77,6 +78,11 @@ sys.exit(int(sys.argv[1]))
 
 MARK = """
 open("ran", "w").close()
+"""
+
+WHICH = """
+import sys
+open("python.txt", "w").write(sys.executable)
 """
 
 
@@ -189,6 +195,38 @@ def case_refusal():
     return ok, out
 
 
+def case_runtime_refusal():
+    r = guard({"runtime_fail": True}, MARK)
+    ok = (r.rc == run_limited.EXIT_MEMORY_GUARD and not (r.folder / "ran").exists()
+          and r.err.strip().startswith("MEMORY GUARD: cannot prepare the Python environment:")
+          and '"needs"' in r.err)
+    return ok, {"rc": r.rc, "ran": (r.folder / "ran").exists(), "stderr": r.err.strip()}
+
+
+def case_script_runs_on_the_runtime_python():
+    """The guard itself, not the harness: in a skill folder whose lock lists no packages, with a
+    home folder of its own, the script runs on the Python of <home>/.symposium-metabolomics/runtime."""
+    top = pathlib.Path(tempfile.mkdtemp(prefix="guard-runtime-"))
+    skill, home, folder = top / "skill", top / "home", top / "run"
+    (skill / "scripts").mkdir(parents=True)
+    home.mkdir()
+    folder.mkdir()
+    for name in ("run_limited.py", "runtime.py"):
+        (skill / "scripts" / name).write_bytes((TESTS.parent / "scripts" / name).read_bytes())
+    (skill / "requirements.lock.txt").write_text("")
+    (folder / "which.py").write_text(textwrap.dedent(WHICH))
+    env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
+    p = subprocess.run([sys.executable, "-I", str(skill / "scripts" / "run_limited.py"), "which.py"],
+                       cwd=folder, env=env, capture_output=True, text=True, timeout=300)
+    exe = (folder / "python.txt").read_text() if (folder / "python.txt").exists() else ""
+    want = os.path.realpath(home / ".symposium-metabolomics" / "runtime")
+    got = os.path.realpath(os.path.dirname(os.path.dirname(exe))) if exe else ""
+    ok = p.returncode == 0 and got == want
+    detail = {"rc": p.returncode, "python": exe, "want under": want, "stderr": p.stderr.strip()}
+    shutil.rmtree(top, ignore_errors=True)
+    return ok, detail
+
+
 def case_parsers():
     g = run_limited
     meminfo = "MemTotal:       16000000 kB\nMemFree:          500000 kB\nMemAvailable:    1600000 kB\n"
@@ -218,6 +256,8 @@ CASES = [
     ("a stop leaves no worker of a multiprocessing pool alive", case_stop_leaves_no_worker),
     ("with no stop, the script's exit code passes through and no record is written", case_no_stop_passes_the_exit_code),
     ("where memory cannot be read, the script never runs", case_refusal),
+    ("where the Python environment cannot be prepared, the script never runs", case_runtime_refusal),
+    ("the script runs on the Python of the skill's own environment", case_script_runs_on_the_runtime_python),
     ("the parsers read sysctl, /proc/meminfo and GlobalMemoryStatusEx", case_parsers),
     ("the real size reading sums the script and its workers (about 230 MB, a few seconds)", case_real_size_reading),
 ]

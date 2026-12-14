@@ -32,7 +32,7 @@ jobs:
       - run: make -C symposium-metabolomics build
       - run: make -C symposium-metabolomics test
 
-  # the memory guard, scripts/run_limited.py, on the platforms the job above does not run on
+  # the memory guard, scripts/run_limited.py, and the runtime, scripts/runtime.py, on the platforms the job above does not run on
   metabolomics-memory-guard:
     strategy:
       matrix:
@@ -44,3 +44,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -I symposium-metabolomics/tests/test_run_limited.py
+      - run: python -I symposium-metabolomics/tests/test_runtime.py

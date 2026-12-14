@@ -20,13 +20,14 @@ qa=${QA:-$HOME/dev/qa-metabolomics}
 run=$1; n=$(printf '%02d' "$2"); prompt=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
 dir=${RUNS:-$here/runs}/$run; mkdir -p "$dir"
 cd "$qa"
-export PATH="$qa/.venv/bin:$PATH"
 if [ -f "$dir/session-id" ]; then
   set -- --resume "$(cat "$dir/session-id")"
 else
   # a new run starts from no skill state: a session that finds an earlier run's folder reads it,
-  # and the earlier answers with it
-  rm -rf "$HOME/.symposium-metabolomics"
+  # and the earlier answers with it. The skill's own Python environment, runtime/, and its build
+  # lock stay: they hold no run's state
+  mkdir -p "$HOME/.symposium-metabolomics" &&
+    find "$HOME/.symposium-metabolomics" -mindepth 1 -maxdepth 1 ! -name runtime ! -name runtime.lock -exec rm -rf {} +
   # the marker says this folder holds only a rehearsal's files, so the next rehearsal may clean it
   mkdir -p "$HOME/.symposium-metabolomics" && : > "$HOME/.symposium-metabolomics/.rehearsal"
   # and Claude Code's project memory for the QA folder: a session may leave a note there that the

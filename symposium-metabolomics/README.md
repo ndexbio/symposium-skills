@@ -42,8 +42,7 @@ to stop. It never runs a mode again over an existing goal.
 | What | Needed for | How to check |
 |---|---|---|
 | The **Symposium skill**, installed alongside this one, in a release that says how a skill built on it keeps a run and how goals and their graphs are read | every mode | `ls ~/.claude/skills/symposium/reference/RUNS.md ~/.claude/skills/symposium/reference/GOAL_GRAPH.md` (or the same paths under your agent's skills directory). Releases: [ndexbio/symposium](https://github.com/ndexbio/symposium/releases) |
-| **Python 3.9 or later** with **numpy**, **pandas**, **scipy 1.10 or later**, a plotting library and a PDF library | analyze and interpret | `python3 -c "import numpy, pandas, scipy, matplotlib, reportlab; print(scipy.__version__)"` |
-| statsmodels, scikit-learn, openpyxl, networkx | most studies' models, and spreadsheet inputs | `python3 -c "import statsmodels, sklearn, openpyxl, networkx"` |
+| **Python 3.12 or later** with its **venv** module, and access to **PyPI** the first time the skill runs | analyze and interpret | `python3 -c "import sys, venv; print(sys.version_info >= (3, 12))"` prints `True` |
 | **Network access to gnps2.org** | analyze | `curl -s -o /dev/null -w "%{http_code}\n" https://gnps2.org/` prints `200` |
 | A reachable **Symposium data server** | every mode | the Symposium skill reports the sessions this machine holds |
 | A **library community** | analyze, to publish to it; interpret and query, to read it | you hold a member's session in it |
@@ -54,14 +53,9 @@ Analysis scripts run under a memory guard, `scripts/run_limited.py`. It stops a 
 machine's free memory falls below 10%, or when the script and its workers use more than half the
 RAM, and the skill then tells you what it stopped and why.
 
-Install the Python libraries with:
-
-```sh
-python3 -m pip install -r requirements.txt
-```
-
-`requirements.txt` lists them; `requirements.lock.txt` pins the versions the rehearsal's QA folder
-uses.
+The skill prepares its own Python environment, under `~/.symposium-metabolomics/runtime/`, the
+first time it runs, from the `requirements.lock.txt` it ships with; it takes a few minutes once.
+`requirements.txt` lists the libraries, and `requirements.lock.txt` pins their versions.
 
 Where there is no data server or community yet, the Symposium skill takes you through standing
 one up, founding a community and joining it.
@@ -230,7 +224,7 @@ QC:MXP. It scores every QC with a model that never saw it, so the numbers it rep
 held-out.
 
 ```sh
-python3 scripts/qcrsc.py selftest
+python3 -I scripts/run_limited.py scripts/qcrsc.py selftest
 ```
 
 ## Authors

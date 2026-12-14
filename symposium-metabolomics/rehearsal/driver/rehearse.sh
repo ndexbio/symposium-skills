@@ -314,11 +314,11 @@ step_preflight() {
   local bad=0 c
   check() { if eval "$2" > /dev/null 2>&1; then say "  ok    $1"; else say "  FAIL  $1"; bad=1; fi; }
   check "an agent CLI that runs a skill headless and records its events (this driver supports Claude Code, 'claude')" "command -v claude"
-  check "python3" "command -v python3"
+  check "python3 3.12 or later with its venv module, which the skill builds its own environment with" "python3 -c 'import sys, venv; sys.exit(0 if sys.version_info >= (3, 12) and sys.version_info[:3] != (3, 14, 1) else 1)'"
   check "the Symposium skill, installed machine-wide, with GOAL_ISOLATION.md" "[ -f $HOME/.claude/skills/symposium/reference/GOAL_ISOLATION.md ]"
   check "the Symposium skill passes its own version check against 0.4.3" "$sym --help --check-min-version 0.4.3 | grep -q 'Version success'"
   check "symposium-metabolomics NOT installed machine-wide (it would override the QA folder's fresh build)" "[ ! -e $HOME/.claude/skills/symposium-metabolomics ]"
-  check "$skill_home holds only a rehearsal's files (absent, or carrying .rehearsal)" "[ ! -e $skill_home ] || [ -f $skill_home/.rehearsal ]"
+  check "$skill_home holds only a rehearsal's files and the skill's runtime (absent, carrying .rehearsal, or holding only runtime/ and runtime.lock)" "[ ! -e $skill_home ] || [ -f $skill_home/.rehearsal ] || [ -z \"\$(find $skill_home -mindepth 1 -maxdepth 1 ! -name runtime ! -name runtime.lock)\" ]"
   check "a container runtime" "docker info || podman info"
   check "Symposium's local data server at $server" "curl -s -o /dev/null --max-time 5 $server"
   check "the server-level user $root on this machine" "$sym use | grep -q '\"handle\": \"$root\"'"
@@ -342,23 +342,21 @@ step_preflight() {
   result preflight PASS "every requirement in place; $([ -n "$library" ] || echo "$lib and ")$int ready"
 }
 
-empty_qa() {  # the QA folder, emptied but for its Python environment: nothing an earlier run left
+empty_qa() {  # the QA folder, emptied: nothing an earlier run left
   case "$qa" in "$HOME"/dev/qa-?*) ;; *) fail "the QA folder $qa is not under $HOME/dev/qa-*; not emptying it" ;; esac
-  mkdir -p "$qa" && find "$qa" -mindepth 1 -maxdepth 1 ! -name .venv -exec rm -rf {} +
+  mkdir -p "$qa" && find "$qa" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 }
 
 step_deploy() {
-  rm -rf "$skill_home"; mkdir -p "$skill_home"; : > "$skill_home/.rehearsal"
+  # the skill's run folders go; its own Python environment, runtime/, and its build lock stay
+  mkdir -p "$skill_home" && find "$skill_home" -mindepth 1 -maxdepth 1 ! -name runtime ! -name runtime.lock -exec rm -rf {} +
+  : > "$skill_home/.rehearsal"
   # only the skill under test, installed from a fresh build, as a user installs a release
   empty_qa
   make -C "$skill_repo" --no-print-directory deploy-local SKILLS="$qa/.claude/skills" >> "$R/log" 2>&1 \
     || fail "make deploy-local into $qa"
-  if [ ! -x "$qa/.venv/bin/python" ]; then
-    { python3 -m venv "$qa/.venv" && "$qa/.venv/bin/pip" install -q -r "$skill_repo/requirements.lock.txt"; } \
-      >> "$R/log" 2>&1 || fail "the QA folder's Python environment, from requirements.lock.txt"
-  fi
   mkdir -p "$qa/input" && cp "$reh"/inputs/* "$qa/input/" || fail "copying the inputs"
-  say "  the QA folder $qa holds a fresh build of the skill, its Python environment, and the four inputs in input/"
+  say "  the QA folder $qa holds a fresh build of the skill and the four inputs in input/; the session builds the skill's own Python environment"
   result deploy PASS "a fresh build in $qa"
 }
 
@@ -465,7 +463,7 @@ step_summary() {  # G1: every session on the chosen model
 about() {  # what each step does, with its estimate
   case $1 in
     preflight) echo "check what the rehearsal needs" ;;
-    deploy) echo "clean the skill's run folders; empty the QA folder $qa but for its .venv; install a fresh build there with make deploy-local, its Python environment and its inputs" ;;
+    deploy) echo "clean the skill's run folders, keeping its runtime/; empty the QA folder $qa; install a fresh build there with make deploy-local, and its inputs" ;;
     analyze) echo "the GNPS2 task, a new goal $short_an in $lib, each stop answered (about \$7–11, 1–1.5 h; budget \$$(budget analyze))" ;;
     check_analyze) echo "check the analysis: its outputs and records, by their structure" ;;
     check_query) echo "check the query's answer, on its run folder" ;;

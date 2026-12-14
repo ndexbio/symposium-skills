@@ -37,6 +37,14 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   Per-feature loops read from arrays (`reference/ANALYZE.md`, "Per-feature loops and memory"); no
   script runs detached. `make test` runs the guard's tests, and CI runs them on Linux, macOS and
   Windows.
+- **The skill builds its own Python environment.** `scripts/runtime.py` builds
+  `~/.symposium-metabolomics/runtime/` from `requirements.lock.txt`, which the zip now holds, on
+  first use and again whenever the lock changes, under a build lock that an ended builder's process
+  gives up. The memory guard runs every script on that environment's Python, and every inline
+  Python command uses it too. The host needs only Python 3.12 or later with venv, and access to
+  PyPI the first time. `requirements.lock.txt` pins final releases only, resolved on Python 3.12.
+  `make test` builds the zip first and ends by installing the skill from it and running a probe and
+  `qcrsc.py selftest` on a bare Python; CI runs the runtime's tests on Linux, macOS and Windows.
 - **The rehearsal stops a session that exhausts memory.** The watcher stops a session below 7%
   free memory; on every tripwire it stops the session's whole process group and anything running
   from the run folders or the QA folder (`rehearsal/driver/sweep.py`), and `rehearse.sh` sweeps the
@@ -280,7 +288,8 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   `reference/`; `make test` runs them and `scripts/qcrsc.py selftest`. The rehearsal's checkers
   use Symposium through its `/symposium` commands, as the agent does.
 - **The skill's Python libraries are in `requirements.txt`**, with their pinned versions in
-  `requirements.lock.txt`, at the skill's root: `make test` and the rehearsal's QA folder use them.
+  `requirements.lock.txt`, at the skill's root: `make test` uses them, and the skill builds its own
+  environment from the lock.
 - **The hand-off note is the technical report's "Hand-off note" section,** no longer an artifact
   of its own: analyze publishes no `handoff`, and interpret reads the section from the technical
   report.

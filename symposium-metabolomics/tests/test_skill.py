@@ -205,6 +205,62 @@ def case_the_minimum_symposium_version_and_its_check():
     return not problems, problems or "present"
 
 
+def case_python_runs_in_the_skills_own_environment():
+    """SKILL.md, "Before you start" and "On scripts": the skill prepares its own Python environment
+    with runtime.py before `run start`, every Python command uses that Python, and a refusal to
+    prepare it is reported word for word; README.md asks only for Python 3.12 or later with venv
+    and access to PyPI."""
+    s = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
+    readme = " ".join((SKILL / "README.md").read_text(encoding="utf-8").split())
+    before = s.split("## Before you start", 1)[1].split(" ## ", 1)[0]
+    need = [
+        (before, "The host needs only Python 3.12 or later with its venv module, and access to PyPI the first time."),
+        (before, "For analyze and interpret, before `run start`, run `python3 -I <skill>/scripts/runtime.py` as a step of its own."),
+        (before, "so run it in the foreground with a long timeout, or as your own tracked background task."),
+        (before, "Where it reports an error, give the user its report word for word and stop."),
+        (s, "**Every Python command you run uses the Python that `runtime.py` prints**, inline commands included"),
+        (s, "The guard runs the script with the skill's environment's Python"),
+        (s, "Where the guard prints `MEMORY GUARD: cannot prepare the Python environment`, give the user its report word for word and stop."),
+        (readme, "| **Python 3.12 or later** with its **venv** module, and access to **PyPI** the first time the skill runs | analyze and interpret |"),
+        (readme, "The skill prepares its own Python environment, under `~/.symposium-metabolomics/runtime/`, the first time it runs"),
+    ]
+    missing = [phrase for text, phrase in need if phrase not in text]
+    if before.index("scripts/runtime.py") > before.index("**Then run `/symposium run start"):
+        missing.append("runtime.py comes before `run start`")
+    if "pip install" in readme:
+        missing.append("README.md asks the user to install Python libraries")
+    return not missing, missing or "present"
+
+
+def case_scripts_run_as_python3_use_the_standard_library_only():
+    """SKILL.md, "On scripts": every script the documents run as `python3 -I <skill>/scripts/<script>`
+    is one SKILL.md names as running as written, and imports only the standard library and the
+    skill's own scripts; every other script runs through the guard, on the skill's environment."""
+    import ast
+    docs = [SKILL / "SKILL.md"] + sorted(REF.glob("*.md"))
+    direct = set()
+    for doc in docs:
+        direct |= set(re.findall(r"python3 -I <skill>/scripts/(\w+\.py)", doc.read_text(encoding="utf-8")))
+    skill = " ".join((SKILL / "SKILL.md").read_text(encoding="utf-8").split())
+    named = ("`runtime.py`, `run_limited.py`, `check_stages.py`, `check_scan.py` and `closing.py` use the "
+             "standard library only.")
+    stated = set(re.findall(r"`(\w+\.py)`", named))
+    own = {f.stem for f in (SKILL / "scripts").glob("*.py")}
+    problems = []
+    if named not in skill:
+        problems.append("SKILL.md does not name the scripts that run as written")
+    if direct != stated:
+        problems.append(f"run as python3 -I {sorted(direct)}, named {sorted(stated)}")
+    for name in sorted(direct):
+        tree = ast.parse((SKILL / "scripts" / name).read_text(encoding="utf-8"))
+        mods = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+        mods |= {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and n.level == 0}
+        outside = sorted(m for m in mods if m not in sys.stdlib_module_names and m not in own)
+        if outside:
+            problems.append(f"{name} imports {outside}")
+    return not problems, problems or sorted(direct)
+
+
 # SKILL.md, "Choosing communities and goals": each call site's request, as the prose gives it
 CALL_SITES = {
     "analyze.output": ("publish", "exactly_one", True, "none", None),
@@ -260,6 +316,8 @@ CASES = [
     ("the closing is pasted from the record, freed line first; changes after approval are approved", case_closing_is_pasted_and_corrections_approved),
     ("approval time first, capture at every call site, UNTESTED, no report text in the conversation", case_approval_time_capture_state_and_full_closing),
     ("the minimum Symposium version, and the boilerplate that checks it", case_the_minimum_symposium_version_and_its_check),
+    ("Python runs in the skill's own environment, prepared before `run start`", case_python_runs_in_the_skills_own_environment),
+    ("scripts run as `python3 -I` are named, and use the standard library only", case_scripts_run_as_python3_use_the_standard_library_only),
     ("each call site's request is stated as JSON, with its access, communities and goals",
      case_each_call_site_request_is_stated_as_json),
 ]
