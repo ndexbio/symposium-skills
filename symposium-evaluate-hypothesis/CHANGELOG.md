@@ -58,6 +58,10 @@ commands, its goal isolation levels, a skill's own types registered with `publis
 
 ### Changed
 
+- **A corpus gap stays one even where the corpus records its retraction** (HYP-EVAL.md, Phase 6):
+  retraction and correction qualify an item and are not evidence, so a source held as a citation
+  alone yields no item and no pointer, and a claim that turns on its recorded retraction is *not
+  tested*, with the gap type *corpus gap*.
 - **The rehearsal checks structure only** (REHEARSAL.md, "How a run is judged"): each planned
   step finished, its outputs and records exist and are well formed, and the skill's own rules
   hold; never what the evaluation concludes. E15 (the known answer) is removed, with

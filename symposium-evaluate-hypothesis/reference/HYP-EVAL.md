@@ -417,7 +417,11 @@ cohort are one line of evidence, and the claim's Argument says so. Items reprodu
 work — pointers carrying the same `identifier`, through whichever corpus goal they came — share an
 independence group: one work reached twice is one line of evidence, never two.
 
-**Retraction and correction**, as the corpus records them, go on the item.
+**Retraction and correction**, as a corpus artifact's `retraction_status` records them, go on the
+item: they qualify the evidence the corpus embeds, and are not evidence themselves. A corpus gap
+stays one even where the corpus records its retraction: it yields no item and no pointer, and a
+claim that turns on that record is *not tested*, with the gap type *corpus gap*; its Argument says
+what the corpus records and that it carries nothing to ground on.
 
 **Publish the appraisal**, once the pointers it reads are accepted: the `Analysis`,
 `analysis_appraisal`, whose `procedure` states the domains, the tier, the contrast, severity and

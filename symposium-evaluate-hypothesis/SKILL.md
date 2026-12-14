@@ -157,8 +157,8 @@ carries none.
 level. The corpus is the set `/symposium goal-chooser graph --skill symposium-evaluate-hypothesis
 --call-site hyp_eval.corpus` gives, each artifact tagged with its community, as
 [HYP-EVAL.md](reference/HYP-EVAL.md#read-the-corpus-once) reads it. Evidence is what those
-artifacts embed — passages, tables, extracted Arguments. Retraction and correction go on an item as
-the corpus artifact states them.
+artifacts embed — passages, tables, extracted Arguments. Retraction and correction qualify an item,
+as the corpus artifact states them; they are not evidence ([HYP-EVAL.md](reference/HYP-EVAL.md#phase-6--appraise)).
 
 **No earlier evaluation is read before the claim set is preregistered:** one seen before would
 steer it. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from
