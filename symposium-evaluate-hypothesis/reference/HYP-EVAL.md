@@ -442,7 +442,8 @@ readout, or from a proxy? **Supporting-only evidence does not carry a must-hold 
 claim is at most *partially supported*.
 
 **Write the reasoning, then the rating.** The Argument's rationale walks the items, for and
-against, linking the `items` rows it weighs, and arrives at the verdict. Its verdict holds the
+against, linking the appraised items, `@<data_appraisal>`, and naming the item ids it weighs,
+and arrives at the verdict. Its verdict holds the
 fixed words: one of the five claim verdicts and one of the four certainties, with the reasons
 certainty was rated down or up. It carries `claim_id`, `claim_verdict`, `certainty` and `genre:
 finding`, as [RECORD.md](RECORD.md) fixes them.

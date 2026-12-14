@@ -13,8 +13,8 @@
 # publishing into a community it did not create); a session's other faults are for the checks.
 # A step whose prerequisite was not produced is NOT REACHED, and every step that can run, runs.
 # It ends with a summary: each milestone check, PASS, FAIL or NOT FOUND, then one verdict line
-# (rehearsal/verdict.py): "Rehearsal passed." (exit 0), or FAILED with the root cause to fix first
-# (exit 1); exit 130 on Ctrl-C.
+# (rehearsal/verdict.py), mechanical: "Rehearsal passed." (exit 0), or FAILED with each check of the
+# planned steps that did not pass (exit 1); exit 130 on Ctrl-C. Every check is structural.
 #
 # --library names an existing analysis goal of this skill, and its library community, that
 # interpret reads: the analyze steps are then skipped and the rehearsal starts at interpret.
@@ -172,7 +172,7 @@ summary() {  # what ran, each milestone check, then the verdict line; returns th
   if [ -f "$R/unlisted" ]; then say "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted" | tee -a "$R/log"; fi
   if [ -f "$R/relay-drift" ]; then say "RELAY DRIFT (an answer that left out words of its decision):"; sed 's/^/  /' "$R/relay-drift" | tee -a "$R/log"; fi
   say ""
-  out=$(python3 "$reh/verdict.py" --checks "$R/checks" --steps "$R/steps" --hard-stop "${hard_stop:-}" 2>&1); c=$?
+  out=$(python3 "$reh/verdict.py" --checks "$R/checks" --steps "$STEPS" --hard-stop "${hard_stop:-}" 2>&1); c=$?
   say "VERDICT: $out"
   return $c
 }
@@ -361,11 +361,11 @@ step_check_analyze() {
   # shellcheck disable=SC2046
   if python3 "$reh/extract_record.py" --library "$(record "$lib")" --files "$d/files" --run-dir "$d/rundir" $(events "analyze-$name") \
     --closing "$(closing "analyze-$name")" --approved "$d/approved" \
-    --short-name "$(pub "analyze-$name" goal_short_name_default)" --out "$d/facts.json" --per-feature "$d/per-feature.csv" \
+    --short-name "$(pub "analyze-$name" goal_short_name_default)" --out "$d/facts.json" \
     >> "$R/log" 2>&1; then
-    python3 "$reh/compare.py" "$d/facts.json" --per-feature "$d/per-feature.csv" --mode analyze > "$d/compare.txt" 2>&1
+    python3 "$reh/compare.py" "$d/facts.json" --mode analyze > "$d/compare.txt" 2>&1
   else
-    not_found "A1-A6 the analysis" "extract_record.py could not read the library's record (see the log)" "$d/compare.txt"
+    not_found "A1-A7 the analysis" "extract_record.py could not read the library's record (see the log)" "$d/compare.txt"
   fi
   rows analyze "$d/compare.txt"
 }
@@ -391,14 +391,13 @@ check_interpretation() {  # run, interpretation community
     $( [ -z "$library" ] && events "analyze-$name") $(events "$run" --events-interpret) \
     --files "$d/allfiles" --run-dir "$a/rundir" --run-dir "$d/rundir" \
     --closing "$(closing "analyze-$name")" --approved "$a/approved" --approved "$d/approved" \
-    --short-name "$(analysis short_name)" --out "$d/facts.json" --per-feature "$d/per-feature.csv" \
+    --short-name "$(analysis short_name)" --out "$d/facts.json" \
     >> "$R/log" 2>&1; then
-    # I6: the gold run's central conclusions, judged by meaning; without its verdict I6 is NOT FOUND
-    python3 "$reh/judge.py" "$d/facts.json" --out "$d/conclusions.json" >> "$R/log" 2>&1
-    python3 "$reh/compare.py" "$d/facts.json" --per-feature "$d/per-feature.csv" --mode interpret \
-      --conclusions "$d/conclusions.json" > "$d/compare.txt" 2>&1
+    # I7: the deployed skill's own check_scan.py, on the scan's tables and records the run folder held
+    python3 "$reh/compare.py" "$d/facts.json" --mode interpret --scan "$d/rundir" \
+      --check-scan "$qa/.claude/skills/symposium-metabolomics/scripts/check_scan.py" > "$d/compare.txt" 2>&1
   else
-    not_found "I1-I6 the interpretation" "extract_record.py could not read the records (see the log)" "$d/compare.txt"
+    not_found "I1-I7 the interpretation" "extract_record.py could not read the records (see the log)" "$d/compare.txt"
   fi
   rows "$run" "$d/compare.txt"
 }
@@ -445,10 +444,10 @@ about() {  # what each step does, with its estimate
     preflight) echo "check what the rehearsal needs" ;;
     deploy) echo "clean the skill's run folders; empty the QA folder $qa but for its .venv; install a fresh build there with make deploy-local, its Python environment and its inputs" ;;
     analyze) echo "the GNPS2 task, a new goal $short_an in $lib, each stop answered (about \$7–11, 1–1.5 h; budget \$$(budget analyze))" ;;
-    check_analyze) echo "check the analysis against the gold run" ;;
+    check_analyze) echo "check the analysis: its outputs and records, by their structure" ;;
     check_query) echo "check the query's answer, on its run folder" ;;
     interpret) echo "interpret the analysis, a new goal $short_int in $int (about \$10–13, 1.5–3 h; budget \$$(budget interpret))" ;;
-    check_interpret) echo "check the interpretation against the gold run" ;;
+    check_interpret) echo "check the interpretation: its outputs and records, by their structure" ;;
     query) echo "query the analysis and the interpretation (about \$1–2; budget \$$(budget query))" ;;
     summary) echo "the integrity check, every check's result, and the verdict" ;;
   esac

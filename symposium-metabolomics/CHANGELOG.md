@@ -44,10 +44,13 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   guard record.
 - **What a run publishes is sized.** `reference/size_classes.json` classes each artifact's
   properties under the rules of Symposium's `reference/SIZING.md`, and both modes pass it to
-  `publishing start --size-classes`. A stage table or a report's body over its limit is held as a
-  file in the community's `files` collection and cited from a `<part>_download` Content; content
-  a finding grounds on (pointers, sources, interpret's own data) stays embedded, and a pointer
-  that copies a whole large table is refused, to be narrowed to the rows the finding turns on.
+  `publishing start --size-classes`. Every `data_*` table, analyze's and interpret's alike (the
+  pattern scan among them), and a report's body over its limit is held as a file in the
+  community's `files` collection and cited from a `<part>_download` Content. A Ground cites a
+  table only through a pointer, this run's own tables included, built from the approved drafts;
+  pointers and sources stay embedded, and a pointer that copies a whole large table is refused, to
+  be narrowed to the rows the finding turns on. A link to a table addresses its artifact as a
+  whole, naming its rows in the text, whether or not the table moved.
 - **Each report and each conjecture has a summary** of at most 3 KB, a file beside its artifact
   file (`<artifact name>.summary.md`), never a property; a report's is drafted beside the report
   as `<draft>_summary.md` and approved with it. It becomes the artifact's `text` where the body is
@@ -68,6 +71,42 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   there is no run order or batch, and `check_stages.py` checks it that way.
 - **The pattern scan's tables are written as the scan is made** (`patterns.csv`,
   `pattern_members.csv`), and `data_pattern_scan` is built from them, never from a report.
+- **The pattern scan runs the class sets of Multi-Level Class Analysis**: for each class with a
+  signal or bearing on the question, its sets at every level that applies, defined from chemistry
+  and tested over all members with both set tests. `patterns.csv` records each pattern's `level`,
+  `self_contained_p` and `competitive_p` (INTERPRET.md, "Phase 1 — Emerging Patterns
+  Checkpoint"; RECORD.md, "Pattern scan").
+- **Interpret's reading map is INTERPRET-MODE.md, "Carry out interpret"**: each step links the
+  INTERPRET.md and REPORT.md sections it reads, and the section says how those two documents are
+  read, a section at a time. INTERPRET.md's "Sections" list is removed.
+- **`check_scan.py` checks the pattern scan's tables before the checkpoint**: the columns, the level
+  names, the tiers and both set tests, as INTERPRET.md sets them.
+- **Interpret's two judgement calls each leave a record**, written as the call is made, beside
+  the scan's tables: `class_levels.csv` (INTERPRET.md, "Multi-Level Class Analysis"), a row for
+  each sub-class level of each class the scan takes in, `tested` with its patterns and the
+  chemistry of its sets, or `not applicable` with a reason; and `study_search.csv` (INTERPRET.md,
+  "Literature Interrogation", whose search for the study's own publications now lists its five
+  routes), a row for each search, with what it found or `none`. `check_scan.py` checks that both
+  are there and well formed before the checkpoint, never what they hold.
+- **A pattern at "Individual features" takes a single-feature tier** (Established statistically or
+  Nominal feature signal) in `check_scan.py`, not a pattern tier.
+- **The rehearsal checks structure only** (REHEARSAL.md, "What it is checked against"): that each
+  planned step finished and its outputs and records exist and are well formed, never a
+  scientific value, conclusion or match with another run. A3 (the analysis's numbers against the
+  gold run), I2 (the cohort's paper among the sources), I6 (the gold run's conclusions) and every
+  JUDGED row that read a gold value are removed, with `judge.py`, `gold/`, `gold-facts.json`,
+  `gold-manifest.json`, `gold-per-feature.csv` and `variation.json`; the rows left for reading
+  are NOTE rows. A2 reads the input digests from `rehearsal/inputs.json`. New I7: the deployed
+  skill's `check_scan.py` prints `complete` on the interpret run's folder, whose scan tables and
+  records `drive.sh` now copies.
+- **The rehearsal's verdict is mechanical, with no interim tier and no root-cause agent**: G1 for
+  validity, and every check of each planned step decides; a check its step should have written
+  and did not is NOT FOUND; a hard stop fails the rehearsal and is named. A failure is traced to
+  its root cause outside the rehearsal.
+- **The rehearsal's answers.md row I6 names exactly what it decides.**
+- **Report tier labels are the tier table's names** (REPORT.md, "Statistics Notation in
+  Reports"): Established statistically or Nominal feature signal for a single feature;
+  Established, Family or class trend, or No evidence beyond noise for a pattern.
 - **RECORD.md says what a run reads while it builds the record**: its input set, the composite
   graph `goal-chooser graph` gives for the goals the user chose at its read call sites, and its own goal's
   artifacts in its run folder; of a record copy, only the files the graph names, never the

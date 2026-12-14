@@ -45,10 +45,12 @@ commands, its goal isolation levels, a skill's own types registered with `publis
   `reference/` state about the run, the goal chooser's three requests and the record.
 - **What a run publishes is sized.** `reference/size_classes.json` classes each artifact's
   properties under the rules of Symposium's `reference/SIZING.md`, and `publishing start` is
-  given it with `--size-classes`. What a Ground cites — the claim set, the pointers, the appraised
-  items, the verdict — stays embedded, and one over the embedding policy's review size is
-  refused, to be narrowed; a proposed-tests table or the report's text over its limit is held as
-  a file in the community's `files` collection and cited from a `<part>_download` Content.
+  given it with `--size-classes`. What a Ground cites — the claim set, the pointers, the verdict —
+  stays embedded, and one over the embedding policy's review size is refused, to be narrowed; the
+  appraised items, a proposed-tests table or the report's text over its limit is held as a file
+  in the community's `files` collection and cited from a `<part>_download` Content. A claim's
+  rationale links the appraised items as a whole, `@<data_appraisal>`, naming the item ids it
+  weighs, whether or not the table moved.
 - **The report has a summary** of at most 3 KB, written by the Adjudicator with it
   (EVAL-REPORT.md, "Its summary") as a file beside the report's artifact file
   (`<artifact name>.summary.md`), never a property; it becomes the artifact's `text` where the
@@ -56,6 +58,15 @@ commands, its goal isolation levels, a skill's own types registered with `publis
 
 ### Changed
 
+- **The rehearsal checks structure only** (REHEARSAL.md, "How a run is judged"): each planned
+  step finished, its outputs and records exist and are well formed, and the skill's own rules
+  hold; never what the evaluation concludes. E15 (the known answer) is removed, with
+  `rehearsal/known-answer.json` and `check_run.py --known-answer`; the MMR hypothesis stays, as
+  the control hypothesis, run for its structure.
+- **The rehearsal's verdict is mechanical, with no interim tier and no analysis agent**: E13 for
+  validity, and every check of each planned run decides (E1 for the corpus run, E2 to E13 and
+  E16 for the evaluation); a row no check wrote fails, and a hard stop fails the rehearsal and is
+  named. A failure is traced to its root cause outside the rehearsal.
 - **RECORD.md says what a run reads while it builds the record**: its input set, the composite
   graph `goal-chooser graph` gives for the goals the user chose at `hyp_eval.corpus`, and its own goal's
   artifacts in its run folder; of a record copy, only the files the graph names, never the
@@ -185,8 +196,9 @@ commands, its goal isolation levels, a skill's own types registered with `publis
   where it is gone; the "Record entry" then lists the summary as the artifact's `text`.
 - **A corpus artifact's part held as a file is read** as Symposium's SIZING.md, "Reading", sets
   out.
-- **The rehearsal reads a table or the report embedded or as a file**, and notes the size of
-  each artifact over EMBED_REVIEW without failing on it.
+- **The rehearsal reads a table or the report embedded or as a file**, the appraised items
+  among them (E8, E9), and notes the size of each artifact over EMBED_REVIEW without failing on
+  it.
 
 ## 0.2.1 — 2026-11-15
 

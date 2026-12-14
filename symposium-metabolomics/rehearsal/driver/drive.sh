@@ -68,12 +68,15 @@ wpid=$!
 wait "$cpid" || echo "exit $?" >> "$dir/turn$n.stderr"
 wait "$wpid" 2>/dev/null || true
 [ -f "$dir/turn$n.abort" ] && cat "$dir/turn$n.abort" >> "$dir/turn$n.stderr"
-# the run's folder files (run.json, publishing.json, the goal-chooser files, the report PDFs),
-# copied after every turn: the next session's first turn clears ~/.symposium-metabolomics
+# the run's folder files (run.json, publishing.json, the goal-chooser files, the report PDFs, and
+# interpret's scan tables and records, which I7 checks), copied after every turn: the next
+# session's first turn clears ~/.symposium-metabolomics
 for r in "$HOME"/.symposium-metabolomics/runs/*/; do
   [ -d "$r" ] || continue
   mkdir -p "$dir/rundir"
-  for f in "$r"*.json "$r"*.pdf; do [ -f "$f" ] && cp "$f" "$dir/rundir/"; done
+  for f in "$r"*.json "$r"*.pdf "$r"patterns.csv "$r"pattern_members.csv "$r"class_levels.csv "$r"study_search.csv; do
+    [ -f "$f" ] && cp "$f" "$dir/rundir/"
+  done
 done
 python3 -I - "$dir/turn$n.jsonl" > "$dir/turn$n.reply.md" <<'PY'
 import json,sys

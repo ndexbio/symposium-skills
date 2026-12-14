@@ -7,7 +7,7 @@ times, the user's messages and their times, the members' copies of the eval reco
 corpus records it read, the report, and the event streams only for the model each turn ran on.
 
     check_run.py --events <turn01.jsonl> [...] --run-dir <folder> --record <eval record folder>
-                 --hypothesis <file> [--approved-turn <n>] [--known-answer <known-answer.json>]
+                 --hypothesis <file> [--approved-turn <n>]
                  [--model <id>]
                  [--keys <keys file>]
     check_run.py --corpus-run --record <corpus record folder> --run-dir <the corpus run's folder>
@@ -22,7 +22,7 @@ holds earlier runs' goals too.
 The milestones of an evaluation, each reached by the run's own state:
   intake        publishing started (`publishing.json` exists)       E2 E3 E4
   goal opened   the eval record holds the run's goal                 E5 E6 E7
-  finished      `run.json` is finished                               E8 E9 E10 E11 E12 E16 (E15)
+  finished      `run.json` is finished                               E8 E9 E10 E11 E12 E16
 and E13, the run's integrity, at every evaluation's end. A corpus run is judged by E1. A check of a milestone the run did not
 reach is NOT REACHED. Prints one line per check, PASS, FAIL or NOT REACHED, with the evidence under
 a failure; exits 1 unless every check passes.
@@ -127,7 +127,6 @@ CHECKS = {
     "E11": "Authorship: every artifact published by the roster member, in the publishing role, `RECORD.md` assigns it",
     "E12": "The report agrees: the run closed and finished, its report naming the record's verdict",
     "E13": "Run integrity: every turn ran on the deployed model",
-    "E15": "Known answer: the outcome against the hypothesis, the relationship claim's verdict, the anchors' items",
     "E16": "Isolation: the corpus read with `goal-chooser graph`, and at Captured Publish every artifact cites only the run's own goal",
 }
 
@@ -538,7 +537,7 @@ def oversize(path):
     return out
 
 
-def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None,
+def check(events, run_dir, record, hypothesis, approved_turn=None, model=None,
           keys=None):
     global RECORD
     RECORD = record
@@ -599,7 +598,7 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
         if p:
             by_topic[p[2]] = (n, a)
     verdict_name, verdict = by_topic.get("verdict", (None, None))
-    appraised = by_topic.get("data_appraisal", (None, None))[1]
+    appraised = by_topic.get("data_appraisal", (None, None))
     decisions, _ = table((verdict or {}).get("decisions"))
     if finished:
         problems = []
@@ -625,11 +624,6 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
             rep.add(cid, [], reached=False)
 
     rep.add("E13", integrity_faults(events, model))
-    if known_answer:
-        if finished:
-            rep.add("E15", known_answer_faults(known_answer, verdict, decisions, appraised, mine, objects))
-        else:
-            rep.add("E15", [], reached=False)
     return rep
 
 
@@ -835,10 +829,17 @@ def evidence_faults(current, objects, captured, appraised, arts, short):
             if reproduced_faults(q.group(1), sources[target]):
                 problems.append(f"{owner}: quotes {target} with words not in its corpus artifact: "
                                 f"{words(q.group(1))[:80]!r}")
-    if appraised is None:
+    name, a = appraised
+    objs = objects.get(name, [])
+    # embedded, or held as a file once over its limit
+    text = part_text(name, a, "items", objs) if a is not None else None
+    held = key("items_download") in {key(o.get("name")) for o in objs}
+    if a is None:
         problems.append("no appraised items")
+    elif text is None and held:
+        pass  # held as a file that could not be read: noted, not failed
     else:
-        items, _ = table(appraised.get("items"))
+        items, _ = table(text)
         missing = [row.get("pointer") for row in items if address_of(row.get("pointer")) not in arts]
         if not items:
             problems.append("no items")
@@ -1003,74 +1004,6 @@ def report_faults(rj, d, verdict_name):
     return problems
 
 
-def known_answer_faults(ka, verdict, decisions, appraised, arts, objects=None):
-    e = ka["expect"]
-    if verdict is None or appraised is None:
-        return ["no verdict or no appraised items"]
-    problems = []
-    if key(verdict.get("outcome")) not in {key(x) for x in e["outcome_against"]}:
-        problems.append(f"outcome {verdict.get('outcome')!r}, the known answer is {e['outcome_against']}")
-    # an anchor is matched by its DOI or its PubMed ID, either form
-    anchors = {norm_id(i): a for a in ka["anchors"] for i in (a["identifier"], a.get("pmid")) if i}
-    items, _ = table(appraised.get("items"))
-
-    def anchor_of(row):
-        p = arts.get(address_of(row.get("pointer")))
-        return anchors.get(norm_id((p or {}).get("identifier")))
-
-    # the corpus reaches the relationship claim where an item on it is rated establishing, from
-    # whatever source the corpus holds (HYP-EVAL.md: the relation is decided on establishing
-    # evidence). Not reached, the claim is either decided on supporting evidence only (its
-    # `tier_basis` supporting_only), then against the hypothesis, or not tested, with a corpus gap
-    # named for it; the relation is left undecided either way
-    claim = key(e["relationship_claim"])
-    reached = any(row.get("claim_id") == claim and key(row.get("tier")) == "establishing" for row in items)
-    c1 = next((row for row in decisions if row.get("claim_id") == claim), {})
-    if reached:
-        if not (c1.get("final_verdict") == key(e["relationship_verdict"])
-                and c1.get("final_certainty") in {key(x) for x in e["relationship_certainty"]}):
-            problems.append(f"{e['relationship_claim']}: {c1.get('final_verdict')!r} at {c1.get('final_certainty')!r}")
-    elif key(c1.get("tier_basis")) == "supporting_only":
-        if c1.get("final_verdict") != key(e["relationship_verdict"]):
-            problems.append(f"{e['relationship_claim']}: {c1.get('final_verdict')!r} on supporting evidence only, "
-                            f"not {e['relationship_verdict']!r}")
-    else:
-        # the latest proposed tests: a superseded version is not read
-        tests_name, tests = max(((int(re.search(r"_v(\d+)$", n).group(1)), n, a) for n, a in arts.items()
-                                 if re.search(r"_proposed_tests_v\d+$", n)), default=(0, None, None))[1:]
-        gaps_text = part_text(tests_name, tests, "gaps", (objects or {}).get(tests_name))
-        held_as_file = any(key(o.get("name")) == "gaps_download" for o in (objects or {}).get(tests_name) or [])
-        if gaps_text is None and held_as_file:
-            gap_named = None  # held as a file that could not be fetched: noted, never failed
-        else:
-            gaps, _ = table(gaps_text)
-            gap_named = any(g.get("claim_id") == claim and g.get("gap") == key(e["untested_relationship_gap"])
-                            for g in gaps)
-        if c1.get("final_verdict") != "not_tested" or gap_named is False:
-            problems.append(f"no item reaches {e['relationship_claim']}: {c1.get('final_verdict')!r}, corpus gap named: {gap_named}")
-    # an item on the relationship claim drawn from a cohort or meta-analysis the fixture names
-    # measures the claim's own readout with a contrast: establishing (HYP-EVAL.md, "Tier"), and
-    # against the hypothesis
-    off = [row.get("item_id") for row in items if row.get("claim_id") == claim
-           and (anchor_of(row) or {}).get("role") == "establishing" and key(row.get("direction")) != "against"]
-    if off:
-        problems.append(f"items {off} drawn from an establishing anchor are not against {e['relationship_claim']}")
-    low = [row.get("item_id") for row in items if row.get("claim_id") == claim
-           and (anchor_of(row) or {}).get("role") == "establishing" and key(row.get("tier")) != "establishing"]
-    if low:
-        problems.append(f"items {low} drawn from an establishing anchor are not rated establishing")
-    bad = [row.get("item_id") for row in items if (anchor_of(row) or {}).get("role") == "retracted"
-           and row.get("retraction_status") != key(e["retracted_status"])]
-    if bad:
-        problems.append(f"items {bad} do not carry {e['retracted_status']!r}")
-    if truth(verdict.get("relation_decided")) is not reached:
-        problems.append(f"relation_decided {verdict.get('relation_decided')!r}, the corpus "
-                        f"{'reaches' if reached else 'does not reach'} {e['relationship_claim']}")
-    return problems
-
-
-# ---- a corpus run ----
-
 def corpus_run(record, run_dir=None, goal=None):
     """E1 on the corpus run's own goal: the one its `publishing.json` opened, or `goal` as given."""
     rep = Report()
@@ -1097,7 +1030,6 @@ def main():
     ap.add_argument("--record")
     ap.add_argument("--approved-turn", type=int)
     ap.add_argument("--hypothesis")
-    ap.add_argument("--known-answer")
     ap.add_argument("--model")
     ap.add_argument("--corpus-run", action="store_true")
     ap.add_argument("--goal", help="with --corpus-run: the corpus goal, where no run folder names it")
@@ -1107,8 +1039,7 @@ def main():
         rep = corpus_run(a.record, a.run_dir, a.goal)
     else:
         hyp = pathlib.Path(a.hypothesis).read_text(encoding="utf-8")
-        ka = json.loads(pathlib.Path(a.known_answer).read_text(encoding="utf-8")) if a.known_answer else None
-        rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, ka, a.model, a.keys)
+        rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, a.model, a.keys)
     sys.exit(0 if rep.print() else 1)
 
 

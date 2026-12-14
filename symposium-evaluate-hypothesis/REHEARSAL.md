@@ -56,11 +56,12 @@ found after; each run opens a new goal there, whose short name carries the rehea
 | `corpus-ka` | build a corpus for the control hypothesis, at 4 origins and 12 sources | a new goal `mmr_corpus_<name>` in `rh_hyp_corpus` |
 | `eval-ka` | evaluate the control hypothesis against that corpus goal | a new goal `mmr_eval_<name>` in `rh_hyp_eval` |
 
-### The known-answer control
+### The control hypothesis
 
-`corpus-ka` and `eval-ka`, on a hypothesis the literature settles. `rehearse.sh --library
-<community>/<goal>` skips `corpus-ka` and evaluates against that existing corpus goal. Its answer is fixed before the run in `rehearsal/known-answer.json`, so the verdict is
-checked against something stated in advance rather than only judged:
+`corpus-ka` and `eval-ka`, on a hypothesis the literature settles, so its corpus and its
+evaluation are stable from run to run. `rehearse.sh --library <community>/<goal>` skips
+`corpus-ka` and evaluates against that existing corpus goal. It is run for its structure: what the
+evaluation concludes is not checked (section 3).
 
 ```
 If children receive the measles-mumps-rubella (MMR) vaccine, then their risk of autism
@@ -68,26 +69,18 @@ increases, because the vaccine's measles virus causes persistent intestinal infl
 disrupts neurodevelopment.
 ```
 
-Expect the outcome to go against the hypothesis, *refuted* or *weakened*: the corpus is built
-from open copies, and the cohorts the fixture names may enter it as citations only, so whether an
-establishing item reaches the evaluation depends on what the corpus holds. C1, the relationship
-claim, *contradicted* above very low certainty where the corpus reaches it — an item on it rated
-establishing, from whatever source the corpus holds — and otherwise either *contradicted* on
-supporting evidence only (its `tier_basis` `supporting_only`) or *not tested* with a corpus gap
-named for it, the relation then left undecided; every item on C1 drawn from a cohort or
-meta-analysis the fixture names, matched by its DOI or its PubMed ID, rated *establishing* (it
-measures the claim's own readout with a contrast; HYP-EVAL.md, "Tier") and against C1; the retracted 1998 study, where an item draws on
-it, carrying `retracted`; and the cause–effect relation decided. The verdict's `basis` states
-which it is. `rehearsal/check_run.py --known-answer rehearsal/known-answer.json`
-checks these rows. In `eval-ka` the corpus skill is answered with the default.
+In `eval-ka` the corpus skill is answered with the default.
 
 ## 3. How a run is judged
 
 A run is judged by what it produced, never by the route it took. Which commands it runs, in what
 order, how it spells them, whether it works through variables, scripts or sub-agents, how many
 turns it takes and how it words its replies all vary from run to run, and none of it fails a run.
-Which claims it writes and which sources bear on them differ with the corpus and mean nothing in
-themselves; the control's verdict is the one the fixture fixes.
+Which claims it writes, which sources bear on them and what it concludes differ with the corpus
+and from run to run, and none of it is checked. The checks are structural: each planned step
+finished, and its outputs and records exist and are well formed, as the skill's own instructions
+define them, and the skill's own rules (its integration rule, its authorship, its isolation)
+hold. No check reads a scientific value or conclusion, nor compares with an expected answer.
 
 **The hard stops.** Only four things end a rehearsal early: the session's memory, the rehearsal's
 spend ceiling, a write Symposium reports in a community other than the step's own, and a turn hung:
@@ -115,21 +108,19 @@ as sets. A milestone the run's own state shows it did not reach leaves its check
 | | | E12 | the run closed and finished, and its report's **Verdict** names the record's verdict |
 | | | E16 | isolation: the corpus was read with `goal-chooser graph` at `hyp_eval.corpus`, as the record `graph` leaves in the run's folder shows (`goal_chooser.hyp_eval.corpus.graph.json`), however the command was spelled or run; and at Captured Publish every artifact cites only the run's own goal's artifacts, corpus sources entering by link-back copies |
 | Every evaluation's end | — | E13 | every turn of the session ran on the deployed model |
-| The control | `eval-ka` finished | E15 | the known answer, as "The known-answer control" sets out |
 
 The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, and the verdict.
 
-**The verdict** reads the checks in three tiers; every check is shown with its result, whatever
-its tier:
+**The verdict** is mechanical, in two tiers; every check is shown with its result:
 
 | Tier | Checks | Effect on the verdict |
 |---|---|---|
-| Validity | E13 | A FAIL fails the rehearsal: "final result not valid", whatever else passed |
-| Final result | E15, E10, E12 | The rehearsal passes where each passes; a FAIL or NOT REACHED fails it, and a row no check wrote (the evaluation not reached, a hard stop) counts as NOT REACHED |
-| Interim | every other check | Listed with the verdict; never decides it |
+| Validity | E13 | A FAIL fails the rehearsal: "result not valid", whatever else passed |
+| Every other check | each check of each planned run: E1 (`corpus-ka`), E2–E12 and E16 (`eval-ka`) | The rehearsal passes where each passes; a FAIL or NOT REACHED fails it, and so does a row no check wrote (its run not reached, a hard stop). Under `--library`, `corpus-ka` is not planned and E1 is not expected |
 
-Where anything did not pass, an agent gives each one's root cause and one focused fix (on a PASS,
-as the interim analysis), and the rehearsal is run again after the fix.
+A hard stop fails the rehearsal, and the verdict names it. The verdict names each check that did
+not pass; the checks above it carry the evidence. A failure is traced to its root cause and fixed
+there, outside the rehearsal, and the rehearsal is run again.
 
 **What the answers are.** `answers.md` holds them: for the corpus run, the reserved corpus
 community, reuse declined, and the short name in the facts; the default corpus skill; the corpus
@@ -139,9 +130,9 @@ approved as offered, members who exist kept; the claim set approved; and at corp
 
 ## 4. What the checks leave to a reader
 
-The checks bound the science: evidence from the corpus, the verdict by its rule, the known answer,
-the choices the user's, the authors the roster's. How well a claim Argument reasons is not among
-them. Open three claim Arguments: where they share a shape with the nouns swapped, the judging
+The checks bound the structure: evidence from the corpus, the verdict by its rule, the choices
+the user's, the authors the roster's. The science is not among them: what the evaluation
+concludes, and how well a claim Argument reasons, are left to a reader. Open three claim Arguments: where they share a shape with the nouns swapped, the judging
 degraded. A claim with no challenge has a blind verdict of the Skeptic's in the run's folder that
 matches the Analyst's. The report asserts nothing the Arguments do not, and says plainly where the
 corpus goes against the hypothesis.

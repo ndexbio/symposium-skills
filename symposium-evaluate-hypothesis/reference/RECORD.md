@@ -49,10 +49,10 @@ Every table is CSV text in its property, reached through a Content named `<prope
 
 How each artifact is sized when published is [size_classes.json](size_classes.json), under the
 rules of Symposium's `reference/SIZING.md`. What a Ground cites — the claim set, the pointers, the
-appraised items, the verdict — always stays embedded; one over the size the community's embedding
-policy asks review at is refused, to be narrowed to what the judgments rely on. A table of the
-proposed tests over its limit is moved by `publishing publish` into a file, reached through
-`<property>_download` in place of `<property>_csv`; the report's text over its limit is moved the
+verdict — always stays embedded; one over the size the community's embedding policy asks review
+at is refused, to be narrowed to what the judgments rely on. The appraised items and the proposed
+tests are tables: either one over its limit is moved by `publishing publish` into a file, reached
+through `<property>_download` in place of `<property>_csv`; the report's text over its limit is moved the
 same way into `text_download`, and its `text` becomes its summary, the file written beside the
 report's artifact file, `<artifact name>.summary.md` beside `<artifact name>.json`; the summary
 is never a property, and nothing else of an artifact changes when it is published. A reader
@@ -67,7 +67,7 @@ takes a table or the report's text in either form.
 | Pointer | the corpus artifact's type | Librarian, `importer` | `pointer_<key>` | as [Pointers](#pointers) sets out |
 | Appraisal | `Analysis` | Analyst, `researcher` | `analysis_appraisal` | `procedure`: the appraisal domains, tier, contrast, severity and independence, as phase 6 of HYP-EVAL.md states them; `inputs`: the pointers |
 | Appraised items | `Data`, `produced_by` the appraisal | Analyst, `researcher` | `data_appraisal` | the table `items` |
-| Claim Argument | `Argument` | Analyst, `researcher` | `claim_<id>` | `claim_id`, `claim_verdict`, `certainty`, `genre: finding`; its Grounds cite pointers; its rationale links the `items` rows it weighs |
+| Claim Argument | `Argument` | Analyst, `researcher` | `claim_<id>` | `claim_id`, `claim_verdict`, `certainty`, `genre: finding`; its Grounds cite pointers; its rationale links the appraised items, `@<data_appraisal>`, naming the item ids it weighs |
 | Challenge | `Argument`, as the critic's charter and the discourse policy set out | Skeptic, `critic` | `challenge_<id>` | `claim_id`, `claim_verdict`, `certainty`, `stance` |
 | Defect report | `Message` | Skeptic, `critic` | `defect_<id>` | — |
 | The Adjudicator's own reading | `Argument` | Adjudicator, `researcher` | `adjudication_<id>` | as for a claim Argument |

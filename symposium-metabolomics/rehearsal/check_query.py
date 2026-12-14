@@ -12,7 +12,7 @@ Each `--source` is one community the question names, with the goal it names ther
 Every graph and goal listing comes from Symposium's `goals` and `graph` commands, run on each
 record copy as `<community>/<handle>`, as in `extract_record.py`. `--events` are the session's
 event streams, from which the `goal-chooser graph` call sites it ran are read. Prints one check, Q1, in
-compare.py's form, and the judged row; exits 0 when the check passes.
+compare.py's form, and a NOTE row for reading; exits 0 when the check passes.
 """
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ def main():
     t.cond(c, "the sources were read with `goal-chooser graph` at the query's call sites",
            bool(sites and {"query.analyses", "query.interpretations"} & set(sites)),
            "query.analyses or query.interpretations", sites)
-    t.judge("query", "States the sources back in a table; the answer first, then evidence by address, then limits; "
+    t.note("query", "States the sources back in a table; the answer first, then evidence by address, then limits; "
             "what is computed now is kept apart from what the record states; where sources differ, says which "
             "stands; offers a mode where the record cannot answer", "REHEARSAL.md, Query", "read the reply")
     sys.exit(1 if t.show(("query",)) else 0)

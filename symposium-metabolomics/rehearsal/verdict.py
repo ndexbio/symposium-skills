@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
-"""The rehearsal's last line: its status, and where any check did not pass, the root cause to fix first.
+"""The rehearsal's last line: its status, mechanical, from its checks.
 
-    verdict.py --checks <every check's output> --steps <the steps file> [--hard-stop <reason>]
+    verdict.py --checks <every check's output> --steps "<the planned steps>" [--hard-stop <reason>]
 
-The status is mechanical, by tier (REHEARSAL.md, "The verdict"):
+The status is by tier (REHEARSAL.md, "The verdict"):
 
-- **Validity** (G1): where it fails, the final result cannot be trusted (a run on another model
-  says nothing about the one the skill is rehearsed for): "final result not valid".
-- **Final result** (I6, I3, I5): the rehearsal passes where each passes, and fails where any
-  fails or is NOT FOUND. A final row the checks did not write (interpret not reached, a hard
-  stop) is NOT FOUND.
-- **Interim**: every other check. Each is shown with its result and listed with the verdict;
-  none decides it.
+- **Validity** (G1): where it fails, the result cannot be trusted (a run on another model says
+  nothing about the one the skill is rehearsed for): "result not valid".
+- **Every other check decides**: each check of each planned step (CHECKS_OF) passes, or the
+  rehearsal fails. A check its step should have written and did not (the step not reached, a
+  hard stop) is NOT FOUND, and fails. A step the rehearsal skips by design (analyze, with
+  --library) is not planned, so its checks are not expected.
+- **A hard stop** fails the rehearsal, and is named.
 
-Where anything did not pass, a separate headless agent session, with no tools, reads the checks
-and the steps and names, in one line, the root cause it sees: it explains the status and never
-sets it. Prints one line; exits 0 for a pass, 1 for a failure.
+Every check is structural (REHEARSAL.md, "What the rehearsal checks"); the checks above this line
+carry each failure's evidence. Prints one line; exits 0 for a pass, 1 for a failure.
 """
 
 import argparse
@@ -23,76 +22,54 @@ import pathlib
 import re
 import sys
 
-HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE / "driver"))
-from answer import ask  # noqa: E402  (the relay's headless agent, with no tools)
-
 VALIDITY = ("G1",)
-FINAL = ("I6", "I3", "I5")
-
-PROMPT = """A rehearsal of a scientific skill has run. Below are its steps and the results of its
-milestone checks, each PASS, FAIL or NOT FOUND, with what failed under it; JUDGED rows are for
-reading and decide nothing. {status}
-
-In one line, name the root cause you see for the checks that did not pass: the one fault that,
-fixed, would most likely clear them, and whether it is in the skill's run or in the rehearsal's
-own checking (a NOT FOUND usually means the check could not find a value the run published, not
-that the value is wrong). Then say to fix that first and run the rehearsal again to re-verify.
-One line, no preamble.
-
-=== Hard stop ===
-{hard}
-
-=== Steps ===
-{steps}
-
-=== Checks ===
-{checks}
-"""
+# the checks each step writes (rehearse.sh's STEPS); a step not named here writes none
+CHECKS_OF = {
+    "check_analyze": ("A1", "A2", "A4", "A5", "A6", "A7"),
+    "check_interpret": ("I1", "I3", "I4", "I5", "I7"),
+    "query": ("Q1",),
+    "check_query": ("Q1",),
+    "summary": ("G1",),
+}
 
 
 def results(checks):
-    """Each check row's id and result: `<RESULT> <id> ...`."""
+    """Each check row's id and result: `<RESULT> <id> ...`; where an id has several rows, the worst
+    stands (FAIL, then NOT FOUND, then PASS)."""
+    worst = {"PASS": 0, "NOT FOUND": 1, "FAIL": 2}
     out = {}
     for m in re.finditer(r"^(PASS|FAIL|NOT FOUND)\s+([A-Z]\d+)\b", checks, re.M):
-        out.setdefault(m.group(2), m.group(1))
+        r, i = m.group(1), m.group(2)
+        if worst[r] >= worst.get(out.get(i), -1):
+            out[i] = r
     return out
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--checks", required=True)
-    ap.add_argument("--steps", required=True)
+    ap.add_argument("--steps", required=True, help="the planned steps, separated by spaces")
     ap.add_argument("--hard-stop", default="")
     a = ap.parse_args(argv)
-    read = lambda p: pathlib.Path(p).read_text(encoding="utf-8") if pathlib.Path(p).is_file() else ""
-    checks, steps = read(a.checks), read(a.steps)
-    got = results(checks)
+    path = pathlib.Path(a.checks)
+    got = results(path.read_text(encoding="utf-8") if path.is_file() else "")
+    expected = []
+    for step in a.steps.split():
+        expected += [i for i in CHECKS_OF.get(step, ()) if i not in expected]
     invalid = [i for i in VALIDITY if got.get(i) == "FAIL"]
-    final = {i: got.get(i, "NOT FOUND") for i in FINAL}
-    interim = sorted(i for i, r in got.items() if r != "PASS" and i not in VALIDITY + FINAL)
+    bad = [f"{i} {got.get(i, 'NOT FOUND')}" for i in expected if i not in VALIDITY and got.get(i) != "PASS"]
+    bad += [f"{i} NOT FOUND" for i in VALIDITY if i in expected and i not in got]
     if invalid:
-        status, passed = f"FAILED: final result not valid ({', '.join(invalid)} failed)", False
-    elif all(r == "PASS" for r in final.values()):
-        status, passed = "passed", True
-    else:
-        status, passed = "FAILED: final result (" + ", ".join(f"{i} {r}" for i, r in final.items() if r != "PASS") + ")", False
-    if interim:
-        status += f"; interim checks not passing: {', '.join(interim)}"
-    if passed and not interim and not a.hard_stop:
-        print("Rehearsal passed.")
-        return 0
-    try:
-        text, _ = ask(PROMPT.format(status=f"The verdict: {status}.", hard=a.hard_stop or "none",
-                                    steps=steps or "none", checks=checks[:80000] or "no check ran"))
-        line = " ".join(text.split())
-    except (RuntimeError, ValueError) as e:
-        line = f"(the verdict agent could not run: {e})"
-    if passed:
-        print(f"Rehearsal passed ({status[len('passed; '):] or 'after a hard stop'}). Interim analysis: {line}")
-        return 0
-    print(f"Rehearsal {status}. {line}")
-    return 1
+        print(f"Rehearsal FAILED: result not valid ({', '.join(invalid)} failed)"
+              + (f"; also not passing: {', '.join(bad)}" if bad else "")
+              + (f"; hard stop: {a.hard_stop}" if a.hard_stop else ""))
+        return 1
+    if bad or a.hard_stop:
+        print("Rehearsal FAILED: " + "; ".join(([", ".join(bad)] if bad else [])
+                                              + ([f"hard stop: {a.hard_stop}"] if a.hard_stop else [])))
+        return 1
+    print("Rehearsal passed.")
+    return 0
 
 
 if __name__ == "__main__":

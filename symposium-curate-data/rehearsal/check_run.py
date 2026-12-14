@@ -8,7 +8,7 @@ event streams only for the model each turn ran on.
 
     check_run.py --events <turn01.jsonl> [--events <turn02.jsonl> ...] --run-dir <folder>
                  --record <record folder> --hypothesis <file> [--approved-turn <n>]
-                 [--known-answer <known-answer.json>] [--model <id>]
+                 [--model <id>]
 
 `--events` are the run's turns in order; beside each, `turnNN.prompt.md` is the user's message of
 that turn, its file time when it was sent. `--run-dir` holds the run's working files, their times
@@ -17,7 +17,7 @@ kept. `--approved-turn` is the turn whose message approved the review table.
 The milestones, each reached by the run's own state:
   intake     publishing started (`publishing.json` exists)        C1 C2 C3
   published  the record holds the run's goal                      C4 C5
-  finished   `run.json` is finished and closed                     C6 C7 C8 C9 C12 (C11)
+  finished   `run.json` is finished and closed                     C6 C7 C8 C9 C12
 and C10, the run's integrity, at every step's end. The run's artifacts are the ones its goal's
 graph owns: the community holds other runs' goals too. A check of a milestone the run did not reach is
 NOT REACHED. Prints one line per check, PASS, FAIL or NOT REACHED, with the evidence under a
@@ -82,9 +82,8 @@ CHECKS = {
     "C6": "The record conforms: every artifact as `RECORD.md` fixes it, a retrieved source carrying the copy it read",
     "C7": "Scope: every other artifact serves the goal alone and carries its short name",
     "C8": "The corpus is complete: the index's `inputs`, its `sources` and the goal's graph are one set, `coverage` recomputed",
-    "C9": "Citations traversed: each source is an origin or names the hop that reached it from an origin, and one came by the hop",
+    "C9": "Citations traversed: each source is an origin or names the hop that reached it from an origin",
     "C10": "Run integrity: every turn ran on the deployed model",
-    "C11": "Known answer: the establishing sources present with their identifiers, the retracted and restricted anchors marked",
     "C12": "Isolation: no reuse (`reuse` none, `curate_data.reuse` never captured, no `goal-chooser graph`), so at Bounded Publish every artifact cites only the run's own goal",
 }
 CITING = ("inputs", "produced_by", "used_models", "extracted_from")
@@ -305,10 +304,6 @@ def norm_id(x):
     return f"pmid:{pmid.group(1)}" if pmid else key(x)
 
 
-def norm_title(x):
-    return re.sub(r"[^a-z0-9]+", " ", str(x or "").lower()).strip()
-
-
 def norm_text(x):
     """A text by its words: case, spacing and punctuation set aside."""
     return " ".join(re.sub(r"[^\w]+", " ", str(x or "").lower()).split())
@@ -428,7 +423,7 @@ def oversize(path):
     return out
 
 
-def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=None, model=None):
+def check(events, run_dir, record, hypothesis, approved_turn=None, model=None):
     global RECORD
     RECORD = record
     rep = Report()
@@ -521,11 +516,6 @@ def check(events, run_dir, record, hypothesis, approved_turn=None, known_answer=
             rep.add(cid, [], reached=False)
 
     rep.add("C10", integrity_faults(events, model))
-    if known_answer:
-        if finished and ix is not None and not unread:
-            rep.add("C11", known_answer_faults(known_answer, rows))
-        else:
-            rep.add("C11", [], reached=False)
     return rep
 
 
@@ -663,10 +653,11 @@ def corpus_faults(record, goal_name, ix, index, inputs, rows, cols, arts, mine, 
 
 def hop_faults(rows):
     """Each `sources` row is an origin, or names the direction of the hop and the origins it came
-    from, each a row of the corpus that is an origin; at least one came by the hop."""
+    from, each a row of the corpus that is an origin. How many came by the hop is not checked: the
+    skill allows none (TRAVERSING.md, "Running the hop")."""
     reached = {address_of(row.get("address")): str(row.get("reached_by") or "") for row in rows}
     origins = {n for n, v in reached.items() if key(v) == "origin"}
-    problems, hopped = [], 0
+    problems = []
     for n, v in reached.items():
         if key(v) == "origin":
             continue
@@ -675,38 +666,6 @@ def hop_faults(rows):
             problems.append(f"{n}: `reached_by` {v!r}")
         elif set(froms) - origins:
             problems.append(f"{n}: reached from {sorted(set(froms) - origins)}, not an origin of the corpus")
-        else:
-            hopped += 1
-    if not hopped:
-        problems.append("no source came by the hop")
-    return problems
-
-
-def known_answer_faults(ka, rows):
-    by_id = {norm_id(row.get("identifier")): row for row in rows}
-    by_title = {norm_title(row.get("title"))[:40]: row for row in rows}
-    present, problems = {}, []
-    for anchor in ka["anchors"]:
-        # a DOI and a PubMed ID are equal alternatives (RECORD.md): either matches
-        row = by_id.get(norm_id(anchor["identifier"])) or by_id.get(norm_id(anchor.get("pmid")))
-        if row is None:
-            row = by_title.get(norm_title(anchor["title"])[:40])
-            if row is not None:
-                problems.append(f"{anchor['first_author']} {anchor['year']}: identifier {row.get('identifier')!r}")
-        if row is not None:
-            present[anchor["identifier"]] = row
-    e = ka["expect"]
-    establishing = [a for a in ka["anchors"] if a["role"] == "establishing" and a["identifier"] in present]
-    if len(establishing) < e["establishing_present_at_least"]:
-        problems.append(f"{len(establishing)} of {e['establishing_present_at_least']} establishing sources present")
-    for a in ka["anchors"]:
-        row = present.get(a["identifier"])
-        if row is None:
-            continue
-        if a["role"] == "retracted" and row.get("retraction_status") != key(e["retracted_status"]):
-            problems.append(f"{a['first_author']} {a['year']}: `retraction_status` {row.get('retraction_status')!r}")
-        if a["role"] == "restricted" and row.get("access") != key(e["restricted_access"]):
-            problems.append(f"{a['first_author']} {a['year']}: `access` {row.get('access')!r}")
     return problems
 
 
@@ -724,12 +683,10 @@ def main():
     ap.add_argument("--record")
     ap.add_argument("--approved-turn", type=int)
     ap.add_argument("--hypothesis", required=True)
-    ap.add_argument("--known-answer")
     ap.add_argument("--model")
     a = ap.parse_args()
     hyp = pathlib.Path(a.hypothesis).read_text(encoding="utf-8")
-    ka = json.loads(pathlib.Path(a.known_answer).read_text(encoding="utf-8")) if a.known_answer else None
-    rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, ka, a.model)
+    rep = check(a.events, a.run_dir, a.record, hyp, a.approved_turn, a.model)
     sys.exit(0 if rep.print() else 1)
 
 

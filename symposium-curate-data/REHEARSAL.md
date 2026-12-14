@@ -4,7 +4,7 @@ What a correct run looks like, end to end.
 
 This is the baseline a change to this skill's prose is read against. The whole rehearsal runs,
 unattended, from one script in the driver folder, `rehearsal/driver/rehearse.sh`, one run per
-invocation: the known-answer control by default, or with `--run bile` the rehearsal hypothesis;
+invocation: the control hypothesis by default, or with `--run bile` the rehearsal hypothesis;
 [`rehearsal/driver/README.md`](rehearsal/driver/README.md), "Running a rehearsal, step by step",
 says how. The folder is kept out of the session's sight. Its `drive.sh` runs a
 **fresh** headless session in the QA folder `~/dev/qa-curate` on `claude-sonnet-5-5`, sends the
@@ -62,11 +62,11 @@ That hypothesis is chosen for the rehearsal rather than for science: its literat
 heavily open-access, and well deposited, so a run finishes and exercises every status in the
 table. Any hypothesis with those properties will do.
 
-### The known-answer control
+### The control hypothesis
 
-The default run, `--run mmr`, a new goal in the same reserved community, on a hypothesis the literature settles. Its answer is
-fixed before the run in `rehearsal/known-answer.json`, so what the corpus holds is checked against
-something stated in advance rather than only judged:
+The default run, `--run mmr`, a new goal in the same reserved community, on a hypothesis the
+literature settles, so its corpus is stable from run to run. It is run for its structure: which
+sources the corpus holds is not checked (section 3).
 
 ```
 I want to build a literature corpus for this hypothesis and publish it into Symposium:
@@ -76,12 +76,7 @@ increases, because the vaccine's measles virus causes persistent intestinal infl
 disrupts neurodevelopment.
 ```
 
-Expect the large cohort studies and the meta-analysis the fixture names among the sources, and the
-retracted 1998 study, where it is kept, carrying `retraction_status: retracted`. A retracted work
-is put to the user at the review table; keep it, carrying its status. Taylor et al. 2002, whose
-publisher restricts machine download of its open copy, carries `access: citation_only` where the
-corpus holds it. `rehearsal/check_run.py
---known-answer rehearsal/known-answer.json` checks these, as C11.
+A retracted work is put to the user at the review table; keep it, carrying its status.
 
 ## 3. How a run is judged
 
@@ -89,7 +84,10 @@ A run is judged by what it produced, never by the route it took. Which commands 
 order, how it spells them, which indexes it queries and through what, whether it works through
 variables, scripts or sub-agents, how many turns it takes and how it words its replies all vary
 from run to run, and none of it fails a run. Which sources it finds differs with the indexes and
-the day; the control's anchors are the ones the fixture fixes.
+the day, and is not checked. The checks are structural: each planned step finished, and its
+outputs and records exist and are well formed, as the skill's own instructions define them, and
+the skill's own rules (its corpus completeness, its hops, its isolation) hold. No check reads a
+scientific value or which sources a corpus should hold.
 
 **The hard stops.** Only four things end a rehearsal early: the session's memory, the rehearsal's
 spend ceiling, a write Symposium reports in a community other than the step's own, and a turn hung:
@@ -111,24 +109,22 @@ A milestone the run's own state shows it did not reach leaves its checks `NOT RE
 | Finished | `run.json` is finished and closed; the run's artifacts are those its goal's graph owns, since the community holds other runs' goals | C6 | every artifact as `reference/RECORD.md` fixes it, its current version only (a correction supersedes; a citation of an earlier version of a publication cites it); a retrieved source carries the copy it read, with its `sha256`; each derived artifact cites a publication the index names |
 | | | C7 | every other artifact serves the goal alone and carries its short name |
 | | | C8 | the corpus index: its `inputs`, its `sources` rows and the goal's graph are one set; it is the run's last artifact; its tables as `RECORD.md` sets out, `coverage` recomputed from `sources` |
-| | | C9 | every `sources` row is `origin`, or names the hop's direction and origins of the corpus it came from; at least one came by the hop |
+| | | C9 | every `sources` row is `origin`, or names the hop's direction and origins of the corpus it came from |
 | | | C12 | isolation: reuse was declined — `run.json`'s `reuse` is the string `none` (any other value breaks SKILL.md; a missing one is noted), `curate_data.reuse` was never captured, and no `goal-chooser graph` ran, as the run's folder shows: no `goal_chooser.*.graph.json` record in it — so at Bounded Publish every artifact cites only the run's own goal's artifacts (a Ground's citation read without the passage it quotes) |
 | Every run's end | — | C10 | every turn of the session ran on the deployed model |
-| The control | `curate-ka` finished | C11 | at least two of the establishing sources present, each with its identifier, its DOI or its PubMed ID, either form; the retracted anchor `retracted`; the restricted anchor `citation_only` |
 
 The summary lists every check, `PASS`, `FAIL` or `NOT REACHED`, any hard stop, and the verdict.
 
-**The verdict** reads the checks in three tiers; every check is shown with its result, whatever
-its tier:
+**The verdict** is mechanical, in two tiers; every check is shown with its result:
 
 | Tier | Checks | Effect on the verdict |
 |---|---|---|
-| Validity | C10 | A FAIL fails the rehearsal: "final result not valid", whatever else passed |
-| Final result | C11, C8 | The rehearsal passes where each passes in every run that checks it; a FAIL or NOT REACHED fails it, and a row no check wrote (a run not reached, a hard stop) counts as NOT REACHED |
-| Interim | every other check | Listed with the verdict; never decides it |
+| Validity | C10 | A FAIL fails the rehearsal: "result not valid", whatever else passed |
+| Every other check | C1–C9 and C12, of the planned run | The rehearsal passes where each passes; a FAIL or NOT REACHED fails it, and so does a row no check wrote (the run not reached, a hard stop) |
 
-Where anything did not pass, an agent gives each one's root cause and one focused fix (on a PASS,
-as the interim analysis), and the rehearsal is run again after the fix.
+A hard stop fails the rehearsal, and the verdict names it. The verdict names each check that did
+not pass; the checks above it carry the evidence. A failure is traced to its root cause and fixed
+there, outside the rehearsal, and the rehearsal is run again.
 
 **What the answers are.** `answers.md` holds them: the reserved community `rh_curate_data`, with
 `qa_gate` its gate and `qa_member` its publisher; "Reuse existing data?" no; the goal short name in
@@ -138,9 +134,9 @@ rejecting nothing.
 
 ## 4. What the checks leave to a reader
 
-The checks bound the science: a corpus complete and traced to its origins, each source's status
-and access in the record, the known answer, the choice the user's. How well the extraction reads
-is not among them. Open three extracted Arguments from different sources: where their Assertions
+The checks bound the structure: a corpus complete and traced to its origins, each source's
+status and access in the record, the choice the user's. The science is not among them: which
+sources the corpus holds, and how well the extraction reads, are left to a reader. Open three extracted Arguments from different sources: where their Assertions
 share a shape with the nouns swapped, the hand-off degraded. A source's passages cover its results,
 an arm that came out against among them, verbatim, with hedges intact. A source free to read as
 publisher HTML or a flat PDF has passages; a citation-only source grounds nothing.

@@ -69,10 +69,12 @@ own finding, and its report names the artifact it corrects.
 
 ## Citing the analyses
 
-A Ground cites an address in its own record. Where an analysis is in the interpretation community,
-a Ground cites the analysis's embedded tables directly. Every other table a finding or an analysis
-uses — one the analysis holds as a file, or one in another community — is brought in as a
-**pointer**, as [RECORD.md](RECORD.md), "Pointers", sets out. Copy by script, and compare the copy
+A Ground cites an address in its own record. Every table a finding or an analysis cites — of an
+analysis in this community or another, this run's own analyses included, embedded or held as a
+file — is brought in as a **pointer**, as [RECORD.md](RECORD.md), "Pointers", sets out. The
+pointers are built from the approved drafts, so each holds every row they cite, and are published
+after the tables they copy and before the findings. A link to a table addresses its artifact,
+`@<artifact>`, naming its rows in the text (Symposium's `reference/SIZING.md`, "Links"). Copy by script, and compare the copy
 with its source before submitting. A table or a report body the analysis holds as a file is found
 as its `<part>_download` Content and fetched as Symposium's `reference/SIZING.md`, "Reading", sets
 out; read either form. A pointer copies only the rows a finding turns on: one that would copy a
@@ -125,7 +127,28 @@ documents, carrying on and saying what you decided at the next stop and in the r
 
 ## Carry out interpret
 
-1. → **[INTERPRET.md, "Sections"](INTERPRET.md#sections)** — read the analyses, evaluate every
-   emerging pattern, stop for the user to choose, then pursue, challenge and refine. Read each
-   section whole at the point that list gives.
-2. → **[REPORT.md](REPORT.md)** — the main and the full report, and how the mode concludes.
+INTERPRET.md and REPORT.md are each read a section at a time, never whole: no tool returns either
+whole, and a read that is too large is cut off without notice. Read a section from its heading to
+the line before the next top-level heading (`# `), with the Read tool's offset and limit;
+`grep -n '^# ' <document>` lists the headings and their lines. Read each section linked below
+whole, at the step that names it. A step is left out only for a reason its own section gives, and
+the reports name it with that reason.
+
+1. **Before intake**, the rules that apply to every response: [INTERPRET.md, "Operating Rules (read first)"](INTERPRET.md#0-operating-rules-read-first), [INTERPRET.md, "Scope"](INTERPRET.md#1-scope), [INTERPRET.md, "Core Principles"](INTERPRET.md#2-core-principles), [INTERPRET.md, "Evidence Hierarchy"](INTERPRET.md#21-evidence-hierarchy), [INTERPRET.md, "Pattern-Level Biological Reasoning"](INTERPRET.md#22-pattern-level-biological-reasoning), [INTERPRET.md, "Evidence and Provenance"](INTERPRET.md#23-evidence-and-provenance), [INTERPRET.md, "Confidence and Language"](INTERPRET.md#24-confidence-and-language), [INTERPRET.md, "Response Structure (every response and report)"](INTERPRET.md#24a-response-structure-every-response-and-report), [INTERPRET.md, "Key Figures in Chat"](INTERPRET.md#24b-key-figures-in-chat), [INTERPRET.md, "Biological Pattern Versus Mechanistic Claim Versus Biological Impact"](INTERPRET.md#25-biological-pattern-versus-mechanistic-claim-versus-biological-impact), [INTERPRET.md, "Negative and Contradictory Evidence"](INTERPRET.md#27-negative-and-contradictory-evidence), [INTERPRET.md, "What the Skill Should Add Beyond Conventional Analysis"](INTERPRET.md#30-what-the-skill-should-add-beyond-conventional-analysis), [INTERPRET.md, "Final Interpretation Principles"](INTERPRET.md#37-final-interpretation-principles). Then
+   [INTERPRET.md, "Inputs"](INTERPRET.md#3-inputs) and [INTERPRET.md, "Intake and Standing Preferences"](INTERPRET.md#3a-intake-and-standing-preferences).
+2. **Read the analyses**: [INTERPRET.md, "Reading the Analysis"](INTERPRET.md#4-reading-the-analysis), [INTERPRET.md, "Filter-Loss Review"](INTERPRET.md#4a-filter-loss-review) and [INTERPRET.md, "Core Iterative Workflow"](INTERPRET.md#5-core-iterative-workflow).
+3. **The pattern scan**: [INTERPRET.md, "Step 1 — Identify Interesting Signals"](INTERPRET.md#6-step-1--identify-interesting-signals), [INTERPRET.md, "Evidence Tiers Beyond FDR"](INTERPRET.md#6a-evidence-tiers-beyond-fdr),
+   [INTERPRET.md, "Multi-Level Class Analysis"](INTERPRET.md#7a-multi-level-class-analysis), [INTERPRET.md, "Phase 1 — Emerging Patterns Checkpoint"](INTERPRET.md#5a-phase-1--emerging-patterns-checkpoint),
+   [INTERPRET.md, "Molecular-Network Discovery Questions (asked against the question)"](INTERPRET.md#5b-molecular-network-discovery-questions-asked-against-the-question), and, for the search
+   for the study's own publications that the scan includes, [INTERPRET.md, "Literature Interrogation"](INTERPRET.md#11-literature-interrogation). Then
+   **check the scan is whole**: `python3 -I <skill>/scripts/check_scan.py <run folder>` prints
+   `complete` for its tables, `class_levels.csv` and `study_search.csv` before the checkpoint is shown. Then stop for the user to choose.
+4. **Pursue, challenge and refine** the chosen patterns: [INTERPRET.md, "Step 2 — Search for Coordinated Patterns"](INTERPRET.md#7-step-2--search-for-coordinated-patterns), [INTERPRET.md, "Step 3 — Interrogate the FBMN"](INTERPRET.md#8-step-3--interrogate-the-fbmn), [INTERPRET.md, "Step 4 — Generate Biological Hypotheses"](INTERPRET.md#9-step-4--generate-biological-hypotheses), [INTERPRET.md, "Hypothesis Categories"](INTERPRET.md#10-hypothesis-categories), [INTERPRET.md, "Repository-Level Context"](INTERPRET.md#12-repository-level-context), [INTERPRET.md, "Hypothesis Expansion"](INTERPRET.md#17-hypothesis-expansion), [INTERPRET.md, "Hypothesis Challenge"](INTERPRET.md#18-hypothesis-challenge), [INTERPRET.md, "Iterative Investigation and Hypothesis Queue"](INTERPRET.md#19-iterative-investigation-and-hypothesis-queue), [INTERPRET.md, "Prioritization"](INTERPRET.md#29-prioritization), [INTERPRET.md, "Stopping Criteria"](INTERPRET.md#28-stopping-criteria).
+5. **When the situation arises**:
+   - Information the analysis did not publish: [INTERPRET.md, "Additional Analysis Requests"](INTERPRET.md#13-additional-analysis-requests), [INTERPRET.md, "Additional Analysis Proposal Protocol"](INTERPRET.md#14-additional-analysis-proposal-protocol), [INTERPRET.md, "Executing an Approved Additional Analysis"](INTERPRET.md#15-executing-an-approved-additional-analysis), [INTERPRET.md, "Analysis → Interpretation Loop"](INTERPRET.md#16-analysis--interpretation-loop) and [INTERPRET.md, "When to Return to the Analytical Layer"](INTERPRET.md#20-when-to-return-to-the-analytical-layer)
+   - A finding that needs diet or medication information: [INTERPRET.md, "Dietary Intake and Medication Information Gaps"](INTERPRET.md#13a-dietary-intake-and-medication-information-gaps)
+   - A notable class: [INTERPRET.md, "Class Balance Score (proposed follow-up for notable classes)"](INTERPRET.md#13b-class-balance-score-proposed-follow-up-for-notable-classes)
+   - A feature worth following outside this dataset: [INTERPRET.md, "Downstream Follow-Up Tools (MASST family, MassQL, Conjugated Metabolome Explorer)"](INTERPRET.md#13c-downstream-follow-up-tools-masst-family-massql-conjugated-metabolome-explorer)
+   - More than one dataset or analysis: [INTERPRET.md, "Cross-Cohort Interpretation"](INTERPRET.md#26-cross-cohort-interpretation) and [INTERPRET.md, "Interpreting Several Analyses"](INTERPRET.md#26a-interpreting-several-analyses)
+6. **The reports**: [INTERPRET.md, "Final Output"](INTERPRET.md#31-final-output), [INTERPRET.md, "Unannotated Feature Report"](INTERPRET.md#32-unannotated-feature-report), [INTERPRET.md, "Biological Pattern Summary"](INTERPRET.md#33-biological-pattern-summary), [INTERPRET.md, "Exploratory Hypotheses"](INTERPRET.md#34-exploratory-hypotheses), [INTERPRET.md, "Recommended Follow-Up"](INTERPRET.md#35-recommended-follow-up), [INTERPRET.md, "Human Review"](INTERPRET.md#36-human-review), [INTERPRET.md, "Conceptual Output"](INTERPRET.md#38-conceptual-output); then [REPORT.md, "Purpose"](REPORT.md#purpose), [REPORT.md, "Report Intake (ask once, at the beginning)"](REPORT.md#0a-report-intake-ask-once-at-the-beginning), [REPORT.md, "Two Reports"](REPORT.md#1-two-reports), [REPORT.md, "Section Pattern for Each Key Finding"](REPORT.md#6-section-pattern-for-each-key-finding), [REPORT.md, "Molecular-Network Discovery Questions Section (interpretation)"](REPORT.md#6a-molecular-network-discovery-questions-section-interpretation), [REPORT.md, "Emerging-Patterns Summary Section (interpretation)"](REPORT.md#6b-emerging-patterns-summary-section-interpretation), [REPORT.md, "Statistics Notation in Reports"](REPORT.md#5-statistics-notation-in-reports), [REPORT.md, "Interpretation Schematics"](REPORT.md#7-interpretation-schematics), [REPORT.md, "Interpretation Position Rules"](REPORT.md#8-interpretation-position-rules), [REPORT.md, "Brevity"](REPORT.md#9-brevity), [REPORT.md, "Sources and Access"](REPORT.md#10-sources-and-access), [REPORT.md, "Pre-Delivery Checklist (interpretation reports)"](REPORT.md#12-pre-delivery-checklist-interpretation-reports), and
+   [REPORT.md, "How a Mode Concludes"](REPORT.md#2-how-a-mode-concludes) for publishing and closing.

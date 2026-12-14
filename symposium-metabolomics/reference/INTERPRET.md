@@ -14,65 +14,8 @@ read, as [Inputs](#3-inputs) sets out.
 
 ## Sections
 
-This document is too long to read in one piece. Read each section listed here whole, from its
-heading to the next top-level heading, at the point this list gives: the rules before intake, each
-workflow step before carrying it out, a situational section when its situation arises, and the
-output sections before writing the reports. A step is left out only for a reason its own section
-gives, and the reports name it with that reason.
-
-**Rules, read before intake; they apply to every response**
-
-- [Operating Rules (read first)](#0-operating-rules-read-first)
-- [Scope](#1-scope)
-- [Core Principles](#2-core-principles)
-- [Evidence Hierarchy](#21-evidence-hierarchy)
-- [Pattern-Level Biological Reasoning](#22-pattern-level-biological-reasoning)
-- [Evidence and Provenance](#23-evidence-and-provenance)
-- [Confidence and Language](#24-confidence-and-language)
-- [Response Structure (every response and report)](#24a-response-structure-every-response-and-report)
-- [Key Figures in Chat](#24b-key-figures-in-chat)
-- [Biological Pattern Versus Mechanistic Claim Versus Biological Impact](#25-biological-pattern-versus-mechanistic-claim-versus-biological-impact)
-- [Negative and Contradictory Evidence](#27-negative-and-contradictory-evidence)
-- [What the Skill Should Add Beyond Conventional Analysis](#30-what-the-skill-should-add-beyond-conventional-analysis)
-- [Final Interpretation Principles](#37-final-interpretation-principles)
-
-**The workflow, in order** ([Core Iterative Workflow](#5-core-iterative-workflow) draws it)
-
-- [Inputs](#3-inputs)
-- [Intake and Standing Preferences](#3a-intake-and-standing-preferences)
-- [Reading the Analysis](#4-reading-the-analysis)
-- [Filter-Loss Review](#4a-filter-loss-review)
-- [Core Iterative Workflow](#5-core-iterative-workflow)
-- [Step 1 — Identify Interesting Signals](#6-step-1--identify-interesting-signals) and [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)
-- [Phase 1 — Emerging Patterns Checkpoint](#5a-phase-1--emerging-patterns-checkpoint) and [Molecular-Network Discovery Questions (asked against the question)](#5b-molecular-network-discovery-questions-asked-against-the-question): a stop for the user to choose
-- [Step 2 — Search for Coordinated Patterns](#7-step-2--search-for-coordinated-patterns) and [Multi-Level Class Analysis](#7a-multi-level-class-analysis)
-- [Step 3 — Interrogate the FBMN](#8-step-3--interrogate-the-fbmn)
-- [Step 4 — Generate Biological Hypotheses](#9-step-4--generate-biological-hypotheses) and [Hypothesis Categories](#10-hypothesis-categories)
-- [Literature Interrogation](#11-literature-interrogation)
-- [Repository-Level Context](#12-repository-level-context)
-- [Hypothesis Expansion](#17-hypothesis-expansion)
-- [Hypothesis Challenge](#18-hypothesis-challenge)
-- [Iterative Investigation and Hypothesis Queue](#19-iterative-investigation-and-hypothesis-queue)
-- [Prioritization](#29-prioritization)
-- [Stopping Criteria](#28-stopping-criteria)
-
-**When the situation arises**
-
-- Information the analysis did not publish: [Additional Analysis Requests](#13-additional-analysis-requests), [Additional Analysis Proposal Protocol](#14-additional-analysis-proposal-protocol), [Executing an Approved Additional Analysis](#15-executing-an-approved-additional-analysis), [Analysis → Interpretation Loop](#16-analysis--interpretation-loop) and [When to Return to the Analytical Layer](#20-when-to-return-to-the-analytical-layer)
-- A finding that needs diet or medication information: [Dietary Intake and Medication Information Gaps](#13a-dietary-intake-and-medication-information-gaps)
-- A notable class: [Class Balance Score (proposed follow-up for notable classes)](#13b-class-balance-score-proposed-follow-up-for-notable-classes)
-- A feature worth following outside this dataset: [Downstream Follow-Up Tools (MASST family, MassQL, Conjugated Metabolome Explorer)](#13c-downstream-follow-up-tools-masst-family-massql-conjugated-metabolome-explorer)
-- More than one dataset or analysis: [Cross-Cohort Interpretation](#26-cross-cohort-interpretation) and [Interpreting Several Analyses](#26a-interpreting-several-analyses)
-
-**The output, read before writing the reports**
-
-- [Final Output](#31-final-output)
-- [Unannotated Feature Report](#32-unannotated-feature-report)
-- [Biological Pattern Summary](#33-biological-pattern-summary)
-- [Exploratory Hypotheses](#34-exploratory-hypotheses)
-- [Recommended Follow-Up](#35-recommended-follow-up)
-- [Human Review](#36-human-review)
-- [Conceptual Output](#38-conceptual-output)
+This document is read a section at a time, at the steps
+[INTERPRET-MODE.md, "Carry out interpret"](INTERPRET-MODE.md#carry-out-interpret) gives.
 
 ## Purpose
 
@@ -537,6 +480,7 @@ The first output of an interpretation is **not a report**. It is a clear summary
 * the filter-loss review ([Filter-Loss Review](#4a-filter-loss-review))  
 * feature-level and family-level screening using the tiers in [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)  
 * coherent-direction checks within network components and chemical or biological classes  
+* the class sets of [Multi-Level Class Analysis](#7a-multi-level-class-analysis): for each class that shows a signal or bears on the question, its sets at every level that section lists that applies to the class, defined from chemistry before the results are looked at, each tested over all its members with both set tests of [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)  
 * informative unknowns ([Unannotated features are evidence](#22-unannotated-features-are-evidence))  
 * the search for the study's own publications ([Literature Interrogation](#11-literature-interrogation)), before any other literature search; the output names what it found or, where it found none, the searches run
 * targeted literature searches to test the emerging patterns against known biology (cited inline)
@@ -545,7 +489,7 @@ The first output of an interpretation is **not a report**. It is a clear summary
 
 **Evaluate every emerging pattern.** Collect every pattern the scan surfaces (from the feature-level and family-level screening, the coherent-direction checks, the informative unknowns and the filter-loss review). Give each a pattern ID (P1, P2, ...) and run the same evaluation on all of them: the evidence in brief, the evidence tier ([Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr)), the biological meaning, a targeted literature check and the competing explanations. Do not drop a pattern because the list is long. Patterns that are weak, redundant or explained by a technical factor stay in the evaluation with that verdict, so the user can see what was considered and why it ranks where it does. Patterns that overlap (for example the same family seen at feature level and at class level) are merged under one ID with the overlap stated. State the total number of patterns evaluated.
 
-**Write the scan's tables as it is made.** At this checkpoint, before the summary is shown, write the evaluation into the run's folder as the two tables the record publishes ([RECORD.md, "Interpret"](RECORD.md#interpret), the row "Pattern scan"), from the scan's own numbers: `patterns.csv`, one row per pattern evaluated, with the columns `pattern_id`, `theme`, `title`, `members` (the number of member features), `lower` and `higher` (how many members are lower or higher in the main contrast), `mean_log2fc`, `tier`, `tag`, `verdict` and `meaning`; and `pattern_members.csv`, columns `pattern_id` and `row_id`, one row per member feature of each pattern. `data_pattern_scan` is built from these two files when the record is published, never from a report or a summary written later. A pattern merged or re-tiered after the checkpoint is changed in both files.
+**Write the scan's tables as it is made.** At this checkpoint, before the summary is shown, write the evaluation into the run's folder as the two tables the record publishes ([RECORD.md, "Interpret"](RECORD.md#interpret), the row "Pattern scan"), from the scan's own numbers: `patterns.csv`, one row per pattern evaluated, with the columns `pattern_id`, `theme`, `title`, `members` (the number of member features), `lower` and `higher` (how many members are lower or higher in the main contrast), `mean_log2fc`, `level` (the level of [Multi-Level Class Analysis](#7a-multi-level-class-analysis) the pattern's set is defined at, or `none` for a pattern that is not a feature set, such as whole-dataset detection, time or filter loss), `self_contained_p` and `competitive_p` (both set tests' raw p, [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr); empty for a set with fewer than 3 testable members or for `level` `none`), `tier`, `tag`, `verdict` and `meaning`; and `pattern_members.csv`, columns `pattern_id` and `row_id`, one row per member feature of each pattern. The scan also writes two records as each call is made, alongside these tables: `class_levels.csv` ([Multi-Level Class Analysis](#7a-multi-level-class-analysis)) and `study_search.csv` ([Literature Interrogation](#11-literature-interrogation)). `check_scan.py` checks the two tables and both records together before the summary is shown ([INTERPRET-MODE.md, "Carry out interpret"](INTERPRET-MODE.md#carry-out-interpret)). `data_pattern_scan` is built from these two files when the record is published, never from a report or a summary written later. A pattern merged or re-tiered after the checkpoint is changed in both files.
 
 **Then summarize clearly.** Present the result in this order:
 
@@ -737,6 +681,7 @@ Do not stop at the broad chemical class. For every class that shows a signal, or
 * **Members.** A class or sub-class is its annotated features, plus any molecular family taken in whole because its annotated members belong to the class; name each family taken in.  
 * Report, for each level: the number of features, the number lower and higher, the effect, both set tests' raw p and their q within the level, and the tier. Reuse the tiers and set tests in [Evidence Tiers Beyond FDR](#6a-evidence-tiers-beyond-fdr).  
 * Pre-specify the levels before looking at results and report how many were tested. Sub-class results are exploratory unless they keep q below 0.05 within their level.  
+* **Write the pre-specification as it is made**, after the Broad class tests and before any sub-class set test is run: `class_levels.csv` in the run's folder, one row for each class the scan takes in and each sub-class level above (Sub-class by chain length or size, Sub-class by modification, Sub-class by origin or function). The scan takes in every class whose Broad class pattern has the tier Established or Family or class trend, and any other class that bears on the question. Its columns are `class` (the class's name), `class_pattern` (the pattern ID of its Broad class set), `level`, `status` (`tested` or `not applicable`), `pattern_ids` (the patterns that test the level's sets, separated by `;`, filled in as they are tested), `definition` (for `tested`: the chemistry that defines each set, set by set) and `reason` (for `not applicable`: why the level does not apply to the class).  
 * Compare levels explicitly: if the sub-class effect is larger than the broad class, say so (and say what it implies biologically); if sub-classes move in opposite directions, say so, because that can cancel at the broad level.  
 * Check the complement. If oxidized members change, test the unmodified members too, and report whether the effect is specific to the modification or shared by the whole class.  
 * Note annotation confidence at each level (library match, mass-difference annotation, formula only). Sub-class labels that rest on mass differences are candidates, not identifications.  
@@ -909,7 +854,15 @@ The skill must not upgrade an exploratory hypothesis to plausible or established
 
 # 11\. Literature Interrogation
 
-**Search first for the study's own publications**: the papers, theses and preprints that report this dataset or its cohort. Search by the dataset's accession (the MassIVE ID the task names), the dataset's MassIVE title and its submitting lab, and the cohort or study name the sample metadata carries; use web search as well as PubMed, including institutional repositories (a university's open-access repository), theses and preprint servers. Where they exist, cite them wherever a finding compares with what they report. Where none is found, say which searches were run.
+**Search first for the study's own publications**: the papers, theses and preprints that report this dataset or its cohort. Search by each of these routes:
+
+1. **Accession**: the dataset's accession, the MassIVE ID the task names.
+2. **Repository title and lab**: the dataset's MassIVE title and its submitting lab.
+3. **Cohort or study**: the cohort, biobank or study name, and any study ID (such as a Qiita study ID), that the sample metadata carries.
+4. **PubMed**: the terms of the routes above, searched in PubMed.
+5. **Repositories, theses and preprints**: a university's open-access repository, theses and preprint servers.
+
+Use web search for each route as well. Write each search into `study_search.csv` in the run's folder as it is run, with the columns `route` (the route's name above), `query`, `searched_in`, `result` (each identifier found, a DOI, PMID, PMC ID or URL, separated by `;`, or `none`) and `reason` (for a route that cannot be searched: why, with `query` `not available`). Where they exist, cite them wherever a finding compares with what they report. Where none is found, say which searches were run.
 
 For each important hypothesis, search relevant peer-reviewed literature.
 
@@ -1943,7 +1896,7 @@ The names, topics and shapes are fixed in [RECORD.md](RECORD.md); the table belo
 | Published | Content |
 | :---- | :---- |
 | The question | The user's request for interpretation, verbatim, with the analyses it interprets in `analysis_sources` and its literature communities in `literature_sources` |
-| Pointers | The content a finding rests on that is held in another community, or in a file of an analysis in this one, copied exactly ([RECORD.md](RECORD.md), "Pointers"); embedded tables of an analysis in this community are cited directly |
+| Pointers | The rows of every table a finding rests on, of an analysis in another community or in this one, this run's own included, and the sources held in another community, copied exactly ([RECORD.md](RECORD.md), "Pointers") |
 | Literature | Each source a finding cites: cited from this community, brought in as a pointer from another literature community, or published here |
 | Additional analyses | Each approved analysis with its method, parameters and code, and the tables it produced |
 | Findings | One per pursued pattern or hypothesis, carrying the evidence trail of [Evidence and Provenance](#23-evidence-and-provenance) |

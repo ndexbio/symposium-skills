@@ -24,11 +24,11 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE`, `reference
 Running the rehearsal is the most complete way to run this skill: live, on a real scientific
 question. A headless agent session runs each mode on study MSV000082221 and its GNPS2 Everything
 Bagel task, and each stop it makes is answered, by a relay, as the skill's author answered it. The check
-scripts then compare everything the session published, its run state and its reports with the
-gold run. When the rehearsal passes (`REHEARSAL.md`, the verdict: G1 for validity, I6, I3 and I5
-for the final result), the skill has no regressions: its interpretation reaches the gold run's
-conclusions, within the tolerances `REHEARSAL.md` sets; the interim checks show where the steps
-before it departed.
+scripts then check what the session produced by its structure: each step finished, and its
+outputs and records (the record, its run state, its reports, the scan's tables and records) exist
+and are well formed, as the skill's own instructions define them. They never check a scientific
+value or conclusion. When the rehearsal passes (`REHEARSAL.md`, "The verdict": G1 for validity,
+and every other check of the planned steps), the skill ran whole.
 
 The skill under test is installed only in the QA folder, `~/dev/qa-metabolomics`, never
 machine-wide. Its deploy step creates the QA folder where it is missing and installs there a fresh
@@ -41,8 +41,8 @@ machine-wide, as every skill built on it expects.
 
 ### What you need
 
-- Claude Code (`claude`) 2.1.288 or later, the only agent the rehearsal supports. Every session, the relay
-  (`answer.py`) and the judge (`judge.py`) run as `claude -p`, and everything that reads a run
+- Claude Code (`claude`) 2.1.288 or later, the only agent the rehearsal supports. Every session and the relay
+  (`answer.py`) run as `claude -p`, and everything that reads a run
   reads Claude Code's headless event stream (`--output-format stream-json --verbose`): the
   watcher's hard stops and its idle check, which relies on the stream's background-command events
   (`background_tasks_changed`, `task_started`, `task_notification`), the integrity check and the
@@ -120,9 +120,9 @@ cents a stop.
 | `preflight` | checks what you need, above, including the Symposium skill's goal isolation levels (0.4.3 or later), and that `~/.symposium-metabolomics` holds only a rehearsal's files; takes the lock; finds the reserved communities, or founds them (admin `qa_gate`, the gate; member `qa_member`) where the server lacks them, and stops where the server and this machine disagree about one | — | — |
 | `deploy` | cleans the skill's run folders; empties the QA folder but for its `.venv/`; `make deploy-local` into it, its Python environment where it is missing, and the four inputs from `rehearsal/inputs/` into its `input/` | — | — |
 | `analyze` | a new goal `ibd_surgery_<name>` in `rh_metab_analyze`: the first prompt, then each stop relayed, until the closing `Report file:` line or the relay finds the session finished | about $7–11 | $22 |
-| `check_analyze` | stops the gates; syncs the library, fetches the files the analysis goal's graph cites, runs `extract_record.py` (with the session's events) and `compare.py --mode analyze`: A1–A6 | — | — |
+| `check_analyze` | stops the gates; syncs the library, fetches the files the analysis goal's graph cites, runs `extract_record.py` (with the session's events) and `compare.py --mode analyze`: A1, A2, A4–A7 | — | — |
 | `interpret` | interprets that analysis, a new goal `ibd_interpret_<name>` in `rh_metab_interpret` | about $10–13 | $26 |
-| `check_interpret` | fetches the files of the analysis's and the interpretation's graphs; `extract_record.py` over both runs, choosing the interpretation by its short name; `judge.py`, `compare.py --mode interpret`: I1–I6 | — | — |
+| `check_interpret` | fetches the files of the analysis's and the interpretation's graphs; `extract_record.py` over both runs, choosing the interpretation by its short name; `compare.py --mode interpret`, which runs the deployed skill's `check_scan.py` on the run folder's copy for I7: I1, I3–I5, I7 | — | — |
 | `query` | the query, on the analysis and the interpretation goals, read with `check_query.py --source <community>:<goal>` and the session's events: Q1 | about $1–2 | $4 |
 | `summary` | `integrity.py`: G1; then every check's result and the verdict | — | — |
 
@@ -145,10 +145,10 @@ communities, each run's goal short name, the report files, the run folders); the
 every `UNLISTED` answer.
 
 Last comes one line, `VERDICT:`, from `rehearsal/verdict.py`. The status is mechanical:
-`Rehearsal passed.` (exit 0) where no hard stop ended it, every step ran and every check passed;
-otherwise `Rehearsal FAILED.` (exit 1), followed by the root cause a separate agent, with no
-tools, sees in the checks and the steps, to fix first before the rehearsal is run again to
-re-verify. Ctrl-C exits 130.
+`Rehearsal passed.` (exit 0) where no hard stop ended it and every check of the planned steps
+passed; otherwise `Rehearsal FAILED: …` (exit 1), naming each check that did not pass and any
+hard stop. The checks above it carry each failure's evidence; a failure is traced to its root
+cause and fixed there, outside the rehearsal, and the rehearsal is run again. Ctrl-C exits 130.
 
 ### Where everything is kept
 
@@ -191,10 +191,10 @@ COMMUNITY=qa_metab_lib_x ./drive.sh analyze-x 1 runs/p01.md
 In `runs/<run>/`: `turnNN.jsonl` (the event stream), `turnNN.prompt.md`, `turnNN.reply.md`,
 `turnNN.watch` (the watcher's verdict, and `turnNN.abort` where a hard stop ended the session),
 `session-id`, `since` (the session's start, in UTC), `approved` once publishing is approved, and
-`rundir/`, the run folder's JSON files and report PDFs, copied after every turn.
+`rundir/`, the run folder's JSON files, report PDFs, and interpret's scan tables and records (`patterns.csv`, `pattern_members.csv`, `class_levels.csv`, `study_search.csv`), copied after every turn.
 
-The gold run's full output and the runs of this skill's verification are large and stay on the
-machine that made them; what a rehearsal reads from them is in `rehearsal/` as fixtures.
+The inputs every analysis rests on are in `rehearsal/inputs/` (the user's files) and named, with
+their digests, in `rehearsal/inputs.json`.
 
 ## The idle stop
 

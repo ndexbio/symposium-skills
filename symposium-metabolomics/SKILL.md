@@ -414,7 +414,7 @@ Every stop ends by saying what is needed from the user: the recommendations, and
   [reference/ANALYZE.md, "Stages"](reference/ANALYZE.md#stages) and [reference/REPORT.md](reference/REPORT.md).
 - **Interpret** → [reference/INTERPRET-MODE.md](reference/INTERPRET-MODE.md): what it gathers,
   what it may read, how it cites the analyses and the literature, its stops, and its steps through
-  [reference/INTERPRET.md, "Sections"](reference/INTERPRET.md#sections) and [reference/REPORT.md](reference/REPORT.md).
+  [reference/INTERPRET-MODE.md, "Carry out interpret"](reference/INTERPRET-MODE.md#carry-out-interpret).
 - **Query** → [reference/QUERY-MODE.md](reference/QUERY-MODE.md): find the data the question
   refers to, answer from it, and start nothing.
 

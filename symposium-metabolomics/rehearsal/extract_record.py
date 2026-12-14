@@ -6,7 +6,7 @@
                       [--approved <flag file> ...]
                       [--short-name <name>] [--interpretation-short-name <name>]
                       [--events <turnNN.jsonl> ...] [--events-interpret <turnNN.jsonl> ...]
-                      --out facts.json [--per-feature out.csv]
+                      --out facts.json
 
 `<record dir>` is a member's synced copy of a community's record: one JSON file per artifact.
 `--files` holds the files the record cites, fetched beforehand, each saved as
@@ -49,7 +49,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import extract_local as L  # noqa: E402  (the reducers are shared with the gold extractor)
+import extract_local as L  # noqa: E402  (the reducers shared with compare.py)
 
 csv.field_size_limit(sys.maxsize)
 HEX64 = re.compile(r"\b[0-9a-f]{64}\b")
@@ -358,85 +358,6 @@ def decision_block(procedure, section):
     return block
 
 
-# the accepted names of the per-feature results' columns, used to find the table and to read it:
-# RECORD.md names the primary ones; the others are names runs have used for the same statistic
-FC_COLS = (r"primary_log2_?fc", r"(baseline|base|b)_log2_?fc(_surg(ery)?_vs_none)?", r"log2_?fc")
-Q_COLS = (r"primary_q", r"(baseline|base|b)_q(_filtered)?(_family)?", r"q(_value)?", r"p_?adj", r"fdr")
-P_COLS = (r"primary_p", r"(baseline|base|b)_(raw_)?p(_raw)?", r"p(_raw|_value)?")
-IB_COLS = (r"interaction_beta", r"(mm_)?int(eraction)?_b(eta)?")
-IP_COLS = (r"interaction_p(_raw|_value)?", r"(mm_)?int(eraction)?_p(_raw)?")
-IQ_COLS = (r"interaction_q(_filtered)?", r"(mm_)?int(eraction)?_q(_filtered)?")
-
-
-def per_feature(table, out_csv):
-    if not table:
-        return None
-    # a table that also carries removed features marks the primary family: the features
-    # retained by the filters and those added back by the review; keep those
-    marks = [k for k in table[0] if k.strip().lower() in ("retained", "added_back", "in_primary_family", "primary_family")]
-    if marks and len(table) > 1:
-        kept = [r for r in table if any(str(r[k]).strip().lower() in ("true", "1", "yes", "y") for k in marks)]
-        table = kept or table
-    r0 = table[0]
-
-    def exact(*patterns):
-        """The first column whose whole name matches one of the patterns, in their order: a
-        table may carry the same statistic for several contrasts, and the primary one is the
-        one named plainly."""
-        for pat in patterns:
-            for k in r0:
-                if re.fullmatch(pat, k.strip().lower()):
-                    return k
-        return None
-
-    c_id = exact(r"row[ _]?id", r"feature[ _]?id", r"id") or L.col(r0, "row id", "feature") or next(iter(r0))
-    c_fc = exact(*FC_COLS) or L.col(r0, "baseline log2fc")
-    c_q = exact(*Q_COLS) or L.col(r0, "baseline q")
-    c_p = exact(*P_COLS) or L.col(r0, "baseline p")
-    c_ib = exact(*IB_COLS)
-    c_ip = exact(*IP_COLS)
-    c_iq = exact(*IQ_COLS)
-    keep = [(r[c_id], r.get(c_fc, ""), r.get(c_p, "") if c_p else "", r.get(c_q, "")) for r in table]
-    if out_csv:
-        with open(out_csv, "w", encoding="utf-8", newline="") as f:
-            w = csv.writer(f)
-            w.writerow(["row_id", "baseline_log2FC", "baseline_p_raw", "baseline_q"])
-            w.writerows(keep)
-
-    def lt(x, t):
-        try:
-            return float(x) < t
-        except ValueError:
-            return False
-
-    def val(x):
-        try:
-            return float(x)
-        except ValueError:
-            return 0.0
-
-    # the surgery x time interaction: its count at q < 0.05 sits on a step-up cliff, so the
-    # features with the smallest p-values are recorded for comparison, with their direction
-    inter = None
-    if c_ip and c_ib:
-        ranked = sorted((r for r in table if lt(r.get(c_ip, ""), 2)), key=lambda r: float(r[c_ip]))
-        inter = {
-            "columns_used": {"beta": c_ib, "p": c_ip, "q": c_iq},
-            "q_lt_0.05": sum(lt(r.get(c_iq, ""), 0.05) for r in table) if c_iq else None,
-            "top20": [{"row_id": str(r[c_id]).strip(), "p": float(r[c_ip]), "sign": 1 if val(r[c_ib]) > 0 else -1}
-                      for r in ranked[:20]],
-        }
-    found = bool(c_q and c_fc)  # without both columns the counts are not found, not zero
-    return {
-        "columns_used": {"id": c_id, "effect": c_fc, "p": c_p, "q": c_q},
-        "interaction": inter,
-        "features": len(keep),
-        "q_lt_0.05": sum(lt(k[3], 0.05) for k in keep) if found else None,
-        "higher_in_surgery_at_q05": sum(lt(k[3], 0.05) and val(k[1]) > 0 for k in keep) if found else None,
-        "lower_in_surgery_at_q05": sum(lt(k[3], 0.05) and val(k[1]) < 0 for k in keep) if found else None,
-    }
-
-
 def inputs(arts):
     out = []
     for o in arts:
@@ -459,7 +380,7 @@ def inputs(arts):
 
 
 PATTERN_COLUMNS = ("pattern_id", "theme", "title", "members", "lower", "higher", "mean_log2fc",
-                   "tier", "tag", "verdict", "meaning")
+                   "level", "self_contained_p", "competitive_p", "tier", "tag", "verdict", "meaning")
 EVIDENCE_STATES = ("PROPOSED", "SUPPORTED_STATISTICALLY", "UNTESTED", "CONTRADICTED")
 FINDING_FIELDS = ("evidence_state", "evidence_tier", "tag", "genre", "patterns")
 
@@ -697,7 +618,6 @@ def main():
     ap.add_argument("--analysis-goal", action="append", default=[],
                     help="an analyze goal: for analyze, the one compared; for interpret, read from analysis_sources when not given")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--per-feature")
     a = ap.parse_args()
     lib, analysis_goal = analysis_of(a.library, load_record(a.library, ""), a.short_name,
                                      a.analysis_goal[0] if a.analysis_goal else None)
@@ -744,24 +664,6 @@ def main():
     m = (by_topic(lib, "data_merges") or {}).get("artifact", {}).get("merge_map")  # published empty when none was applied
     mmap = list(csv.DictReader(io.StringIO(m))) if isinstance(m, str) else T(["merge"], prop="map")
     has_map = mmap is not None or any("merge" in words(o) and "map" in words(o) for o in lib)
-    # the primary per-feature results are the table, among those the record holds, that carries a
-    # plainly named baseline q column; of several, the one for the primary family (not the
-    # unfiltered table) and, after that, the largest
-    pf, best = file_table(P("data_statistics"), F, "results"), None
-    for o in ([] if pf else lib):
-        if o["artifact"].get("type") != "Data":
-            continue
-        for tab in file_tables(o, F) + embedded_tables(o):
-            if not tab:
-                continue
-            cols = [k.strip().lower() for k in tab[0]]
-            if not any(re.fullmatch(p, c) for p in Q_COLS[:2] for c in cols):
-                continue
-            # the abundance results carry an effect size; a detection table carries only p and q
-            has_fc = any(re.fullmatch(p, c) for p in FC_COLS[:2] for c in cols)
-            key = (has_fc, "unfiltered" not in words(o), len(tab))
-            if best is None or key > best:
-                pf, best = tab, key
     run_json = [str(pathlib.Path(d) / "run.json") for d in a.run_dir]
     c1, t1 = conclusion(lib, run_json[0] if run_json else None, a.closing[0] if a.closing else None,
                         a.approved[0] if a.approved else None)
@@ -773,7 +675,6 @@ def main():
         "normalization": norm,
         "feature_merge_candidates": len(prop_table(P("data_merges"), "candidates") or T(["merge"], prop="candidate") or T(["merge", "candidate"]) or []) or None,
         "feature_merge_map_rows": len(mmap or []) if has_map else None,
-        "per_feature": per_feature(pf, a.per_feature),
         "detection_rate_bins": keyed_first(prop_table(P("data_detection_rate"), "bins") or T(["detection"], prop="bins"), key="bin"),
         "detection_rate_cumulative": keyed_first(prop_table(P("data_detection_rate"), "cumulative") or T(["detection"], prop="cumulative"), key="bin"),
         "network_summary": keyed_first(prop_table(P("data_network_classes"), "summary") or T(["network"], prop="summary"), key="item"),

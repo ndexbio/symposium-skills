@@ -6,7 +6,7 @@
     { "topic": "claim_set",          "property": "*",    "class": "cited" },
     { "topic": "pointer_*",          "property": "*",    "class": "cited" },
     { "topic": "analysis_appraisal", "property": "*",    "class": "other" },
-    { "topic": "data_appraisal",     "property": "*",    "class": "cited" },
+    { "topic": "data_appraisal",     "property": "*",    "class": "table" },
     { "topic": "claim_*",            "property": "*",    "class": "other" },
     { "topic": "challenge_*",        "property": "*",    "class": "other" },
     { "topic": "defect_*",           "property": "*",    "class": "other" },

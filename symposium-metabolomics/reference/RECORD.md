@@ -160,13 +160,13 @@ for conjectures, `scout` for the report.
 | Artifact | Topic | Holds |
 |---|---|---|
 | ResearchGoal | `goal` | as above |
-| Pointer to a table of an analysis | `pointer_<library topic>` | the rows a finding or analysis turns on, reproduced exactly, as a property with a groundable `rows_csv` ("Pointers") |
+| Pointer to a table of an analysis | `pointer_<topic>`, the topic of the artifact whose table it copies; `pointer_<topic>_<table>` where the run copies more than one table of that artifact | the rows a finding or analysis turns on, reproduced exactly, as a property with a groundable `rows_csv` ("Pointers") |
 | Literature source | `source_<key>` | a ScientificPublication: the source, as the community's documents set out; its authors and identifier; a pointer where it comes from another community's cache ("Pointers") |
 | Data the run fetched | `data_<key>` | a Data artifact, as the community's documents set out |
-| Pattern scan | `analysis_pattern_scan`, output `data_pattern_scan` | the Phase 1 scan as an Analysis; its output Data holds the table `patterns`, columns `pattern_id`, `theme`, `title`, `members`, `lower`, `higher`, `mean_log2fc`, `tier`, `tag`, `verdict`, `meaning`, one row per pattern evaluated, and the file `pattern_members`, columns `pattern_id`, `row_id` |
+| Pattern scan | `analysis_pattern_scan`, output `data_pattern_scan` | the Phase 1 scan as an Analysis; its output Data holds the table `patterns`, columns `pattern_id`, `theme`, `title`, `members`, `lower`, `higher`, `mean_log2fc`, `level`, `self_contained_p`, `competitive_p`, `tier`, `tag`, `verdict`, `meaning`, one row per pattern evaluated, and the file `pattern_members`, columns `pattern_id`, `row_id` |
 | Additional analysis | `analysis_<key>`, output `data_<key>` | as for analyze |
 | Finding | `finding_<key>` | an Argument, as "A finding" sets out; its schematic as `schematic_figure_download` |
-| Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it, built with its summary file beside it: the conjecture in a few sentences, linked to the patterns it rests on |
+| Conjecture | `conjecture_<key>` | a NonGroundable, with what would confirm it and what would refute it, built with its summary file beside it: the conjecture in a few sentences, linked to the patterns it rests on by the scan's artifact, naming the pattern ids |
 | Report | `report` | a NonGroundable: the full report; the overview schematic as `overview_figure_download` |
 | Main report | `main_report` | a NonGroundable, published once the full report is accepted: the main report's text, in the structure [REPORT.md](REPORT.md), "Two Reports", gives it, its statements linked to the record as the full report's are, each key finding ending "full report, section <number>: <title>", naming its section in the full report in plain words, and the full report linked once as `@<report>` |
 
@@ -179,12 +179,12 @@ A finding carries one hypothesis of the run's hypothesis record ([INTERPRET.md, 
 | the hypothesis, with its scope | the primary Assertion's `claim` and `scope` |
 | its evidence state (PROPOSED, SUPPORTED_STATISTICALLY, UNTESTED, CONTRADICTED), evidence tier and tag | the properties `evidence_state`, `evidence_tier` and `tag` |
 | the patterns it draws on | the property `patterns`: their `pattern_id`s in `data_pattern_scan`, at least one; an assessment names each pattern it checks |
-| each piece of evidence, supporting or contradicting | a Ground citing the table, pointer or source that holds it, its rationale saying what it shows and which way |
+| each piece of evidence, supporting or contradicting | a Ground citing the pointer or source that holds it, its rationale saying what it shows and which way |
 | a literature source | a Ground citing the ScientificPublication, its rationale saying whether it supports or contradicts and whether full text or a summary was read |
 | each alternative explanation | an Assumption that it does not explain the pattern, its rationale saying how far the data rule it out |
 | remaining uncertainty | `rationale` |
 | next investigation | the property `next_investigation` |
-| additional analyses, with the user's approval and their result | the Grounds citing their outputs, and the property `additional_analyses`: their Analyses' addresses |
+| additional analyses, with the user's approval and their result | the Grounds citing pointers to their outputs, and the property `additional_analyses`: their Analyses' addresses |
 
 `evidence_state` is exactly one of the four; a result the data cannot settle, such as a time
 effect confounded with plate, is UNTESTED.
@@ -198,9 +198,9 @@ comparison too small to test, a check of whether named confounders explain a pat
 
 ## Pointers
 
-A pointer is a copy, in the run's own community and serving the run's goal, of content held in
-another community, with a link back: a table of an analysis in another community, a table an
-analysis in the same community holds as a file, or a source found in another community's
+A pointer is a copy, in the run's own community and serving the run's goal, of content a Ground
+needs, with a link back: a table of an analysis in another community, a table of an
+analysis in the same community, this run's own included, or a source found in another community's
 literature cache. A Ground cites the pointer's copy, because a Ground cites only its own record.
 A pointer adds three things to the artifact it is:
 

@@ -14,8 +14,7 @@ is dropped and its question is unlisted, answered with the session's own recomme
 keyed answer is held to its decision's words (canonical form); where words are left out the agent
 is asked once more, and what is still left out is reported as `drift`. It never sees the skill,
 the record or the QA folder. Prints one JSON object: {"done", "keys", "answer", "unlisted",
-"drift", "cost_usd"}; writes the answer to --out unless done. judge.py and verdict.py ask their
-agents through ask().
+"drift", "cost_usd"}; writes the answer to --out unless done.
 """
 
 import argparse

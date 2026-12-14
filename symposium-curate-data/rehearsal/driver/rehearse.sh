@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The whole rehearsal of symposium-curate-data, unattended, from its first step to its summary.
 #   rehearsal/driver/rehearse.sh                    run it: the mmr run
-#   rehearsal/driver/rehearse.sh --run bile|mmr     the one run named: mmr, the known-answer
-#                                                   control (the default); bile, the rehearsal
+#   rehearsal/driver/rehearse.sh --run bile|mmr     the one run named: mmr, the control
+#                                                   hypothesis (the default); bile, the rehearsal
 #                                                   hypothesis
 #   rehearsal/driver/rehearse.sh --help             this usage
 # Each invocation names itself r<MMDDHHMM> (UTC). Its run publishes into one reserved community
@@ -16,8 +16,8 @@
 # hung: IDLE_MINUTES (default 30) with no work and no background notice while not waiting on a
 # background shell command. Ctrl-C stops it too.
 # It ends with a summary: every check, PASS, FAIL or NOT REACHED; any hard stop; one verdict line,
-# PASS or FAIL; and, on FAIL, an agent's analysis of each failure, its root cause and one focused
-# fix. Exit 0 on PASS, 1 on FAIL, 130 on Ctrl-C.
+# mechanical: PASS, or FAIL naming each check of the planned run that did not pass, and any hard
+# stop. Every check is structural. Exit 0 on PASS, 1 on FAIL, 130 on Ctrl-C.
 #
 # MODEL and QA pass through to drive.sh. SYMPOSIUM names the Symposium command; SERVER_HANDLE the
 # server-level user (default qametabroot).
@@ -88,34 +88,20 @@ stop_sessions() {  # the sessions under test and the gates they started; a backg
 }
 stop_gates() { pkill -f "gate --watch.*$community/" 2>/dev/null; return 0; }  # the reserved community's gates
 
-analysis() {  # an agent's reading of the failures: root cause and one focused fix each
-  local out
-  out=$(cd "$skill_repo" && claude -p --model "$model" --output-format json --add-dir "$R" \
-    --setting-sources project --strict-mcp-config \
-    --allowedTools Read Grep Glob --permission-mode default 2>/dev/null <<EOF
-A rehearsal of the skill in this folder (SKILL.md, reference/) has ended ($1). Its summary is
-below; the run folders are in $R (each run's turnNN.prompt.md, turnNN.reply.md, turnNN.jsonl event
-stream, rundir/ working files) and its checks are explained in REHEARSAL.md.
+#: the verdict (REHEARSAL.md, "The verdict"): C10 for validity; every check of the planned run decides
+VALIDITY="C10"
+DECIDING="C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C12"
 
-For each check that did not pass, each check not reached, and any hard stop: find its root cause from the
-evidence (trace each fact to where the session got it before blaming the model; the answering
-relay, which writes the user's messages from rehearsal/driver/answers.md, is itself an agent and
-can be the cause), and give one focused fix, in one place. End with one line: "Recommendation:
-rerun the rehearsal after the fix." Be brief.
-
-$(cat "$R/summary")
-EOF
-)
-  python3 -c 'import json,sys; o=json.loads(sys.argv[1]); print(o.get("result") or ""); print(o.get("total_cost_usd") or 0, file=open(sys.argv[2],"w"))' \
-    "$out" "$R/analysis-cost" 2>/dev/null || echo "(the analysis agent gave no answer)"
+verdict_of() {  # the check files and any hard stop: the verdict line
+  local v
+  v=$(cat "$R"/checks/*.txt 2>/dev/null | python3 "$here/verdict_tiers.py" "$VALIDITY" "$DECIDING")
+  if [ -f "$R/hard-stop" ]; then
+    case $v in PASS) v="FAIL: hard stop: $(cat "$R/hard-stop")" ;; *) v="$v; hard stop: $(cat "$R/hard-stop")" ;; esac
+  fi
+  echo "$v"
 }
 
-#: the verdict's tiers (REHEARSAL.md, "The verdict"): validity, then the final result; every other
-#: check is interim, shown and listed, and never decides it
-VALIDITY="C10"
-FINAL="C11 C8"
-
-summary() {  # the checks, any hard stop, the verdict, and where anything did not pass the analysis
+summary() {  # the checks, any hard stop, and the verdict
   local verdict f
   : > "$R/summary"
   {
@@ -127,7 +113,7 @@ summary() {  # the checks, any hard stop, the verdict, and where anything did no
     for f in $RUN_OF; do
       [ -f "$R/checks/${f#*:}.txt" ] || { echo ""; echo "${f#*:}: NOT REACHED"; }
     done
-    verdict=$(cat "$R"/checks/*.txt 2>/dev/null | python3 "$here/verdict_tiers.py" "$VALIDITY" "$FINAL")
+    verdict=$(verdict_of)
     if [ -f "$R/hard-stop" ]; then echo ""; echo "HARD STOP: $(cat "$R/hard-stop")"; fi
     [ -f "$R/notes" ] && { echo ""; echo "Notes:"; sed 's/^/  /' "$R/notes"; }
     [ -f "$R/unlisted" ] && { echo ""; echo "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted"; }
@@ -136,11 +122,6 @@ summary() {  # the checks, any hard stop, the verdict, and where anything did no
     echo ""; echo "VERDICT: $verdict"
   } >> "$R/summary"
   say ""; cat "$R/summary" | tee -a "$R/log"
-  if [ "$verdict" != PASS ] || [ -f "$R/hard-stop" ]; then
-    case $verdict in PASS*) say ""; say "Interim analysis:" ;; *) say ""; say "Analysis:" ;; esac
-    analysis "$verdict" | tee -a "$R/log"
-    say ""; say "Analysis spend: \$$(cat "$R/analysis-cost" 2>/dev/null || echo 0), outside the ceiling"
-  fi
   case $verdict in FAIL*) return 1 ;; esac
   return 0
 }
@@ -217,13 +198,13 @@ drive_run() {  # run community short_name first_prompt
   done
 }
 
-checks() {  # run community hypothesis [known_answer]: the run's checks, once, at the step's end
-  local run=$1 comm=$2 hyp=$3 known=${4:-} d=$RUNS/$1 f
+checks() {  # run community hypothesis: the run's checks, once, at the step's end
+  local run=$1 comm=$2 hyp=$3 d=$RUNS/$1 f
   local ev=(); for f in "$d"/turn*.jsonl; do ev+=(--events "$f"); done
   [ -d "$records/$comm/$member" ] && { $sym sync --user-context "$comm/$member" > "$d/sync.log" 2>&1 \
     || echo "$run: the record sync failed ($d/sync.log); the checks read the copy as it stands" >> "$R/notes"; }
   python3 -I "$reh/check_run.py" "${ev[@]}" --run-dir "$d/rundir" --record "$(record "$comm")" --hypothesis "$hyp" \
-    --model "$model" ${known:+--known-answer "$known"} \
+    --model "$model" \
     $( [ -f "$d/approved-turn" ] && echo --approved-turn "$(cat "$d/approved-turn")" ) > "$R/checks/$run.txt" 2>&1
   if grep -q '^Traceback' "$R/checks/$run.txt" || ! grep -qE '^(PASS|FAIL|NOT REACHED)' "$R/checks/$run.txt"; then
     echo "FAIL         check_run.py did not complete (above)" >> "$R/checks/$run.txt"
@@ -295,7 +276,7 @@ step_deploy() {
 step_curate_ka() {
   drive_run "curate-ka-$name" "$ka" "$short_ka" "$here/ka-p01.md"
   stop_gates
-  checks "curate-ka-$name" "$ka" "$here/hypothesis-ka.txt" "$reh/known-answer.json"
+  checks "curate-ka-$name" "$ka" "$here/hypothesis-ka.txt"
 }
 
 step_curate_1() {
@@ -310,9 +291,9 @@ about() {  # what each step does, with its estimate
   case $1 in
     preflight) echo "check what the rehearsal needs" ;;
     deploy) echo "clean the skill's run folders; empty the QA folder $qa but for its .venv; install a fresh build there with make deploy-local" ;;
-    curate_ka) echo "the known-answer control, a new goal $short_ka in $ka, each stop answered, then its checks (about \$2–4)" ;;
+    curate_ka) echo "the control hypothesis, a new goal $short_ka in $ka, each stop answered, then its checks (about \$2–4)" ;;
     curate_1) echo "the rehearsal hypothesis, a new goal $short_1 in $c1, each stop answered, then its checks (about \$7–12)" ;;
-    summary) echo "every check, any hard stop, the verdict, and on FAIL the analysis" ;;
+    summary) echo "every check, any hard stop, and the verdict" ;;
   esac
 }
 

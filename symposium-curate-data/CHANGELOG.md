@@ -50,6 +50,17 @@ commands, its goal isolation levels, and `publishing start --size-classes` with
 
 ### Changed
 
+- **The rehearsal checks structure only** (REHEARSAL.md, "How a run is judged"): each planned
+  step finished, its outputs and records exist and are well formed, and the skill's own rules
+  hold; never which sources the corpus holds. C11 (the known answer) is removed, with
+  `rehearsal/known-answer.json` and `check_run.py --known-answer`; the MMR hypothesis stays, as
+  the control hypothesis, run for its structure.
+  C9 checks that each `sources` row is an origin or names its hop from an origin, and no longer
+  that at least one source came by the hop: the skill allows a corpus with none.
+- **The rehearsal's verdict is mechanical, with no interim tier and no analysis agent**: C10 for
+  validity, and every check of the planned run decides (C1 to C10 and C12); a row no check wrote
+  fails, and a hard stop fails the rehearsal and is named. A failure is traced to its root cause
+  outside the rehearsal.
 - **RECORD.md says what a run reads while it builds the record**: its input set, the composite
   graph `goal-chooser graph` gives for the goals the user chose at `curate_data.reuse`, where it reuses, and its own goal's
   artifacts in its run folder; of a record copy, only the files the graph names, never the

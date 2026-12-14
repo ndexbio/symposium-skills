@@ -3,8 +3,8 @@
 #   rehearsal/driver/rehearse.sh                      run it
 #   rehearsal/driver/rehearse.sh --library <community>/<goal>  run it on that corpus goal, without a corpus run
 #   rehearsal/driver/rehearse.sh --help               this usage
-# It rehearses the known-answer control: a corpus run with the curation skill, then the evaluation of
-# the control hypothesis against it. --library names an existing corpus goal of the curation skill,
+# It rehearses the control hypothesis, a settled subject run for its structure: a corpus run with the
+# curation skill, then the evaluation of the control hypothesis against it. --library names an existing corpus goal of the curation skill,
 # and its community, that the evaluation reads instead; the corpus run is then skipped.
 # Each invocation names itself r<MMDDHHMM> (UTC). It works in two reserved communities on the local
 # data server, founded by this script the first time and found after: rh_hyp_corpus, where the corpus
@@ -16,8 +16,8 @@
 # the step's own, or a turn hung: IDLE_MINUTES (default 30) with no work and no background notice
 # while not waiting on a background shell command. Ctrl-C stops it too.
 # It ends with a summary: every check, PASS, FAIL or NOT REACHED; any hard stop; one verdict line,
-# PASS or FAIL; and, on FAIL, an agent's analysis of each failure, its root cause and one focused
-# fix. Exit 0 on PASS, 1 on FAIL, 130 on Ctrl-C.
+# mechanical: PASS, or FAIL naming each check of the planned runs that did not pass, and any hard
+# stop. Every check is structural. Exit 0 on PASS, 1 on FAIL, 130 on Ctrl-C.
 #
 # MODEL and QA pass through to drive.sh. SYMPOSIUM names the Symposium command; SERVER_HANDLE the
 # server-level user (default qametabroot).
@@ -94,39 +94,24 @@ stop_sessions() {  # the sessions under test and the gates they started; a backg
 }
 stop_gates() { pkill -f "gate --watch.*($corpus_ka|$ev_ka)/" 2>/dev/null; return 0; }  # the reserved communities' gates
 
-analysis() {  # an agent's reading of the failures: root cause and one focused fix each
-  local out
-  out=$(cd "$skill_repo" && claude -p --model "$model" --output-format json --add-dir "$R" --add-dir "$corpus_repo" \
-    --setting-sources project --strict-mcp-config \
-    --allowedTools Read Grep Glob --permission-mode default 2>/dev/null <<EOF
-A rehearsal of the skill in this folder (SKILL.md, reference/) has ended ($1); its corpus runs
-use the curation skill in $corpus_repo. Its summary is below; the run folders are in $R (each run's
-turnNN.prompt.md, turnNN.reply.md, turnNN.jsonl event stream, rundir/ working files) and its checks
-are explained in REHEARSAL.md.
-
-For each check that did not pass, each check not reached, and any hard stop: find its root cause from the
-evidence (trace each fact to where the session got it before blaming the model; the answering
-relay, which writes the user's messages from rehearsal/driver/answers.md, is itself an agent and
-can be the cause), and give one focused fix, in one place. End with one line: "Recommendation:
-rerun the rehearsal after the fix." Be brief.
-
-$(cat "$R/summary")
-EOF
-)
-  python3 -c 'import json,sys; o=json.loads(sys.argv[1]); print(o.get("result") or ""); print(o.get("total_cost_usd") or 0, file=open(sys.argv[2],"w"))' \
-    "$out" "$R/analysis-cost" 2>/dev/null || echo "(the analysis agent gave no answer)"
-}
-
-#: the verdict's tiers (REHEARSAL.md, "The verdict"): validity, then the final result; every other
-#: check is interim, shown and listed, and never decides it
+#: the verdict (REHEARSAL.md, "The verdict"): E13 for validity; every check of each planned run
+#: decides: E1 of the corpus run, E2 to E13 and E16 of the evaluation
 VALIDITY="E13"
-FINAL="E15 E10 E12"
-
-verdict_of() {  # the check files: the verdict line, by tier
-  cat "$R"/checks/*.txt 2>/dev/null | python3 "$here/verdict_tiers.py" "$VALIDITY" "$FINAL"
+deciding() {
+  case " $RUN_OF " in *" corpus_ka:"*) printf 'E1 ' ;; esac
+  case " $RUN_OF " in *" eval_ka:"*) printf 'E2 E3 E4 E5 E6 E7 E8 E9 E10 E11 E12 E13 E16' ;; esac
 }
 
-summary() {  # the checks, any hard stop, the verdict, and where anything did not pass the analysis
+verdict_of() {  # the check files and any hard stop: the verdict line
+  local v
+  v=$(cat "$R"/checks/*.txt 2>/dev/null | python3 "$here/verdict_tiers.py" "$VALIDITY" "$(deciding)")
+  if [ -f "$R/hard-stop" ]; then
+    case $v in PASS) v="FAIL: hard stop: $(cat "$R/hard-stop")" ;; *) v="$v; hard stop: $(cat "$R/hard-stop")" ;; esac
+  fi
+  echo "$v"
+}
+
+summary() {  # the checks, any hard stop, and the verdict
   local verdict f
   : > "$R/summary"
   {
@@ -149,11 +134,6 @@ summary() {  # the checks, any hard stop, the verdict, and where anything did no
     echo ""; echo "VERDICT: $verdict"
   } >> "$R/summary"
   say ""; cat "$R/summary" | tee -a "$R/log"
-  if [ "$verdict" != PASS ] || [ -f "$R/hard-stop" ]; then
-    case $verdict in PASS*) say ""; say "Interim analysis:" ;; *) say ""; say "Analysis:" ;; esac
-    analysis "$verdict" | tee -a "$R/log"
-    say ""; say "Analysis spend: \$$(cat "$R/analysis-cost" 2>/dev/null || echo 0), outside the ceiling"
-  fi
   case $verdict in FAIL*) return 1 ;; esac
   return 0
 }
@@ -287,8 +267,8 @@ corpus_run() {  # run community first-prompt
   [ -n "$corpus_goal" ] || echo "$run: no corpus goal in its publishing.json; the evaluation has none to read" >> "$R/notes"
 }
 
-eval_run() {  # run kind eval-community corpus-community first-prompt-template hypothesis [known-answer]
-  local run=$1 kind=$2 e=$3 c=$4 hyp=$6 known=${7:-} d=$RUNS/$1
+eval_run() {  # run kind eval-community corpus-community first-prompt-template hypothesis
+  local run=$1 kind=$2 e=$3 c=$4 hyp=$6 d=$RUNS/$1
   [ -n "$corpus_goal" ] || { echo "$run: not run, for want of a corpus goal" >> "$R/notes"; return 0; }
   sed "s|<CORPUS>|$c|g; s|<CORPUS_GOAL>|$corpus_goal|g; s|<EVAL>|$e|g; s|<SHORT>|$short_eval|g" "$5" > "$R/prompt-$run.md"
   drive_run "$run" "$kind" "$R/prompt-$run.md" "$(context_for "$kind" "$e" "$c" "$corpus_goal")" "$e" \
@@ -299,7 +279,7 @@ eval_run() {  # run kind eval-community corpus-community first-prompt-template h
   python3 -I "$reh/check_run.py" $(events "$run") --run-dir "$d/rundir" --record "$records/$e/lead/record" \
     --hypothesis "$hyp" --model "$model" --keys "$d/keys" \
     $( [ -f "$d/approved-turn" ] && echo --approved-turn "$(cat "$d/approved-turn")" ) \
-    ${known:+--known-answer "$known"} > "$R/checks/$run.txt" 2>&1
+    > "$R/checks/$run.txt" 2>&1
   checked "$run"
 }
 
@@ -359,7 +339,7 @@ step_deploy() {
 }
 
 step_corpus_ka() { corpus_run "corpus-ka-$name" "$corpus_ka" "$here/corpus-ka-p01.md"; }
-step_eval_ka() { eval_run "eval-ka-$name" eval "$ev_ka" "$corpus_ka" "$here/eval-ka-p01.md" "$here/hypothesis-ka.txt" "$reh/known-answer.json"; }
+step_eval_ka() { eval_run "eval-ka-$name" eval "$ev_ka" "$corpus_ka" "$here/eval-ka-p01.md" "$here/hypothesis-ka.txt"; }
 step_summary() { end; }
 
 about() {  # what each step does, with its estimate
@@ -367,8 +347,8 @@ about() {  # what each step does, with its estimate
     preflight) echo "check what the rehearsal needs" ;;
     deploy) echo "clean both skills' run folders; empty the QA folder $qa but for its .venv; install fresh builds of both there with make deploy-local" ;;
     corpus_ka) echo "the control's corpus, a new goal $short_corpus in $corpus_ka (about \$2–4)" ;;
-    eval_ka) echo "evaluate the control hypothesis, a new goal $short_eval in $ev_ka, with the known answer (about \$3–5)" ;;
-    summary) echo "every check, any hard stop, the verdict, and on FAIL the analysis" ;;
+    eval_ka) echo "evaluate the control hypothesis, a new goal $short_eval in $ev_ka (about \$3–5)" ;;
+    summary) echo "every check, any hard stop, and the verdict" ;;
   esac
 }
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The rehearsal's verdict line, by tier, from its check output on stdin.
+"""The rehearsal's verdict line, mechanical, from its check output on stdin.
 
-    cat checks/*.txt | verdict_tiers.py "<validity ids>" "<final-result ids>"
+    cat checks/*.txt | verdict_tiers.py "<validity ids>" "<deciding ids>"
 
-REHEARSAL.md, "The verdict": a validity check that fails makes the final result not valid; else
-the rehearsal passes where each final-result check passes, and a final-result row no check wrote
-is NOT FOUND. Every other check is interim: listed where it did not pass, never deciding. Prints
-"PASS" or "FAIL: ...", with the interim checks not passing after a "; ".
+REHEARSAL.md, "The verdict": a validity check that fails makes the result not valid. Otherwise
+every deciding check (each check of each run the rehearsal planned) must pass: a FAIL, a NOT
+REACHED, or a row no check wrote (its run not reached, a hard stop) fails the rehearsal. Every
+check is structural. Prints "PASS", or "FAIL: ..." naming each check that did not pass.
 """
 
 import re
@@ -14,22 +14,21 @@ import sys
 
 
 def main():
-    validity, final = sys.argv[1].split(), sys.argv[2].split()
+    validity, deciding = sys.argv[1].split(), sys.argv[2].split()
     got = {}
     for m in re.finditer(r"^(PASS|FAIL|NOT REACHED|NOT FOUND)\s+([A-Z]\d+)\b", sys.stdin.read(), re.M):
         r = "NOT FOUND" if m.group(1) == "NOT REACHED" else m.group(1)
         got[m.group(2)] = "FAIL" if "FAIL" in (r, got.get(m.group(2))) else r
     invalid = [i for i in validity if got.get(i) == "FAIL"]
-    fin = {i: got.get(i, "NOT FOUND") for i in final}
-    interim = sorted(i for i, r in got.items() if r != "PASS" and i not in validity + final)
+    bad = [f"{i} {got.get(i, 'NOT FOUND')}" for i in deciding if i not in invalid and got.get(i) != "PASS"]
     if invalid:
-        line = "FAIL: final result not valid (" + ", ".join(invalid) + " failed)"
-    elif all(r == "PASS" for r in fin.values()):
-        line = "PASS"
+        line = "FAIL: result not valid (" + ", ".join(invalid) + " failed)"
+        if bad:
+            line += "; also not passing: " + ", ".join(bad)
+    elif bad:
+        line = "FAIL: " + ", ".join(bad)
     else:
-        line = "FAIL: final result (" + ", ".join(f"{i} {r}" for i, r in fin.items() if r != "PASS") + ")"
-    if interim:
-        line += "; interim checks not passing: " + ", ".join(interim)
+        line = "PASS"
     print(line)
     return 0
 

@@ -23,10 +23,10 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE` and `refere
 
 Running the rehearsal is the most complete way to run this skill: live, on two real scientific
 questions. A headless agent session builds each corpus with the curation skill, then evaluates the
-hypothesis against it; the known-answer control evaluates a hypothesis the literature settles.
+hypothesis against it; the control hypothesis is one the literature settles, run for its structure.
 Each stop is answered, by a relay, as `answers.md` sets out. Every run goes to its end; when its
-step ends, `check_run.py` judges what it produced at the skill's milestones, and the summary gives
-one verdict.
+step ends, `check_run.py` checks what it produced at the skill's milestones, by its structure,
+never its science, and the summary gives one verdict.
 
 The skills under test are installed only in the QA folder, `~/dev/qa-evaluate-hypothesis`, never
 machine-wide. Its deploy step creates the QA folder where it is missing and installs there fresh
@@ -71,7 +71,7 @@ symposium-evaluate-hypothesis/rehearsal/driver/rehearse.sh
 ```
 
 It needs nothing more (`--help` prints its usage): it runs unattended from its first step to its
-summary. It rehearses the known-answer control: a corpus run, then the evaluation against it.
+summary. It rehearses the control hypothesis: a corpus run, then the evaluation against it.
 `--library <community>/<goal>` names an existing corpus goal of the curation skill whose graph
 holds a source, in a community joined on this machine as `qa_member`: the corpus run is then
 skipped, and the evaluation reads that goal; preflight checks it. Each run of it:
@@ -159,8 +159,8 @@ session finishes or the relay finds it done. It costs a few cents a stop.
 | `preflight` | checks what you need, above, including the Symposium skill's goal isolation levels (0.4.3 or later); takes the lock; finds the reserved communities, or founds them where the server lacks them, and stops where the server and this machine disagree about one | — |
 | `deploy` | cleans both skills' run folders; empties the QA folder but for its `.venv/`; `make deploy-local` of each into it | — |
 | `corpus_ka` | the control's corpus, `corpus-ka-p01.md`, a new goal `mmr_corpus_<name>` in `rh_hyp_corpus`; the gates stopped; `check_run.py --corpus-run --run-dir`; skipped with `--library` | about $2–4 |
-| `eval_ka` | `eval-ka-p01.md`: the control's evaluation, a new goal `mmr_eval_<name>` in `rh_hyp_eval`; the gates stopped; `check_run.py --known-answer --keys` | about $3–5 |
-| `summary` | every check, any hard stop, the verdict by tier, and where anything did not pass the analysis | — |
+| `eval_ka` | `eval-ka-p01.md`: the control's evaluation, a new goal `mmr_eval_<name>` in `rh_hyp_eval`; the gates stopped; `check_run.py --keys` | about $3–5 |
+| `summary` | every check, any hard stop, and the verdict | — |
 
 A run's step ends when the relay says the run is done, when the session has replied to an answer
 that tells it to stop, when an evaluation's `run.json` is
@@ -171,14 +171,12 @@ made, once; a failing check is recorded and the rehearsal goes on to the next st
 
 Every run's checks, each `PASS`, `FAIL` or `NOT REACHED`, with the evidence under each failure; a
 run whose step was never reached is `NOT REACHED` whole. Then any hard stop, the notes, every
-`UNLISTED` answer, any RELAY DRIFT, the spend against the ceiling, and one line, `VERDICT:`, by
-tier (REHEARSAL.md, "The verdict"; `verdict_tiers.py`): `FAIL: final result not valid` where E13
-fails; else `PASS` where E15, E10 and E12 each pass, `FAIL: final result (...)` where any did not;
-with the interim checks not passing listed after it. Where anything did not pass, or a hard stop
-fired, a headless agent reads the summary and the run folders and gives, for each, its root cause
-and one focused fix, then the recommendation to rerun the rehearsal after the fix ("Interim
-analysis" where the verdict is PASS); its spend is shown, outside the ceiling. The exit code is 0
-on PASS, 1 on FAIL, 130 on Ctrl-C.
+`UNLISTED` answer, any RELAY DRIFT, the spend against the ceiling, and one line, `VERDICT:`,
+mechanical (REHEARSAL.md, "The verdict"; `verdict_tiers.py`): `FAIL: result not valid` where E13
+fails; else `PASS` where every check of each planned run passes (E1 for `corpus_ka`, E2 to E13
+and E16 for `eval_ka`), and `FAIL: ...` naming each that did not, and any hard stop. The checks
+above it carry the evidence; a failure is traced to its root cause outside the rehearsal. The
+exit code is 0 on PASS, 1 on FAIL, 130 on Ctrl-C.
 
 ### Where everything is kept
 
@@ -235,8 +233,7 @@ A run's checks, by hand:
 ```sh
 python3 rehearsal/check_run.py --events runs/<run>/turn01.jsonl [--events …] \
   --run-dir runs/<run>/rundir --record ~/.symposium/member/<eval community>/lead/record \
-  --hypothesis rehearsal/driver/hypothesis-ka.txt --approved-turn $(cat runs/<run>/approved-turn) \
-  [--known-answer rehearsal/known-answer.json]
+  --hypothesis rehearsal/driver/hypothesis-ka.txt --approved-turn $(cat runs/<run>/approved-turn)
 ```
 
 Sync the member's copy of the record first (`/symposium sync --user-context <community>/lead`).

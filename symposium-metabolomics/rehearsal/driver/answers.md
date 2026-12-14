@@ -89,7 +89,7 @@ and marks the question `UNLISTED`; the rehearsal's summary lists each one. The a
 | I3 | Main report length; null results in it | 8 to 12 pages; no null results in the main report |
 | I4 | Feature scope | Limit to features with MS/MS |
 | I5 | Adjusted or unadjusted first | Lead with unadjusted; check adjusted for anything highlighted |
-| I6 | Areas to leave out of the scan | None |
+| I6 | Whether any area of the data (a class, a family or a kind of pattern) is left out of the emerging-pattern scan, the intake question | None |
 | I6b | Whether a paper found is this study's own publication | PMC8047854 (Inflamm Bowel Dis 2021, doi 10.1093/ibd/izaa262) is this cohort's published study: cite it as the study's own publication, from its open full text. There is no PDF to upload |
 | I7 | Which patterns to pursue | Bile acids and their anatomy patterns, urobilinoids, the lipid patterns (lauroylcarnitine, N-acyl amides and the related lipid sets), and the **features-detected-per-sample pattern**. Not the PEG pattern, even if recommended |
 | I8 | Plate-adjusted over-time model | Run it |

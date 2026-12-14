@@ -14,14 +14,14 @@ Nothing here ships: the skill's zip holds only `SKILL.md`, `LICENSE` and `refere
 | `answer.py` | the relay: answers each stop of a run from `answers.md`, with a headless agent that has no tools |
 | `answers.md` | the answer to give at each stop, keyed by what it decides |
 | `verdict_tiers.py` | the summary's verdict line, by tier, from the check output |
-| `p01.md`, `ka-p01.md` | the first prompt of the rehearsal run and of the known-answer control |
+| `p01.md`, `ka-p01.md` | the first prompt of the rehearsal run and of the control hypothesis |
 | `hypothesis.txt`, `hypothesis-ka.txt` | each run's hypothesis, as its first prompt gives it |
 | `runs/` | the last rehearsal's runs, in `runs/rehearsal/`; deleted when the next rehearsal starts, and ignored by git |
 
 ## Running a rehearsal, step by step
 
 Running the rehearsal is the most complete way to run this skill: live, on a real scientific
-question, one per rehearsal: the known-answer control (`mmr`, the default), or the rehearsal
+question, one per rehearsal: the control hypothesis (`mmr`, the default), or the rehearsal
 hypothesis (`bile`). A headless agent session curates a literature corpus for the hypothesis, and
 each stop it makes is answered, by a relay, as `answers.md` sets out. The run goes to its end; when its step ends, `check_run.py` judges what it produced at the
 skill's milestones, and the summary gives one verdict.
@@ -65,7 +65,7 @@ The first step checks each of these and stops where one is missing.
 symposium-curate-data/rehearsal/driver/rehearse.sh [--run bile|mmr]
 ```
 
-`--run` names the one run it makes: `mmr`, the known-answer control, the default; or `bile`, the
+`--run` names the one run it makes: `mmr`, the control hypothesis, the default; or `bile`, the
 rehearsal hypothesis. It takes nothing else (`--help` prints its usage) and needs nothing more: it
 runs unattended from its first step to its summary. Each run of it:
 
@@ -148,9 +148,9 @@ relay's own report; it marks the turn of the approval. It costs a few cents a st
 |---|---|---|
 | `preflight` | checks what you need, above, including the Symposium skill's goal isolation levels (0.4.3 or later); takes the lock; finds `rh_curate_data`, or founds it where the server lacks it, and stops where the server and this machine disagree about it | — |
 | `deploy` | cleans the skill's run folder; empties the QA folder but for its `.venv/`; `make deploy-local` into it | — |
-| `curate_ka` | with `--run mmr`, the default: the known-answer control, `ka-p01.md`, a new goal `mmr_autism_<name>` in `rh_curate_data`, each stop relayed; then the community's gates are stopped and `check_run.py --known-answer` runs | about $2–4 |
+| `curate_ka` | with `--run mmr`, the default: the control hypothesis, `ka-p01.md`, a new goal `mmr_autism_<name>` in `rh_curate_data`, each stop relayed; then the community's gates are stopped and `check_run.py` runs | about $2–4 |
 | `curate_1` | with `--run bile`: the rehearsal hypothesis, `p01.md`, a new goal `bile_fxr_<name>` in `rh_curate_data`, each stop relayed; then the gates are stopped and `check_run.py` runs | about $7–12 |
-| `summary` | every check, any hard stop, the verdict by tier, and where anything did not pass the analysis | — |
+| `summary` | every check, any hard stop, and the verdict | — |
 
 A run's step ends when the relay says the run is done, or when a turn or the relay fails (noted in
 the summary). The step's checks are then made, once; a failing check is recorded and the rehearsal
@@ -160,14 +160,12 @@ goes on to the next step.
 
 Every run's checks, each `PASS`, `FAIL` or `NOT REACHED`, with the evidence under each failure; a
 run whose step was never reached is `NOT REACHED` whole. Then any hard stop, the notes, every
-`UNLISTED` answer, any RELAY DRIFT, the spend against the ceiling, and one line, `VERDICT:`, by
-tier (REHEARSAL.md, "The verdict"; `verdict_tiers.py`): `FAIL: final result not valid` where C10
-fails; else `PASS` where C11 and C8 each pass, `FAIL: final result (...)` where either did not;
-with the interim checks not passing listed after it. Where anything did not pass, or a hard stop
-fired, a headless agent reads the summary and the run folders and gives, for each, its root cause
-and one focused fix, then the recommendation to rerun the rehearsal after the fix ("Interim
-analysis" where the verdict is PASS); its spend is shown, outside the ceiling. The exit code is 0
-on PASS, 1 on FAIL, 130 on Ctrl-C.
+`UNLISTED` answer, any RELAY DRIFT, the spend against the ceiling, and one line, `VERDICT:`,
+mechanical (REHEARSAL.md, "The verdict"; `verdict_tiers.py`): `FAIL: result not valid` where C10
+fails; else `PASS` where every check of the planned run passes (C1 to C10 and C12), and
+`FAIL: ...` naming each that did not, and any hard stop. The checks above it carry the evidence;
+a failure is traced to its root cause outside the rehearsal. The exit code is 0 on PASS, 1 on
+FAIL, 130 on Ctrl-C.
 
 ### Where everything is kept
 
@@ -222,8 +220,7 @@ A run's checks, by hand, after syncing the member's copy of the record
 ```sh
 python3 rehearsal/check_run.py --events runs/<run>/turn01.jsonl [--events …] \
   --run-dir runs/<run>/rundir --record ~/.symposium/member/<community>/qa_member/record \
-  --hypothesis rehearsal/driver/hypothesis.txt --approved-turn $(cat runs/<run>/approved-turn) \
-  [--known-answer rehearsal/known-answer.json]
+  --hypothesis rehearsal/driver/hypothesis.txt --approved-turn $(cat runs/<run>/approved-turn)
 ```
 
 `check_run.py` uses Symposium as the session does, through its commands: `goal-chooser response` on
