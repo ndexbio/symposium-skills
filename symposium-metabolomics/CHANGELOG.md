@@ -62,6 +62,21 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
 
 ### Changed
 
+- **Every artifact is found by the goal it serves and its exact topic**, read by `scripts/names.py`
+  as RECORD.md, "Names", sets it out, under the short name of the goal its `serves_goals` names:
+  `check_stages.py`, `closing.py` and the rehearsal never take a topic for another whose name
+  contains it (`data_pattern_scan` for `pointer_data_pattern_scan`, `report` for
+  `source_<key>_case_report`), nor one goal's artifact for another's, whatever their short names
+  share. The run's goal and short name are read from its `publishing.json`.
+- **A reused import or stage is published as a link-back copy under its own topic**
+  (ANALYZE-MODE.md, "Reuse"), in the library or from another community alike: `input_<key>`,
+  `analysis_<stage>` and `data_<stage>`, serving the run's goal, word for word, linking back to the
+  source. An analysis's graph therefore holds every stage it rests on, and an interpretation reads
+  a reused stage, its tables and its procedure, as any other; a large copied table moves to a file
+  as any `data_*` table. `check_stages.py` checks every stage and input, copies included; its
+  `--reused` is gone. The rehearsal's `--reuse <community>/<goal>` runs the whole rehearsal with
+  analyze reusing that analysis; its checks add A6's reuse form and A8, that each reused import
+  and stage is a link-back copy of its source, word for word.
 - **Batch is read from the run-order file's plate or batch columns**, by their distinct values,
   never from a sheet or file name, and the batch definition is confirmed with the design before
   any statistics (ANALYZE.md, "Determine experimental structure", "Inputs").

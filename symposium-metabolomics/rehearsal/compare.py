@@ -136,18 +136,21 @@ def analyze_checks(t, R, a):
     c = t.check("analyze", "A5", "Conclusion: the report, its file and the closing message")
     conclusion(t, c, r)
 
-    c = t.check("analyze", "A6", "Isolation: reuse declined, so at Bounded Publish the run cites only its own goal")
-    # SKILL.md fixes `reuse` as exactly the string none, communities or goals; any other value is the
-    # spec's violation, and a missing one is not found
-    reuse = r.get("reuse")
-    t.cond(c, "run.json's `reuse` is none", isinstance(reuse, str) and L.canon(reuse) == "none", "none", reuse)
-    cs = r.get("captured_sites")
-    t.cond(c, "`analyze.reuse` was never captured", cs is not None and "analyze.reuse" not in cs,
-           "not captured", cs)
-    gs = r.get("graph_call_sites")
-    t.cond(c, "no `goal-chooser graph` ran: the run has no read call site", gs == [], [], gs)
-    t.cond(c, "every artifact of the run cites only the run's own goal's artifacts",
-           r.get("isolation_violations") == [], [], r.get("isolation_violations"))
+    if r.get("reuse_goal"):
+        reuse_checks(t, r)
+    else:
+        c = t.check("analyze", "A6", "Isolation: reuse declined, so at Bounded Publish the run cites only its own goal")
+        # SKILL.md fixes `reuse` as exactly the string none, communities or goals; any other value is the
+        # spec's violation, and a missing one is not found
+        reuse = r.get("reuse")
+        t.cond(c, "run.json's `reuse` is none", isinstance(reuse, str) and L.canon(reuse) == "none", "none", reuse)
+        cs = r.get("captured_sites")
+        t.cond(c, "`analyze.reuse` was never captured", cs is not None and "analyze.reuse" not in cs,
+               "not captured", cs)
+        gs = r.get("graph_call_sites")
+        t.cond(c, "no `goal-chooser graph` ran: the run has no read call site", gs == [], [], gs)
+        t.cond(c, "every artifact of the run cites only the run's own goal's artifacts",
+               r.get("isolation_violations") == [], [], r.get("isolation_violations"))
 
     c = t.check("analyze", "A7", "Files: no two artifacts cite the same stored file")
     shared = r.get("shared_files")
@@ -157,6 +160,36 @@ def analyze_checks(t, R, a):
     big = r.get("over_embed_review")
     t.note("analyze", "Size: no published artifact over EMBED_REVIEW (50 KB); a note, not a stop",
            "none", "none" if big == [] else big if big else "not measured")
+
+
+def reuse_checks(t, r):
+    """With --reuse: A6 in its reuse form, and A8 (ANALYZE-MODE.md, "Reuse")."""
+    c = t.check("analyze", "A6", "Isolation: reuse of the chosen analysis; the run cites only its own goal")
+    reuse = r.get("reuse")
+    t.cond(c, "run.json's `reuse` is goals", isinstance(reuse, str) and L.canon(reuse) == "goals", "goals", reuse)
+    cs = r.get("captured_sites")
+    t.cond(c, "`analyze.reuse` was captured", cs is not None and "analyze.reuse" in cs, "captured", cs)
+    gs = r.get("graph_call_sites")
+    t.cond(c, "`goal-chooser graph` ran for `analyze.reuse`", gs is not None and "analyze.reuse" in gs,
+           "analyze.reuse", gs)
+    t.cond(c, "every artifact of the run cites only the run's own goal's artifacts: a copy links back, citing nothing",
+           r.get("isolation_violations") == [], [], r.get("isolation_violations"))
+
+    c = t.check("analyze", "A8", "Reuse: each reused import and stage is a link-back copy under its own topic")
+    copies = r.get("reuse_copies")
+    stages = [x for x in copies or [] if (x.get("topic") or "").startswith("data_")]
+    t.cond(c, "at least one stage of the reused analysis is copied", bool(stages), ">= 1 data_<stage> copy",
+           None if copies is None else len(stages))
+    wrong = [x["copy"] for x in copies or [] if x.get("topic") is None or x.get("topic") != x.get("source_topic")]
+    t.cond(c, "each copy has its source's topic", not wrong, [], None if copies is None else wrong)
+    unnamed = [x["copy"] for x in copies or [] if not x.get("names_source")]
+    t.cond(c, "each copy's import_method names its source", not unnamed, [], None if copies is None else unnamed)
+    differ = {x["copy"]: x["differs"] for x in copies or [] if x.get("differs")}
+    t.cond(c, "each copy holds its source's tables and files word for word", not differ, {},
+           None if copies is None else differ)
+    orphan = [x["copy"] for x in copies or [] if x.get("type") == "Data" and not x.get("produced_by_copy")]
+    t.cond(c, "each copied Data is produced_by the run's copy of its Analysis", not orphan, [],
+           None if copies is None else orphan)
 
 
 def interpret_checks(t, R, a):

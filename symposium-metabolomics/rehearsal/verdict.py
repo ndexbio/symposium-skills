@@ -31,6 +31,8 @@ CHECKS_OF = {
     "check_query": ("Q1",),
     "summary": ("G1",),
 }
+#: with --reuse, check_analyze also writes A8, the reuse by link-back copy
+REUSE_CHECKS = ("A8",)
 
 
 def results(checks):
@@ -50,12 +52,14 @@ def main(argv=None):
     ap.add_argument("--checks", required=True)
     ap.add_argument("--steps", required=True, help="the planned steps, separated by spaces")
     ap.add_argument("--hard-stop", default="")
+    ap.add_argument("--reuse", action="store_true", help="the rehearsal ran with --reuse: A8 is expected")
     a = ap.parse_args(argv)
     path = pathlib.Path(a.checks)
     got = results(path.read_text(encoding="utf-8") if path.is_file() else "")
     expected = []
     for step in a.steps.split():
-        expected += [i for i in CHECKS_OF.get(step, ()) if i not in expected]
+        planned = CHECKS_OF.get(step, ()) + (REUSE_CHECKS if a.reuse and step == "check_analyze" else ())
+        expected += [i for i in planned if i not in expected]
     invalid = [i for i in VALIDITY if got.get(i) == "FAIL"]
     bad = [f"{i} {got.get(i, 'NOT FOUND')}" for i in expected if i not in VALIDITY and got.get(i) != "PASS"]
     bad += [f"{i} NOT FOUND" for i in VALIDITY if i in expected and i not in got]

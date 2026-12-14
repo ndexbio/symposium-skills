@@ -55,15 +55,21 @@ RUN_JSON = {"mode": "analyze", "task": {"id": "a95", "host": "gnps2.org"},
             "question": "Does surgery change stool chemistry?", "reuse": "none"}
 
 
-def run_check(arts, reused=(), run_json=RUN_JSON):
+#: the run's publishing state: the goal short name every artifact's name holds
+PUBLISHING = {"goal_short_name_default": "study"}
+
+
+def run_check(arts, run_json=RUN_JSON, publishing=PUBLISHING):
     with tempfile.TemporaryDirectory() as tmp:
         run = pathlib.Path(tmp)
         (run / "artifacts").mkdir()
+        if publishing is not None:
+            (run / "publishing.json").write_text(json.dumps(publishing))
         if run_json is not None:
             (run / "run.json").write_text(json.dumps(run_json))
         for a in arts.values():
             (run / "artifacts" / f"{a['artifact']['name']}.json").write_text(json.dumps(a))
-        args = [str(run)] + (["--reused", *reused] if reused else [])
+        args = [str(run)]
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = check_stages.main(args)
@@ -111,13 +117,6 @@ def case_a_procedure_must_cite_a_real_section():
     ok = (code == 1 and "analysis_statistics: its procedure names no section" in out
           and 'analysis_sensitivity: its procedure names a section ANALYZE.md does not have: "Sensitivity analyses"' in out)
     return ok, out
-
-
-def case_a_reused_stage_is_not_looked_for():
-    arts = artifacts()
-    del arts["analysis_merges"], arts["data_merges"]
-    code, out = run_check(arts, reused=["merges"])
-    return code == 0, out
 
 
 def case_a_missing_import_is_named():
@@ -174,22 +173,6 @@ def case_blocks_are_gathered_across_the_analyses():
     return code == 0 and out.strip() == "complete", out
 
 
-def case_a_block_a_reused_analysis_holds_is_not_named():
-    arts = artifacts()
-    first = arts[f"analysis_{next(iter(STAGES))}"]["artifact"]
-    first["procedure"] = first["procedure"].replace("normalization:\n", "normalization_notes\n")
-    del arts["analysis_merges"], arts["data_merges"]
-    code, out = run_check(arts, reused=["merges"])
-    return code == 0, out
-
-
-def case_a_reused_input_is_not_looked_for():
-    arts = artifacts()
-    del arts["input_msms_spectra"]
-    code, out = run_check(arts, reused=["input_msms_spectra"])
-    return code == 0, out
-
-
 def case_the_always_imported_inputs_are_read_from_record_md():
     return IMPORTS == ["feature_table", "msms_spectra", "task_parameters"], IMPORTS
 
@@ -205,9 +188,7 @@ CASES = [
     ("a missing stage is named", case_a_missing_stage_is_named),
     ("a missing table and a missing file are named", case_a_missing_table_and_file_are_named),
     ("each procedure cites a section ANALYZE.md has", case_a_procedure_must_cite_a_real_section),
-    ("a reused stage is not looked for", case_a_reused_stage_is_not_looked_for),
     ("a missing always-imported input is named", case_a_missing_import_is_named),
-    ("a reused input is not looked for", case_a_reused_input_is_not_looked_for),
     ("the always-imported inputs are read from RECORD.md", case_the_always_imported_inputs_are_read_from_record_md),
     ("the stage table is read from RECORD.md, follow-ups left out", case_the_stage_table_is_read_from_record_md),
     ("the decision-record blocks are read from ANALYZE.md", case_the_blocks_are_read_from_analyze_md),
@@ -215,7 +196,6 @@ CASES = [
     ("a missing key of a block is named", case_a_missing_key_is_named),
     ("a block in a code fence, or in another case or spelling, is read", case_a_block_in_a_fence_or_another_spelling_is_read),
     ("the blocks are gathered across the run's Analyses", case_blocks_are_gathered_across_the_analyses),
-    ("where a stage is reused, a block no Analysis holds is not named", case_a_block_a_reused_analysis_holds_is_not_named),
 ]
 
 
@@ -272,7 +252,56 @@ def case_the_group_by_batch_table_is_not_required_without_batch():
     return code == 0 and out.strip() == "complete", out
 
 
+def case_a_pointer_to_a_stage_table_is_not_the_stage():
+    """A pointer, `pointer_data_<stage>`, published after the stage's own `data_<stage>`, is not
+    taken for it: the stage's tables are read from its own output."""
+    arts = artifacts()
+    stage = next(iter(STAGES))
+    arts["pointer"] = {"artifact": {"name": f"qa_member_importer_study_pointer_data_{stage}_v2", "type": "Data",
+                                    "rows": "col\n1\n"},
+                       "objects": [{"name": "rows_csv", "type": "Content"}]}
+    code, out = run_check(arts)
+    return code == 0 and out.strip() == "complete", out
+
+
+def case_link_back_copies_of_reused_stages_are_checked_as_any_other():
+    """A reused import and stage are the run's link-back copies, under their own topics, each with
+    an `import_method` and a link-back `download`: the analysis is complete. Without a copy, the
+    stage is missing, as any other."""
+    back = {"name": "download", "type": "Content", "groundable": False,
+            "location": "http://127.0.0.1:8790/v1/communities/lib/artifacts/qa_member_analyst_earlier_data_merges_v1"}
+    arts = artifacts()
+    for key in ("input_msms_spectra", "analysis_merges", "data_merges"):
+        arts[key]["artifact"]["import_method"] = "copied from lib, the earlier analysis's artifact of this topic"
+        arts[key].setdefault("objects", []).append(dict(back))
+    whole = run_check(arts)
+    del arts["analysis_merges"], arts["data_merges"]
+    code, out = run_check(arts)
+    return (whole == (0, "complete\n") and code == 1 and "analysis_merges: the stage's Analysis" in out
+            and "data_merges: the stage's output" in out), (whole, out)
+
+
+def case_a_missing_goal_short_name_is_named():
+    code, out = run_check(artifacts(), publishing={})
+    return code == 1 and "publishing.json: no goal_short_name_default" in out, out
+
+
+def case_another_goals_artifacts_are_not_the_runs():
+    """An artifact of another goal (short name `survey`) is not taken for the run's own."""
+    arts = artifacts()
+    stage = next(iter(STAGES))
+    data = arts.pop(f"data_{stage}")
+    data["artifact"]["name"] = f"qa_member_analyst_survey_data_{stage}_v1"
+    arts["other"] = data
+    code, out = run_check(arts)
+    return code == 1 and f"data_{stage}: the stage's output" in out, out
+
+
 CASES += [
+    ("a pointer to a stage's table is not taken for the stage's output", case_a_pointer_to_a_stage_table_is_not_the_stage),
+    ("link-back copies of reused stages are checked as any other", case_link_back_copies_of_reused_stages_are_checked_as_any_other),
+    ("a missing goal short name is named", case_a_missing_goal_short_name_is_named),
+    ("another goal's artifact is not taken for the run's", case_another_goals_artifacts_are_not_the_runs),
     ("the group-by-batch table is required where run order and batch exist",
      case_the_group_by_batch_table_is_required_where_batch_exists),
     ("the group-by-batch table is not required without run order or batch",

@@ -42,7 +42,7 @@ and marks the question `UNLISTED`; the rehearsal's summary lists each one. The a
 | The goal short name | {{short_name}} |
 | A similar run exists | a new run, under the goal short name {{short_name}} |
 | The short name is taken | never expected; take the goal short name {{short_name}} |
-| Reuse existing data? | No. Reuse was declined, so there is no reuse table |
+| Reuse existing data? | {{reuse}} |
 | The question as it leaves this machine | Yes, publish the question as written |
 
 ## Analysis (Part 1)

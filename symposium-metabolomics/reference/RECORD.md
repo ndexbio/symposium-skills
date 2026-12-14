@@ -49,6 +49,11 @@ routes "See what correct and refused artifacts look like" to them).
 - `_v<N>`: `_v1`, then a correction as `_v2` that supersedes it. A run supersedes only artifacts
   it published itself.
 
+An artifact's topic is the whole of its name after the first `_<short name>_` and before
+`_v<N>`. [scripts/names.py](../scripts/names.py) reads a name's topic this way; the skill's scripts
+and its rehearsal find every artifact by it, so a topic is never taken for another whose name
+contains it.
+
 Within an artifact, a table held in a property is reached through a Content named
 `<property>_csv`; a file through a Content named `<name>_download`; a figure through
 `<name>_figure_download`; the code an Analysis ran through `code_download`, the scripts that
@@ -101,7 +106,7 @@ report.
 One Data artifact per input the analysis used, topic `input_<key>`. An input held at gnps2.org
 cites its location there; a file the user supplied, which has no location of its own, is stored
 with the community as "Names" sets out, and cited from the import's `download` Content. Those marked *always* are
-imported by every analysis, unless the approved reuse table reuses them:
+imported by every analysis; a reused import is its link-back copy ([ANALYZE-MODE.md](ANALYZE-MODE.md), "Reuse"):
 
 | Key | Input |
 |---|---|
@@ -119,7 +124,7 @@ imported by every analysis, unless the approved reuse table reuses them:
 One Analysis per stage, topic `analysis_<stage>`, its `procedure` stating the stage's block of
 [ANALYZE.md, "What Each Stage Records"](ANALYZE.md#14-what-each-stage-records) and naming the section it carried out, as
 `ANALYZE.md, "<heading>"`. Its outputs follow, each a Data artifact `produced_by` it. A stage the
-reuse table reuses is not published again; the run's later Analyses cite its outputs.
+reuse table reuses is published as a link-back copy, under the same topics ([ANALYZE-MODE.md](ANALYZE-MODE.md), "Reuse").
 
 | Stage | Output topic | Tables (properties; files) |
 |---|---|---|
@@ -198,11 +203,14 @@ comparison too small to test, a check of whether named confounders explain a pat
 
 ## Pointers
 
-A pointer is a copy, in the run's own community and serving the run's goal, of content a Ground
-needs, with a link back: a table of an analysis in another community, a table of an
-analysis in the same community, this run's own included, or a source found in another community's
-literature cache. A Ground cites the pointer's copy, because a Ground cites only its own record.
-A pointer adds three things to the artifact it is:
+A copy is published in the run's own community, serving the run's goal, with a link back. It is
+one of two kinds: a **pointer**, `pointer_<topic>`, the copy of content a Ground needs; or analyze's
+**link-back copy** of a reused import or stage, under that import's or stage's own topic
+([ANALYZE-MODE.md](ANALYZE-MODE.md), "Reuse"), which holds the whole of it. A pointer copies a
+table of an analysis in another community, a table of an analysis in the same community, this
+run's own included, or a source found in another community's literature cache. A Ground cites the
+pointer's copy, because a Ground cites only its own record. Each copy adds three things to the
+artifact it is; a link-back copy's content is the whole of its source:
 
 1. **The content a finding needs, copied word for word** — the rows, or the passages — by script,
    and compared with the source before submitting. A pointer copies a table's rows or a source's
@@ -210,8 +218,10 @@ A pointer adds three things to the artifact it is:
    links it to.
 2. **A link back:** a `download` Content, not groundable, whose `location` is the source artifact
    at its data-server location, `<server>/v1/communities/<community>/artifacts/<artifact name>`,
-   with how a reader with read access to that community fetches it; or, for a table in the same
-   community, that artifact named in `inputs`.
+   with how a reader with read access to that community fetches it; or, for a pointer to a table in
+   the same community, that artifact named in `inputs`. A link-back copy of a reused import or
+   stage always links back by that `download` Content: its own `inputs` and `produced_by` name the
+   run's copies.
 3. **An `import_method`** naming the source artifact — its community and name — and what was
    taken.
 

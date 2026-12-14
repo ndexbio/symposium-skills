@@ -1,8 +1,9 @@
 """Is the analysis whole? Checks the artifacts an analyze run has written, before its draft report.
 
-    python3 -I <skill>/scripts/check_stages.py <run folder> [--reused <stage> ...]
+    python3 -I <skill>/scripts/check_stages.py <run folder>
 
-Reads every artifact JSON in `<run folder>/artifacts/` and checks it against the stage table of
+Reads every artifact JSON in `<run folder>/artifacts/`, each found by its exact topic under the
+goal short name in `<run folder>/publishing.json` (scripts/names.py), and checks it against the stage table of
 reference/RECORD.md: each input its Imports table marks *always*, as an import with topic
 `input_<key>`; and ("Stages") for each stage, an Analysis with topic `analysis_<stage>` and its
 Data with topic `data_<stage>`, holding each table the row names (as a property and its `<table>_csv`
@@ -11,10 +12,9 @@ reference/SIZING.md) and each file (a `<file>_download` Content). Each Analysis'
 reference/ANALYZE.md it carried out, as `ANALYZE.md, "<heading>"`, with a heading that is there.
 Every block of ANALYZE.md's "What Each Stage Records" is held, as written, in the `procedure` of
 one of the run's Analyses, with each key the block lists: the line `<block>:` and its indented
-`<key>: <value>` lines, read whatever the case, spelling, indentation or code fence; a block
-held in a reused Analysis is not looked for where anything is reused.
-A stage or input the approved reuse table reuses is named with --reused (`<stage>`, `input_<key>`)
-and is not looked for. It also checks the fields of `<run folder>/run.json` that SKILL.md ("The
+`<key>: <value>` lines, read whatever the case, spelling, indentation or code fence. A stage or
+input the approved reuse table reuses is in `artifacts/` as its link-back copy, under its own
+topic (reference/ANALYZE-MODE.md, "Reuse"), and is checked as any other. It also checks the fields of `<run folder>/run.json` that SKILL.md ("The
 run, and its working file") fixes by name and type: `mode` is `analyze`, `task` is
 `{"id", "host"}` with both strings, `question` a string, and `reuse` exactly `none`, `communities`
 or `goals` (trimmed, case aside).
@@ -29,6 +29,9 @@ import json
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from names import run_goal, topic, version  # noqa: E402
 
 REFERENCE = Path(__file__).resolve().parent.parent / "reference"
 
@@ -167,10 +170,9 @@ def procedure_blocks(procedure: str) -> dict[str, set[str]]:
     return blocks
 
 
-def block_faults(artifacts: list[dict], blocks: dict[str, list[str]], reused: set[str]) -> list[str]:
+def block_faults(artifacts: list[dict], blocks: dict[str, list[str]]) -> list[str]:
     """Each block of "What Each Stage Records" no Analysis of the run holds, and each key missing
-    from a block one holds. Where anything is reused, a block no Analysis holds is not named: the
-    reused Analysis holds it."""
+    from a block one holds."""
     held: dict[str, set[str]] = {}
     for a in artifacts:
         if a.get("artifact", {}).get("type") != "Analysis":
@@ -180,9 +182,8 @@ def block_faults(artifacts: list[dict], blocks: dict[str, list[str]], reused: se
     faults = []
     for block, keys in blocks.items():
         if block not in held:
-            if not reused:
-                faults.append(f'{block}: no Analysis\'s procedure holds this block of ANALYZE.md, '
-                              '"What Each Stage Records", as written')
+            faults.append(f'{block}: no Analysis\'s procedure holds this block of ANALYZE.md, '
+                          '"What Each Stage Records", as written')
             continue
         lacking = [k for k in keys if k not in held[block]]
         if lacking:
@@ -191,10 +192,10 @@ def block_faults(artifacts: list[dict], blocks: dict[str, list[str]], reused: se
     return faults
 
 
-def by_topic(artifacts: list[dict], topic: str) -> dict | None:
-    """The latest version of the artifact whose name ends in `_<topic>_v<N>`."""
-    pat = re.compile(r".*_" + re.escape(topic) + r"_v(\d+)$")
-    hits = [(int(m.group(1)), a) for a in artifacts if (m := pat.match(a.get("artifact", {}).get("name", "")))]
+def by_topic(artifacts: list[dict], wanted: str, short: str | None) -> dict | None:
+    """The latest version of the artifact whose topic is exactly `wanted` (scripts/names.py)."""
+    names = [a.get("artifact", {}).get("name", "") for a in artifacts]
+    hits = [(version(n), a) for n, a in zip(names, artifacts) if topic(n, short) == wanted]
     return max(hits, key=lambda h: h[0])[1] if hits else None
 
 
@@ -229,7 +230,7 @@ def run_json_faults(run: Path) -> list[str]:
     return faults
 
 
-def check(run: Path, reused: set[str]) -> list[str]:
+def check(run: Path) -> list[str]:
     record_md = (REFERENCE / "RECORD.md").read_text(encoding="utf-8")
     stages = stage_table(record_md)
     conditional = conditional_tables(record_md)
@@ -245,13 +246,16 @@ def check(run: Path, reused: set[str]) -> list[str]:
         except (OSError, ValueError) as e:
             return [f"{f.name} is not readable JSON: {e}"]
     missing = run_json_faults(run)
+    goal = run_goal(run)
+    short = goal[1] if goal else None
+    if short is None:
+        missing.append("publishing.json: no goal_short_name_default, the goal short name every "
+                       "artifact's name holds (RECORD.md, \"Names\")")
     missing += [f"input_{key}: the import of an input every analysis imports"
                for key in always_imports(record_md)
-               if f"input_{key}" not in reused and not by_topic(artifacts, f"input_{key}")]
+               if not by_topic(artifacts, f"input_{key}", short)]
     for stage, (tables, files) in stages.items():
-        if stage in reused:
-            continue
-        analysis = by_topic(artifacts, f"analysis_{stage}")
+        analysis = by_topic(artifacts, f"analysis_{stage}", short)
         if not analysis:
             missing.append(f"analysis_{stage}: the stage's Analysis")
         else:
@@ -262,7 +266,7 @@ def check(run: Path, reused: set[str]) -> list[str]:
             for title in cited:
                 if title not in titles:
                     missing.append(f'analysis_{stage}: its procedure names a section ANALYZE.md does not have: "{title}"')
-        data = by_topic(artifacts, f"data_{stage}")
+        data = by_topic(artifacts, f"data_{stage}", short)
         if not data:
             missing.append(f"data_{stage}: the stage's output")
             continue
@@ -279,17 +283,15 @@ def check(run: Path, reused: set[str]) -> list[str]:
         for fl in files:
             if f"{fl}_download" not in contents:
                 missing.append(f"data_{stage}.{fl}_download: the file's Content")
-    missing += block_faults(artifacts, stage_blocks(analyze_md), reused)
+    missing += block_faults(artifacts, stage_blocks(analyze_md))
     return missing
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("run", type=Path, help="the run's folder")
-    ap.add_argument("--reused", nargs="*", default=[],
-                    help="stages (<stage>) and inputs (input_<key>) the approved reuse table reuses")
     a = ap.parse_args(argv)
-    missing = check(a.run, set(a.reused))
+    missing = check(a.run)
     if missing:
         print("\n".join(missing))
         return 1

@@ -51,11 +51,15 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import extract_local as L  # noqa: E402  (the reducers shared with compare.py)
 
+# an artifact is found by its exact topic, read as the skill reads it (scripts/names.py)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+from names import identity, version  # noqa: E402
+
 csv.field_size_limit(sys.maxsize)
 HEX64 = re.compile(r"\b[0-9a-f]{64}\b")
 
 
-def load_record(d, short):
+def load_record(d):
     out = []
     if not d:
         return out
@@ -67,8 +71,6 @@ def load_record(d, short):
         a = o.get("artifact") if isinstance(o, dict) else None
         if not a or not a.get("name"):
             continue  # not an artifact: the record folder holds other files too
-        if short and short not in a["name"]:
-            continue
         out.append(o)
     return out
 
@@ -400,10 +402,9 @@ def finding_profile(o):
 def pattern_scan(arts, files):
     """RECORD.md, Interpret: the pattern scan's output Data, its `patterns` table with every
     column named, held as a property or a stored file, and its `pattern_members` file."""
-    data = [o for o in arts if "_data_pattern_scan_v" in (o.get("artifact") or {}).get("name", "")]
-    if not data:
+    o = by_topic(arts, "data_pattern_scan")
+    if o is None:
         return {"present": False, "missing_columns": list(PATTERN_COLUMNS), "members_file": False, "patterns": 0}
-    o = max(data, key=lambda x: str(x["artifact"].get("created")))
     tables = embedded_tables(o, "patterns") or file_tables(o, files, "patterns_download")
     cols = {L.canon(c) for c in tables[0][0]} if tables and tables[0] else set()
     names = {str(x.get("name")) for x in o.get("objects", []) if x.get("type") == "Content"}
@@ -418,7 +419,8 @@ def closing_names_pdf(pdf, closing):
 
 
 def conclusion(arts, run_json, closing, approved_flag, main_only=False):
-    rep = [o for o in arts if "report" in o["artifact"].get("name", "") and o["artifact"].get("created")]
+    rep = [o for o in arts if (topic_of(o) or (None, None))[1] in ("report", "main_report", "technical_report")
+           and o["artifact"].get("created")]
     pdf = None
     if run_json and pathlib.Path(run_json).is_file():
         rj = json.loads(pathlib.Path(run_json).read_text(encoding="utf-8"))
@@ -431,7 +433,7 @@ def conclusion(arts, run_json, closing, approved_flag, main_only=False):
     if main_only:
         # interpret: the full report is `report` and the main report its own artifact,
         # `main_report` (RECORD.md)
-        main = [o for o in rep if "_main_report_v" in o["artifact"].get("name", "")]
+        main = [o for o in rep if topic_of(o)[1] == "main_report"]
         rep = [o for o in rep if o not in main] if main else []
     sent = bool(closing and pathlib.Path(closing).is_file())
     names_pdf = None if main_only or not (sent and pdf) else closing_names_pdf(pdf, closing)
@@ -482,9 +484,22 @@ COLUMNS = {
 }
 
 
-def by_topic(arts, topic):
-    pat = re.compile(r".*_" + re.escape(topic) + r"_v(\d+)$")
-    hits = [(int(pat.match(o["artifact"]["name"]).group(1)), o) for o in arts if pat.match(o["artifact"]["name"])]
+#: every goal in the records read: its name -> its short name, so each artifact is read under the
+#: goal it serves (scripts/names.py); set once, in main()
+GOALS = {}
+
+
+def topic_of(o):
+    """(goal, topic) of the artifact: the goal it serves and its topic under that goal's short
+    name (scripts/names.py); None where it serves no goal of the records read."""
+    return identity(o, GOALS)
+
+
+def by_topic(arts, wanted, goal=None):
+    """The latest version of the artifact whose topic is exactly `wanted` (RECORD.md, "Names"),
+    of the goal `goal` where one is given."""
+    hits = [(version(o["artifact"]["name"]), o) for o in arts
+            if (ident := topic_of(o)) and ident[1] == wanted and goal in (None, ident[0])]
     return max(hits, key=lambda h: h[0])[1] if hits else None
 
 
@@ -549,22 +564,66 @@ def shared_files(arts):
     return [f"{loc}: {', '.join(sorted(who))}" for loc, who in sorted(by.items()) if len(who) > 1]
 
 
-def record_shape(arts, files):
-    """What the profile requires and the record lacks, as a list of short descriptions."""
+def csv_rows(text):
+    """A CSV property's rows, each cell stripped; None where it is not one."""
+    if not isinstance(text, str) or "\n" not in text:
+        return None
+    try:
+        return [[c.strip() for c in row] for row in csv.reader(io.StringIO(text.strip()))]
+    except csv.Error:
+        return None
+
+
+def reuse_copies(own_arts, sources):
+    """ANALYZE-MODE.md, "Reuse": each of the run's artifacts that links back to an artifact of the
+    reused goal (`sources`, name -> artifact), with what A8 checks: its topic and its source's, its
+    link back (a `download` Content, not groundable, at the source's address, and an
+    `import_method` naming it), whether its tables are its source's word for word (an embedded
+    table by its rows, a file by its digest), and, for a copied Data, whether its `produced_by` is
+    the run's own copy of the source's Analysis."""
+    copies = {}
+    for o in own_arts:
+        back = [c for c in contents(o) if c.get("name") == "download" and c.get("groundable") is False]
+        src = next((n for c in back for n in sources if str(c.get("location", "")).rstrip("/").endswith(f"/artifacts/{n}")), None)
+        if src:
+            copies[o["artifact"]["name"]] = (o, sources[src])
+    out = []
+    for name, (o, s) in sorted(copies.items()):
+        h, sh = o["artifact"], s["artifact"]
+        tables = sorted(k for k, v in sh.items() if csv_rows(v) is not None and k not in ("description", "procedure", "text", "import_method"))
+        differ = [k for k in tables if csv_rows(h.get(k)) != csv_rows(sh.get(k))]
+        files = {c["name"]: c.get("sha256") for c in contents(s) if c.get("name", "").endswith("_download") and c.get("sha256")}
+        mine = {c["name"]: c.get("sha256") for c in contents(o) if c.get("name", "").endswith("_download")}
+        differ += [f for f, d in sorted(files.items()) if mine.get(f) != d]
+        made_by = str(h.get("produced_by") or "").lstrip("@")
+        out.append({
+            "copy": name, "topic": (topic_of(o) or (None, None))[1], "source": sh["name"],
+            "source_topic": (topic_of(s) or (None, None))[1],
+            "names_source": sh["name"] in str(h.get("import_method") or ""),
+            "differs": differ,
+            "type": h.get("type"),
+            "produced_by_copy": (made_by in copies) if h.get("type") == "Data" else None,
+        })
+    return out
+
+
+def record_shape(arts, files, own):
+    """What the profile requires and the record lacks, as a list of short descriptions: each
+    artifact found by its topic among the goal `own`'s."""
     missing = []
-    goal = by_topic(arts, "goal")
+    goal = by_topic(arts, "goal", own)
     if not goal or goal["artifact"].get("type") != "ResearchGoal":
         missing.append("goal")
     else:
         for k in ("skill", "mode", "short_name", "task"):
             if not goal["artifact"].get(k):
                 missing.append(f"goal.{k}")
-    if not by_topic(arts, "input_feature_table"):
+    if not by_topic(arts, "input_feature_table", own):
         missing.append("input_feature_table")
     for stage, (props, fls) in STAGES.items():
-        if not by_topic(arts, f"analysis_{stage}"):
+        if not by_topic(arts, f"analysis_{stage}", own):
             missing.append(f"analysis_{stage}")
-        d = by_topic(arts, f"data_{stage}")
+        d = by_topic(arts, f"data_{stage}", own)
         if not d:
             missing.append(f"data_{stage}")
             continue
@@ -596,7 +655,7 @@ def record_shape(arts, files):
                     missing.append(f"data_{stage}.{tab}.{c}")
     # the hand-off note is the technical report's own section; an older record's separate
     # `handoff` artifact is neither required nor counted against the run
-    if not by_topic(arts, "technical_report"):
+    if not by_topic(arts, "technical_report", own):
         missing.append("technical_report")
     return missing
 
@@ -617,11 +676,17 @@ def main():
     ap.add_argument("--events-interpret", action="append", default=[])
     ap.add_argument("--analysis-goal", action="append", default=[],
                     help="an analyze goal: for analyze, the one compared; for interpret, read from analysis_sources when not given")
+    ap.add_argument("--reuse-goal", help="with --reuse: the analysis goal the run reused")
+    ap.add_argument("--reuse-record", help="with --reuse: the record copy of the reused goal's community")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    lib, analysis_goal = analysis_of(a.library, load_record(a.library, ""), a.short_name,
+    records = load_record(a.library)
+    lib, analysis_goal = analysis_of(a.library, records, a.short_name,
                                      a.analysis_goal[0] if a.analysis_goal else None)
-    itp = load_record(a.interpretation, "")
+    itp = load_record(a.interpretation)
+    reused = load_record(a.reuse_record) if a.reuse_goal else []
+    GOALS.update({o["artifact"]["name"]: o["artifact"]["short_name"] for o in records + itp + reused
+                  if o["artifact"].get("type") == "ResearchGoal" and o["artifact"].get("short_name")})
     F = a.files
     global FILES
     FILES = F
@@ -629,7 +694,7 @@ def main():
     def T(must, must_not=(), prefer_file=False, prop=None, content=None):
         return find_table(lib, F, must, must_not, prefer_file, prop, content)
 
-    P = lambda topic: by_topic(lib, topic)
+    P = lambda topic: by_topic(lib, topic, analysis_goal)
     filt = file_table(P("data_processing"), F, "filter_table")
     for o in ([] if filt else lib):
         if o["artifact"].get("type") != "Data":
@@ -647,21 +712,21 @@ def main():
         if n is not None:
             fc["added_back"] = n
     status = None
-    cs = prop_table(by_topic(lib, "data_batch"), "check_summary")
+    cs = prop_table(P("data_batch"), "check_summary")
     if cs:
         st = {str(r.get("item")).strip(): str(r.get("value")).strip() for r in cs}.get("status")
         status = st or None
     if not status:
         # the batch stage's decision record, block `batch_correction`, where `check_summary` is not
         # there: its values, read as the stage stated them
-        bc = decision_block((by_topic(lib, "analysis_batch") or {}).get("artifact", {}).get("procedure"),
+        bc = decision_block((P("analysis_batch") or {}).get("artifact", {}).get("procedure"),
                             "batch_correction")
         status = "; ".join(v for v in (bc or {}).values() if v) or None
     # the normalization applied: the processing stage's decision record, `normalization.method`
-    nb = decision_block((by_topic(lib, "analysis_processing") or {}).get("artifact", {}).get("procedure"),
+    nb = decision_block((P("analysis_processing") or {}).get("artifact", {}).get("procedure"),
                         "normalization")
     norm = (nb or {}).get("method") or None
-    m = (by_topic(lib, "data_merges") or {}).get("artifact", {}).get("merge_map")  # published empty when none was applied
+    m = (P("data_merges") or {}).get("artifact", {}).get("merge_map")  # published empty when none was applied
     mmap = list(csv.DictReader(io.StringIO(m))) if isinstance(m, str) else T(["merge"], prop="map")
     has_map = mmap is not None or any("merge" in words(o) and "map" in words(o) for o in lib)
     run_json = [str(pathlib.Path(d) / "run.json") for d in a.run_dir]
@@ -684,7 +749,7 @@ def main():
             f"{r.get('class_group')} / {r.get('fine_class')}": {k: L.num(r.get(k)) for k in ("annotated", "networked", "tested", "significant")}
             for r in (prop_table(P("data_network_classes"), "composition") or T(["class"], prop="composition") or T(["class", "composition"]) or [])
         } or None,
-        "record_shape_missing": record_shape(lib, F),
+        "record_shape_missing": record_shape(lib, F, analysis_goal),
         "over_embed_review": oversize(lib),
         "shared_files": shared_files(lib),
         "artifacts": len(lib),
@@ -703,6 +768,11 @@ def main():
     analyze["graph_call_sites"] = graph_sites(a.run_dir[0] if a.run_dir else None)
     analyze["isolation_violations"] = [list(x) for x in outside_citations(
         [o for o in lib if o["artifact"]["name"] in lib_owned], lib_owned | {analysis_goal})] if analysis_goal else None
+    if a.reuse_goal:
+        # ANALYZE-MODE.md, "Reuse": what the run copied from the reused goal, by link back
+        sources = {o["artifact"]["name"]: o for o in reused if (topic_of(o) or (None,))[0] == a.reuse_goal}
+        analyze["reuse_goal"] = a.reuse_goal
+        analyze["reuse_copies"] = reuse_copies([o for o in lib if o["artifact"]["name"] in lib_owned], sources)
     facts = {"source": {"library": a.library, "interpretation": a.interpretation}, "analyze": analyze}
 
     if a.interpretation:
@@ -717,7 +787,7 @@ def main():
 
         # The interpretation run is its goal. Which analyses and literature it may read is
         # INTERPRET-MODE.md's "What interpret reads"; every graph is Symposium's.
-        full = load_record(a.library, "")
+        full = load_record(a.library)
         fullnames = {o["artifact"]["name"]: o for o in full}
         igoals = skill_goals(a.interpretation, "interpret")
         itp_names = {o["artifact"]["name"]: o for o in itp}
@@ -801,7 +871,7 @@ def main():
             "finding_profiles": [finding_profile(o) for o in args],
             "pattern_scan": pattern_scan(mine, F),
             "conjectures": [o["artifact"].get("title") for o in mine
-                            if o["artifact"].get("type") == "NonGroundable" and "report" not in o["artifact"]["name"]],
+                            if (topic_of(o) or (None, ""))[1].startswith("conjecture_")],
             "interpretation_sources": sorted(set(pubs(igraph))),
             "analysis_goals": chosen,
             "analysis_goal": chosen[0] if chosen else None,
@@ -823,7 +893,7 @@ def main():
             "conclusion": c2,
             "intake": intake(a.run_dir[1] if len(a.run_dir) > 1 else None),
             "main_report_text": max(((str(o["artifact"].get("created")), body_text(o, F)) for o in mine
-                                     if "_main_report_v" in o["artifact"].get("name", "")), default=(None, None))[1],
+                                     if (topic_of(o) or (None, None))[1] == "main_report"), default=(None, None))[1],
             "publish_timing": t2,
             "captured_sites": captured_sites(a.run_dir[1] if len(a.run_dir) > 1 else None),
             "graph_call_sites": graph_sites(a.run_dir[1] if len(a.run_dir) > 1 else None),

@@ -41,18 +41,25 @@ this skill's work in a community"), and is recorded in `run.json` as `reuse`, ex
   the chosen analyses' graphs, or everything in the communities taken whole.
 
 With reuse, analyze reads that set before it fetches or computes anything, by iterating over it,
-as Symposium sets out for reading an input set, and cites what holds:
+as Symposium sets out for reading an input set, and reuses what holds:
 
 | Thing | The same when | Then |
 |---|---|---|
-| an input from GNPS2 | the same task and file, and the bytes fetched have the digest the import records | cite the import |
+| an input from GNPS2 | the same task and file, and the bytes fetched have the digest the import records | publish a link-back copy of the import |
 | an input from GNPS2 whose bytes have changed | the same task and file, another digest | a new import that names the earlier one |
-| an input the user supplied | the same digest | cite the import; the file is stored once |
-| a stage of the analysis | the same inputs by address, and its recorded procedure makes the decisions this run would make | cite its outputs as this run's inputs |
+| an input the user supplied | the same digest | publish a link-back copy of the import; the file is stored once |
+| a stage of the analysis | the same inputs, and its recorded procedure makes the decisions this run would make | publish a link-back copy of its Analysis and its outputs |
 
-What is reused from a community other than the library enters through a pointer in the library
-([RECORD.md](RECORD.md), "Pointers"), as a link-back copy, which copies the imports and stage
-outputs it cites.
+**What is reused is published as a link-back copy, under its own topic**, whether it is in the
+library or in another community: an import as `input_<key>`, a stage as `analysis_<stage>` and
+its outputs as `data_<stage>`, each serving this run's goal, so the analysis's graph holds every
+stage it rests on, and an interpretation reads a reused stage as any other. Each copy holds its
+source's content word for word, copied by script and compared with the source before it is
+submitted; each file it cites is fetched and stored under the copy's own name ([RECORD.md](RECORD.md),
+"Names"); its `produced_by` and `inputs` name this run's copies; and it links back to its source
+as [RECORD.md](RECORD.md), "Pointers", sets out. A stage is reused with what it rests on: its
+imports and the earlier stages it takes as inputs are reused too, so each copy's links name
+copies.
 
 **The reuse table**, built only from that set, never from a scan of the library. Where the set
 holds an analysis of this task, show at intake

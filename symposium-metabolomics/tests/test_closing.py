@@ -24,14 +24,19 @@ INTERPRET = {"mode": "interpret", "report_pdf": "/runs/y/y_interpretation_202612
              "full_report_pdf": "/runs/y/y_interpretation_full_20261204T211641Z_int.pdf"}
 
 
-def report(topic):
-    return {"artifact": {"name": f"qa_member_scout_x_{topic}_v1", "type": "NonGroundable", "text": TEXT}}
+GOAL = "qa_member_principal_x_goal_v1"
+
+
+def report(topic, goal=GOAL, short="x"):
+    return {"artifact": {"name": f"qa_member_scout_{short}_{topic}_v1", "type": "NonGroundable", "text": TEXT,
+                         "serves_goals": [f"@{goal}"]}}
 
 
 def run(run_json, rep):
     with tempfile.TemporaryDirectory() as tmp:
         folder = pathlib.Path(tmp)
         (folder / "run.json").write_text(json.dumps(run_json))
+        (folder / "publishing.json").write_text(json.dumps({"goal_short_name_default": "x", "published_goal_name": GOAL}))
         (folder / "report.json").write_text(json.dumps(rep))
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -75,7 +80,22 @@ def case_a_missing_file_path_is_named():
     return code == 1 and not out and "run.json has no full_report_pdf" in err, err
 
 
+def case_a_topic_that_ends_in_the_reports_is_not_the_report():
+    code, out, err = run(INTERPRET, report("source_smith_case_main_report"))
+    return code == 1 and not out and "is not a main_report artifact" in err, err
+
+
+def case_another_goals_report_is_not_the_runs():
+    """Another goal's main report is refused: one of goal `y`, and one of goal `other_x`, whose
+    name carries `_x_` too."""
+    errs = [run(INTERPRET, report("main_report", goal="qa_member_principal_y_goal_v1", short="y")),
+            run(INTERPRET, report("main_report", goal="qa_member_principal_other_x_goal_v1", short="other_x"))]
+    return all(c == 1 and not o and "is not a main_report artifact" in e for c, o, e in errs), errs
+
+
 CASES = [
+    ("a topic ending in the report's is not the report", case_a_topic_that_ends_in_the_reports_is_not_the_report),
+    ("another goal's report is not the run's", case_another_goals_report_is_not_the_runs),
     ("analyze: the interpretation line and the report file", case_analyze_prints_the_interpretation_line_and_the_file),
     ("interpret: parked items and both report files", case_interpret_names_parked_items_and_both_files),
     ("interpret: no parked line without parked items", case_interpret_without_parked_items_has_no_parked_line),

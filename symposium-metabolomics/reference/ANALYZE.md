@@ -8,7 +8,8 @@ machine ([REPORT.md, "The order"](REPORT.md#22-the-order)).
 
 Each stage below ends in what it publishes: an Analysis whose `procedure` states what [What Each Stage Records](#14-what-each-stage-records)
 lists for that stage, and the tables it produced as that Analysis's outputs. A stage the reuse
-table marks as reused is not run again; its outputs are taken as inputs by address.
+table marks as reused is not run again; it is published as a link-back copy of its Analysis and
+outputs ([ANALYZE-MODE.md](ANALYZE-MODE.md), "Reuse").
 
 This document stays technical and statistical. Biological meaning belongs to
 [INTERPRET.md](INTERPRET.md).
@@ -27,8 +28,8 @@ Each stage ends by writing what it publishes, its Analysis and its outputs as
 once it is fetched; nothing there is published before approval. Each Analysis's `procedure` names the
 section it carried out, as `ANALYZE.md, "<heading>"`, and states the parameters that section sets,
 such as the detection-rate bin edges. Before the draft report, run
-`python3 -I <skill>/scripts/check_stages.py <run folder>`, with `--reused` naming each stage
-(`<stage>`) and input (`input_<key>`) the approved reuse table reuses. It prints `complete`, or each
+`python3 -I <skill>/scripts/check_stages.py <run folder>`, which checks every stage and input,
+copies of reused ones included. It prints `complete`, or each
 thing missing: carry out each missing stage, reading its section first, or fetch and import each
 missing input, and run it again until it prints `complete`.
 
@@ -1879,7 +1880,7 @@ Report counts, structure, mass differences, class membership and statistics only
 
 # 14\. What Each Stage Records
 
-Every stage's Analysis holds, in its `procedure`, its block below as written: the YAML block, with the keys it lists. Prose may sit around the block, but does not stand in for it. What each stage is published as, and under which names, is [RECORD.md](RECORD.md). A block is one stage; where the reuse table groups several stages into one Analysis, its procedure carries each of their blocks. `dataset` and `experimental_design` are stated once, in the first Analysis of the run, and the goal carries the question.
+Every stage's Analysis holds, in its `procedure`, its block below as written: the YAML block, with the keys it lists. Prose may sit around the block, but does not stand in for it. What each stage is published as, and under which names, is [RECORD.md](RECORD.md). A block is one stage. `dataset` and `experimental_design` are stated once, in the first Analysis of the run, and the goal carries the question.
 
 Record each field as it is decided, in the working file, so a run that stops loses none. Where a field does not apply, say so and why; an absent field reads as one nobody considered.
 

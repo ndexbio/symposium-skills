@@ -2,6 +2,7 @@
 # The whole rehearsal of symposium-metabolomics, unattended, from its first step to its summary.
 #   rehearsal/driver/rehearse.sh                      run it
 #   rehearsal/driver/rehearse.sh --library <community>/<goal>  run it from interpret, on that analysis
+#   rehearsal/driver/rehearse.sh --reuse <community>/<goal>    run it whole, analyze reusing that analysis
 #   rehearsal/driver/rehearse.sh --recheck            run the checks again on the last rehearsal
 #   rehearsal/driver/rehearse.sh --help               this usage
 # Each invocation names itself r<MMDDHHMM> (UTC). It works in two reserved communities on the local
@@ -18,6 +19,12 @@
 #
 # --library names an existing analysis goal of this skill, and its library community, that
 # interpret reads: the analyze steps are then skipped and the rehearsal starts at interpret.
+#
+# --reuse names an existing analysis goal of this skill, and its community, that analyze reuses: the
+# whole rehearsal runs, and analyze answers yes to reuse, chooses that analysis alone and approves
+# the reuse table it recommends, so each stage it reuses is published as a link-back copy
+# (reference/ANALYZE-MODE.md, "Reuse"). Its checks add A6's reuse form and A8. The variant is kept in
+# runs/rehearsal/variant, so --recheck checks it the same way.
 #
 # --recheck runs no session: it runs the last rehearsal's checks again, and its summary, on what
 # that rehearsal left: its run folders in runs/rehearsal/ and its goals in the reserved
@@ -40,12 +47,13 @@ records=${RECORDS:-$HOME/.symposium/member}
 skill_home=$HOME/.symposium-metabolomics
 SYMPOSIUM=$sym; export SYMPOSIUM
 
-library=; recheck=
+library=; recheck=; reuse=
 usage_error() { echo "rehearse.sh: $1; --help prints its usage" >&2; exit 2; }
 case ${1:-} in
   "") ;;
   -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
   --library) [[ ${2:-} == ?*/?* ]] || usage_error "--library takes <community>/<goal>"; library=$2; [ $# = 2 ] || usage_error "--library <community>/<goal> is its only argument" ;;
+  --reuse) [[ ${2:-} == ?*/?* ]] || usage_error "--reuse takes <community>/<goal>"; reuse=$2; [ $# = 2 ] || usage_error "--reuse <community>/<goal> is its only argument" ;;
   --recheck) recheck=1; [ $# = 1 ] || usage_error "--recheck is its only argument" ;;
   *) usage_error "unknown argument $1" ;;
 esac
@@ -75,7 +83,9 @@ if [ -n "$recheck" ]; then  # the sessions' steps stay; every check's result goe
 else
   # the previous rehearsal's local files go; nothing else under runs/ is touched
   rm -rf "$R"; mkdir -p "$R"
+  [ -z "$reuse" ] || echo "reuse $reuse" > "$R/variant"
 fi
+[ -z "$recheck" ] || reuse=$(sed -n 's/^reuse //p' "$R/variant" 2>/dev/null)
 
 say() { printf '%s\n' "$*" | tee -a "$R/log"; }
 rule() { say ""; say "== [$1/$2] $3: $(about "$3") =="; }
@@ -103,7 +113,10 @@ record() { echo "$records/$1/$member/record"; }
 analysis() {  # the analysis goal's name, or with `short_name` its short name: analyze's own, or the one --library names
   local key=${1:-name}
   if [ -z "$library" ]; then pub "analyze-$name" "$([ "$key" = name ] && echo published_goal_name || echo goal_short_name_default)"; return; fi
-  python3 -I - "$(record "$lib")" "${library#*/}" "$key" <<'PY'
+  analyze_goal "${library%%/*}" "${library#*/}" "$key"
+}
+analyze_goal() {  # community, goal, key: the key of that goal, where it is an analyze goal of this skill
+  python3 -I - "$(record "$1")" "$2" "$3" <<'PY'
 import json, pathlib, sys
 f = pathlib.Path(sys.argv[1]) / f"{sys.argv[2]}.json"
 a = json.load(open(f)).get("artifact", {}) if f.is_file() else {}
@@ -172,7 +185,7 @@ summary() {  # what ran, each milestone check, then the verdict line; returns th
   if [ -f "$R/unlisted" ]; then say "UNLISTED answers (questions answers.md does not list):"; sed 's/^/  /' "$R/unlisted" | tee -a "$R/log"; fi
   if [ -f "$R/relay-drift" ]; then say "RELAY DRIFT (an answer that left out words of its decision):"; sed 's/^/  /' "$R/relay-drift" | tee -a "$R/log"; fi
   say ""
-  out=$(python3 "$reh/verdict.py" --checks "$R/checks" --steps "$STEPS" --hard-stop "${hard_stop:-}" 2>&1); c=$?
+  out=$(python3 "$reh/verdict.py" --checks "$R/checks" --steps "$STEPS" --hard-stop "${hard_stop:-}" $( [ -n "$reuse" ] && echo --reuse) 2>&1); c=$?
   say "VERDICT: $out"
   return $c
 }
@@ -242,6 +255,11 @@ found() {  # a reserved community: its sessions used where this machine holds th
 
 facts_for() {  # the facts answers.md writes in (`{{<fact>}}`), one <name>=<value> a line, for one run
   echo "library=$lib"; echo "interpretation=$int"; echo "member=$member"; echo "gate=$gate"
+  if [ "$1" = analyze ] && [ -n "$reuse" ]; then  # --reuse: that analysis alone, its table as recommended
+    echo "reuse=Yes. Specific analyses: the analysis ${reuse#*/} in ${reuse%%/*}, and no other; in the goal chooser, choose that goal alone. Approve the reuse table as you recommend"
+  else
+    echo "reuse=No. Reuse was declined, so there is no reuse table"
+  fi
   case $1 in
     analyze) echo "short_name=$short_an" ;;
     interpret) echo "short_name=$short_int"; echo "analysis_goal=$(analysis)"; echo "analysis_short_name=$(analysis short_name)" ;;
@@ -309,6 +327,10 @@ step_preflight() {
     check "the analysis goal ${library#*/} in $lib, joined here as $member, an analyze goal of this skill" \
       "$sym sync --user-context $lib/$member && [ -n \"\$(analysis)\" ]"
   fi
+  if [ -n "$reuse" ]; then
+    check "the analysis goal ${reuse#*/} to reuse in ${reuse%%/*}, joined here as $member, an analyze goal of this skill" \
+      "$sym sync --user-context ${reuse%%/*}/$member && [ -n \"\$(analyze_goal ${reuse%%/*} ${reuse#*/} name)\" ]"
+  fi
   c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H 'Range: bytes=0-400' \
     'https://gnps2.org/resultfile?task=a9552f8e5018401ba4af91934f916289&file=nf_output/networking/filtered_pairs.tsv')
   check "network access to gnps2.org" "[ '$c' = 206 ]"
@@ -355,13 +377,14 @@ step_analyze() {
 step_check_analyze() {
   local d=$RUNS/analyze-$name rc
   reached "analyze-$name" || return 0
-  sync "$lib"
+  sync "$lib"; [ -z "$reuse" ] || sync "${reuse%%/*}"
   python3 "$here/fetch_files.py" --record "$(record "$lib")" --out "$d/files" --user-context "$lib/$member" \
     --goal "$(analysis)" | tee -a "$R/log" | tail -1
   # shellcheck disable=SC2046
   if python3 "$reh/extract_record.py" --library "$(record "$lib")" --files "$d/files" --run-dir "$d/rundir" $(events "analyze-$name") \
     --closing "$(closing "analyze-$name")" --approved "$d/approved" \
     --short-name "$(pub "analyze-$name" goal_short_name_default)" --out "$d/facts.json" \
+    $( [ -n "$reuse" ] && echo "--reuse-goal ${reuse#*/} --reuse-record $(record "${reuse%%/*}")") \
     >> "$R/log" 2>&1; then
     python3 "$reh/compare.py" "$d/facts.json" --mode analyze > "$d/compare.txt" 2>&1
   else
@@ -454,7 +477,7 @@ about() {  # what each step does, with its estimate
 }
 
 total=$(echo $STEPS | wc -w | tr -d ' ')
-say "Rehearsal $name of symposium-metabolomics: $([ -n "$library" ] && echo "the analysis ${library#*/} in $lib" || echo "analysis $short_an in $lib"), interpretation $short_int in $int; on $server."
+say "Rehearsal $name of symposium-metabolomics: $([ -n "$library" ] && echo "the analysis ${library#*/} in $lib" || echo "analysis $short_an in $lib")$([ -n "$reuse" ] && echo ", reusing ${reuse#*/} in ${reuse%%/*}"), interpretation $short_int in $int; on $server."
 say "It runs unattended; Ctrl-C stops it. Its log and run folders are in $R."
 say "Steps: $STEPS"
 say "Estimate for the whole rehearsal: about \$28–42, 3.5–5 h."

@@ -4,7 +4,9 @@
     python3 -I <skill>/scripts/closing.py <run folder> --report <accepted report JSON>
 
 `--report` is the accepted report's artifact in your copy of the record: for analyze the
-`technical_report`, for interpretation the `main_report`; it is checked to be the mode's report.
+`technical_report`, for interpretation the `main_report`; it is checked to be the mode's report, by
+the goal it serves, the run's own, and its exact topic under that goal's short name, both from the
+run's `publishing.json` (scripts/names.py).
 The report's text is never printed: the report reaches the user as its file. Prints, in this order:
 
   * for analyze, the line saying interpretation is available on request; for interpretation, a line
@@ -23,17 +25,22 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from names import identity, run_goal  # noqa: E402
+
 TOPIC = {"analyze": "technical_report", "interpret": "main_report"}
 INTERPRETATION_AVAILABLE = "Interpretation of these results is available on request."
 
 
-def closing(run: dict, report: dict) -> str:
+def closing(run: dict, report: dict, goal: tuple[str | None, str] | None) -> str:
     mode = run.get("mode")
     if mode not in TOPIC:
         raise ValueError(f"run.json's mode is {mode!r}, not analyze or interpret")
     art = report.get("artifact", report)
     name = art.get("name", "")
-    if f"_{TOPIC[mode]}_v" not in name:
+    # the run's own goal's report: the goal it serves, and its topic under that goal's short name
+    own, short = goal or (None, None)
+    if identity(report, {own: short} if own else {}) != (own, TOPIC[mode]):
         raise ValueError(f"{name or 'the --report file'} is not a {TOPIC[mode]} artifact, the {mode} report")
     keys = (["full_report_pdf"] if mode == "interpret" else []) + ["report_pdf"]
     missing = [k for k in keys if not run.get(k)]
@@ -61,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         run = json.loads((a.run / "run.json").read_text(encoding="utf-8"))
         report = json.loads(a.report.read_text(encoding="utf-8"))
-        sys.stdout.write(closing(run, report))
+        sys.stdout.write(closing(run, report, run_goal(a.run)))
     except (OSError, ValueError) as e:
         print(e, file=sys.stderr)
         return 1

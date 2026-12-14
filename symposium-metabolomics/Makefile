@@ -3,6 +3,7 @@
 #   make lint                  frontmatter, foreign references, links, local files, orphans, what ships
 #   make test                  the shipped script's own self-test, the skill's own tests
 #                              (tests/test_skill.py, which read SKILL.md and reference/), the
+#                              topic reader's tests (tests/test_names.py), the
 #                              completeness check's tests (tests/test_check_stages.py), the
 #                              pattern scan check's tests (tests/test_check_scan.py), the
 #                              closing message's tests (tests/test_closing.py), the
@@ -47,6 +48,7 @@ lint:
 test: $(VENV)/installed
 	@$(PYTHON) scripts/qcrsc.py selftest
 	@$(PYTHON) tests/test_skill.py
+	@$(PYTHON) -I tests/test_names.py
 	@$(PYTHON) -I tests/test_check_stages.py
 	@$(PYTHON) -I tests/test_check_scan.py
 	@$(PYTHON) -I tests/test_closing.py

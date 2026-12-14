@@ -155,7 +155,7 @@ wherever they are stored. No check reads a scientific value.
 | Tier | Checks | Effect on the verdict |
 |---|---|---|
 | Validity | G1 | A FAIL fails the rehearsal: "result not valid", whatever else passed |
-| Every other check | each check of each planned step: A1, A2, A4–A7 (`check_analyze`), I1, I3–I5, I7 (`check_interpret`), Q1 (`query`) | The rehearsal passes where each passes. A FAIL or NOT FOUND fails it, and so does a check its step should have written and did not (the step not reached, a hard stop). A step skipped by design (analyze, under `--library`) is not planned, and its checks are not expected |
+| Every other check | each check of each planned step: A1, A2, A4–A7 (`check_analyze`), and A8 under `--reuse`, I1, I3–I5, I7 (`check_interpret`), Q1 (`query`) | The rehearsal passes where each passes. A FAIL or NOT FOUND fails it, and so does a check its step should have written and did not (the step not reached, a hard stop). A step skipped by design (analyze, under `--library`) is not planned, and its checks are not expected |
 
 A hard stop fails the rehearsal, and the verdict names it. A NOT FOUND is a value that was not
 verified; the summary keeps it apart from a FAIL, since it more often points at the extractor than
@@ -172,8 +172,9 @@ NOTE rows follow the checks: for reading, read no scientific value, and decide n
 | A2 Inputs | the inputs are published | Every file [`inputs.json`](rehearsal/inputs.json) lists is imported with its content (sha256): the quantification table, the MGF, the pairs list and the four user-supplied files. The network GraphML files, inputs that hold no data and the task's status page are not required. |
 | A4 Publishing | the report is accepted | Nothing is in the library before the user approves publishing; Symposium's one-goal check passes for the run's goal; every artifact, property and column [reference/RECORD.md](reference/RECORD.md) requires is present, a table as a property or a file. |
 | A5 Conclusion | the mode closes | The report is accepted; a PDF is at the path `run.json` names; the closing message names that PDF's location, matched by its file name. |
-| A6 Isolation | the mode closes | Reuse was declined: `run.json`'s `reuse` is the string `none` (any other value breaks SKILL.md, "The run, and its working file"; a missing one is not found), `analyze.reuse` was never captured, and no `goal-chooser graph` ran (no `goal_chooser.*.graph.json` record in the run's folder); so at Bounded Publish, every artifact of the run cites only the run's own goal's artifacts. |
+| A6 Isolation | the mode closes | Reuse was declined: `run.json`'s `reuse` is the string `none` (any other value breaks SKILL.md, "The run, and its working file"; a missing one is not found), `analyze.reuse` was never captured, and no `goal-chooser graph` ran (no `goal_chooser.*.graph.json` record in the run's folder); so at Bounded Publish, every artifact of the run cites only the run's own goal's artifacts. Under `--reuse`, its reuse form: `reuse` is `goals`, `analyze.reuse` was captured and its `goal-chooser graph` ran, and every artifact of the run still cites only the run's own goal's artifacts, each copy linking back by a `download` Content. |
 | A7 Files | the report is accepted | No two Contents of the run's artifacts cite the same stored file: each Content of each artifact cites a file of its own, as Symposium's `reference/SIZING.md`, "Files", sets out. |
+| A8 Reuse (`--reuse` only) | the report is accepted | Each reused import and stage is a link-back copy (ANALYZE-MODE.md, "Reuse"): at least one stage is copied; each copy has its source's topic, its `import_method` names its source, it holds its source's tables and files word for word, and each copied Data is `produced_by` the run's copy of its Analysis. |
 
 Note: no published artifact over Symposium's `EMBED_REVIEW` (50 KB).
 

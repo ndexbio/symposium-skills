@@ -69,7 +69,11 @@ symposium-metabolomics/rehearsal/driver/rehearse.sh
 It needs nothing more (`--help` prints its usage): it runs unattended from its first step to its
 summary. `--library <community>/<goal>` names an existing analyze goal of this skill, in a
 library joined on this machine as `qa_member`: the analyze steps are then skipped, and the
-rehearsal starts at interpret; preflight checks the goal. `--recheck` runs no session: it runs
+rehearsal starts at interpret; preflight checks the goal. `--reuse <community>/<goal>` names an
+existing analyze goal of this skill for analyze to reuse: the whole rehearsal runs, analyze says yes
+to reuse, chooses that goal alone and approves the reuse table it recommends, and its checks add
+A6's reuse form and A8; preflight checks the goal, and `runs/rehearsal/variant` keeps the variant
+for `--recheck`. `--recheck` runs no session: it runs
 the last rehearsal's checks and summary again on what it left, its run folders in `runs/rehearsal/`
 and its goals in the reserved communities, keeping its steps' results and replacing its checks';
 it is for a fault in the checks, and does not recheck a rehearsal run with `--library`. Each run of
@@ -120,7 +124,7 @@ cents a stop.
 | `preflight` | checks what you need, above, including the Symposium skill's goal isolation levels (0.4.3 or later), and that `~/.symposium-metabolomics` holds only a rehearsal's files; takes the lock; finds the reserved communities, or founds them (admin `qa_gate`, the gate; member `qa_member`) where the server lacks them, and stops where the server and this machine disagree about one | — | — |
 | `deploy` | cleans the skill's run folders; empties the QA folder but for its `.venv/`; `make deploy-local` into it, its Python environment where it is missing, and the four inputs from `rehearsal/inputs/` into its `input/` | — | — |
 | `analyze` | a new goal `ibd_surgery_<name>` in `rh_metab_analyze`: the first prompt, then each stop relayed, until the closing `Report file:` line or the relay finds the session finished | about $7–11 | $22 |
-| `check_analyze` | stops the gates; syncs the library, fetches the files the analysis goal's graph cites, runs `extract_record.py` (with the session's events) and `compare.py --mode analyze`: A1, A2, A4–A7 | — | — |
+| `check_analyze` | stops the gates; syncs the library, fetches the files the analysis goal's graph cites, runs `extract_record.py` (with the session's events, and under `--reuse` the reused goal's record) and `compare.py --mode analyze`: A1, A2, A4–A7, and A8 under `--reuse` | — | — |
 | `interpret` | interprets that analysis, a new goal `ibd_interpret_<name>` in `rh_metab_interpret` | about $10–13 | $26 |
 | `check_interpret` | fetches the files of the analysis's and the interpretation's graphs; `extract_record.py` over both runs, choosing the interpretation by its short name; `compare.py --mode interpret`, which runs the deployed skill's `check_scan.py` on the run folder's copy for I7: I1, I3–I5, I7 | — | — |
 | `query` | the query, on the analysis and the interpretation goals, read with `check_query.py --source <community>:<goal>` and the session's events: Q1 | about $1–2 | $4 |
