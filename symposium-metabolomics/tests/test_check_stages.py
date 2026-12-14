@@ -266,13 +266,13 @@ def case_a_pointer_to_a_stage_table_is_not_the_stage():
 
 def case_link_back_copies_of_reused_stages_are_checked_as_any_other():
     """A reused import and stage are the run's link-back copies, under their own topics, each with
-    an `import_method` and a link-back `download`: the analysis is complete. Without a copy, the
-    stage is missing, as any other."""
+    a link-back `download`, the import's with an `import_method`: the analysis is complete.
+    Without a copy, the stage is missing, as any other."""
     back = {"name": "download", "type": "Content", "groundable": False,
             "location": "http://127.0.0.1:8790/v1/communities/lib/artifacts/qa_member_analyst_earlier_data_merges_v1"}
     arts = artifacts()
+    arts["input_msms_spectra"]["artifact"]["import_method"] = "copied from lib, the earlier analysis's artifact of this topic"
     for key in ("input_msms_spectra", "analysis_merges", "data_merges"):
-        arts[key]["artifact"]["import_method"] = "copied from lib, the earlier analysis's artifact of this topic"
         arts[key].setdefault("objects", []).append(dict(back))
     whole = run_check(arts)
     del arts["analysis_merges"], arts["data_merges"]

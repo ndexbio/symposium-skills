@@ -345,10 +345,11 @@ a mode keeps its work out of the record until the user has approved it.
    offered the same way.
 3. **Confirm what leaves this machine**, as a stop of its own after the draft is approved, before
    storing or publishing anything; approving the draft is not approval to publish: the question as
-   it will be published, word for word, since it may hold paths and names. The question is the
-   user's request word for word; never offer a reworded version of it; and each file the
-   user supplied that will be stored with the community, since it may describe study subjects.
-   Where the question holds a credential, stop and ask.
+   it will be published, word for word, since it may hold paths and names; never offer a reworded
+   version of it; and each file the user supplied that will be stored with the community, since it
+   may describe study subjects. Where the question holds a credential, stop and ask. The stop asks
+   for the user's yes to publish, and only that yes approves publishing: an answer given before it,
+   about the question or a file, is shown here as it stands, not taken as the yes.
 4. **On the user's yes to step 3, publish** what the user approved. A correction found after approval is shown
    to the user and approved before it is published. Publish through Symposium's `publishing` commands, as the publishing member
    (the handle of the session the mode's output call site captured), each artifact with

@@ -208,7 +208,7 @@ one of two kinds: a **pointer**, `pointer_<topic>`, the copy of content a Ground
 ([ANALYZE-MODE.md](ANALYZE-MODE.md), "Reuse"), which holds the whole of it. A pointer copies a
 table of an analysis in another community, a table of an analysis in the same community, this
 run's own included, or a source found in another community's literature cache. A Ground cites the
-pointer's copy, because a Ground cites only its own record. Each copy adds three things to the
+pointer's copy, because a Ground cites only its own record. Each copy adds these to the
 artifact it is; a link-back copy's content is the whole of its source:
 
 1. **The content a finding needs, copied word for word** — the rows, or the passages — by script,
@@ -217,12 +217,15 @@ artifact it is; a link-back copy's content is the whole of its source:
    links it to.
 2. **A link back:** a `download` Content, not groundable, whose `location` is the source artifact
    at its data-server location, `<server>/v1/communities/<community>/artifacts/<artifact name>`,
-   with how a reader with read access to that community fetches it; or, for a pointer to a table in
+   with how a reader with read access to that community fetches it, the Content's `description`
+   naming the source's community and goal; or, for a pointer to a table in
    the same community, that artifact named in `inputs`. A link-back copy of a reused import or
    stage always links back by that `download` Content: its own `inputs` and `produced_by` name the
    run's copies.
-3. **An `import_method`** naming the source artifact — its community and name — and what was
-   taken.
+3. **An `import_method`**, on a pointer and on a link-back copy of an import, naming the source
+   artifact — its community and name — and what was taken. A link-back copy of a stage, its
+   Analysis and its outputs, carries none: it is the analyst's work, published as the stage is,
+   not an import.
 
 Everything else about the artifact — its type (the source's type: `Data` for a table,
 `ScientificPublication` for literature), its fields and its Contents — is as the community's

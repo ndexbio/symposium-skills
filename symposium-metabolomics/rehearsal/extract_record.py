@@ -574,21 +574,22 @@ def csv_rows(text):
         return None
 
 
-def reuse_copies(own_arts, sources):
+def reuse_copies(own_arts, sources, goal):
     """ANALYZE-MODE.md, "Reuse": each of the run's artifacts that links back to an artifact of the
-    reused goal (`sources`, name -> artifact), with what A8 checks: its topic and its source's, its
-    link back (a `download` Content, not groundable, at the source's address, and an
-    `import_method` naming it), whether its tables are its source's word for word (an embedded
+    reused goal `goal` (`sources`, name -> artifact), with what A8 checks: its topic and its
+    source's, its link back (a `download` Content, not groundable, at the source's address, whose
+    description names `goal`), its `import_method` (an import's copy names its source there; a
+    stage's copy carries none), whether its tables are its source's word for word (an embedded
     table by its rows, a file by its digest), and, for a copied Data, whether its `produced_by` is
     the run's own copy of the source's Analysis."""
     copies = {}
     for o in own_arts:
         back = [c for c in contents(o) if c.get("name") == "download" and c.get("groundable") is False]
-        src = next((n for c in back for n in sources if str(c.get("location", "")).rstrip("/").endswith(f"/artifacts/{n}")), None)
-        if src:
-            copies[o["artifact"]["name"]] = (o, sources[src])
+        link = next(((c, n) for c in back for n in sources if str(c.get("location", "")).rstrip("/").endswith(f"/artifacts/{n}")), None)
+        if link:
+            copies[o["artifact"]["name"]] = (o, sources[link[1]], link[0])
     out = []
-    for name, (o, s) in sorted(copies.items()):
+    for name, (o, s, link) in sorted(copies.items()):
         h, sh = o["artifact"], s["artifact"]
         tables = sorted(k for k, v in sh.items() if csv_rows(v) is not None and k not in ("description", "procedure", "text", "import_method"))
         differ = [k for k in tables if csv_rows(h.get(k)) != csv_rows(sh.get(k))]
@@ -600,6 +601,8 @@ def reuse_copies(own_arts, sources):
             "copy": name, "topic": (topic_of(o) or (None, None))[1], "source": sh["name"],
             "source_topic": (topic_of(s) or (None, None))[1],
             "names_source": sh["name"] in str(h.get("import_method") or ""),
+            "has_import_method": bool(h.get("import_method")),
+            "link_names_goal": goal in str(link.get("description") or ""),
             "differs": differ,
             "type": h.get("type"),
             "produced_by_copy": (made_by in copies) if h.get("type") == "Data" else None,
@@ -772,7 +775,7 @@ def main():
         # ANALYZE-MODE.md, "Reuse": what the run copied from the reused goal, by link back
         sources = {o["artifact"]["name"]: o for o in reused if (topic_of(o) or (None,))[0] == a.reuse_goal}
         analyze["reuse_goal"] = a.reuse_goal
-        analyze["reuse_copies"] = reuse_copies([o for o in lib if o["artifact"]["name"] in lib_owned], sources)
+        analyze["reuse_copies"] = reuse_copies([o for o in lib if o["artifact"]["name"] in lib_owned], sources, a.reuse_goal)
     facts = {"source": {"library": a.library, "interpretation": a.interpretation}, "analyze": analyze}
 
     if a.interpretation:

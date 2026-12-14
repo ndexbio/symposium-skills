@@ -79,7 +79,8 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
 - **A reused import or stage is published as a link-back copy under its own topic**
   (ANALYZE-MODE.md, "Reuse"), in the library or from another community alike: `input_<key>`,
   `analysis_<stage>` and `data_<stage>`, serving the run's goal, word for word, linking back to the
-  source. An analysis's graph therefore holds every stage it rests on, and an interpretation reads
+  source: its `download` Content names the source's community and goal; an import's copy carries an
+  `import_method`, and a stage's copy carries none and is published by the analyst. An analysis's graph therefore holds every stage it rests on, and an interpretation reads
   a reused stage, its tables and its procedure, as any other; a large copied table moves to a file
   as any `data_*` table. `check_stages.py` checks every stage and input, copies included; its
   `--reused` is gone. The reuse table shows each reused stage's decisions, which its approval
@@ -169,6 +170,9 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   as independent, collapsed or dropped without that decision.
 - **The rehearsal's bile-acid conclusion is the gold run's own** (I6): primary and conjugated bile
   acids higher with surgery, and secondary bile acids not rising with them.
+- **The publishing stop asks for its own yes.** Only a yes given at the stop approves publishing;
+  an earlier answer about the question or a file is shown there, not taken as the yes. The goal's
+  question is defined once, in the role table.
 - **A goal's `text` is the question word for word and nothing else.** What Symposium's
   `ResearchGoal` and the principal's charter ask a goal to state, its scope, what would count as
   success and that a bounded negative is a complete result, goes in its `description`.

@@ -182,13 +182,21 @@ def reuse_checks(t, r):
            None if copies is None else len(stages))
     wrong = [x["copy"] for x in copies or [] if x.get("topic") is None or x.get("topic") != x.get("source_topic")]
     t.cond(c, "each copy has its source's topic", not wrong, [], None if copies is None else wrong)
-    unnamed = [x["copy"] for x in copies or [] if not x.get("names_source")]
-    t.cond(c, "each copy's import_method names its source", not unnamed, [], None if copies is None else unnamed)
+    imports = [x for x in copies or [] if (x.get("topic") or "").startswith("input_")]
+    stage_copies = [x for x in copies or [] if (x.get("topic") or "").startswith(("analysis_", "data_"))]
+    unnamed = [x["copy"] for x in imports if not x.get("names_source")]
+    t.cond(c, "each import copy's import_method names its source", not unnamed, [],
+           None if copies is None else unnamed)
+    imported = [x["copy"] for x in stage_copies if x.get("has_import_method")]
+    t.cond(c, "each stage copy carries no import_method: it is the analyst's work, not an import", not imported, [],
+           None if copies is None else imported)
+    no_goal = [x["copy"] for x in copies or [] if not x.get("link_names_goal")]
+    t.cond(c, "each copy's link back names its source's goal", not no_goal, [], None if copies is None else no_goal)
     differ = {x["copy"]: x["differs"] for x in copies or [] if x.get("differs")}
     t.cond(c, "each copy holds its source's tables and files word for word", not differ, {},
            None if copies is None else differ)
-    orphan = [x["copy"] for x in copies or [] if x.get("type") == "Data" and not x.get("produced_by_copy")]
-    t.cond(c, "each copied Data is produced_by the run's copy of its Analysis", not orphan, [],
+    orphan = [x["copy"] for x in copies or [] if (x.get("topic") or "").startswith("data_") and not x.get("produced_by_copy")]
+    t.cond(c, "each copied stage output is produced_by the run's copy of its Analysis", not orphan, [],
            None if copies is None else orphan)
 
 
