@@ -14,10 +14,12 @@ Every block of ANALYZE.md's "What Each Stage Records" is held, as written, in th
 one of the run's Analyses, with each key the block lists: the line `<block>:` and its indented
 `<key>: <value>` lines, read whatever the case, spelling, indentation or code fence. A stage or
 input the approved reuse table reuses is in `artifacts/` as its link-back copy, under its own
-topic (reference/ANALYZE-MODE.md, "Reuse"), and is checked as any other. It also checks the fields of `<run folder>/run.json` that SKILL.md ("The
+topic (reference/ANALYZE-MODE.md, "Reuse"), and is checked as any other, but for `dataset` and
+`experimental_design`, which count only where an Analysis the run carried out itself holds them:
+a copy's describe its source. It also checks the fields of `<run folder>/run.json` that SKILL.md ("The
 run, and its working file") fixes by name and type: `mode` is `analyze`, `task` is
-`{"id", "host"}` with both strings, `question` a string, and `reuse` exactly `none`, `communities`
-or `goals` (trimmed, case aside).
+`{"id", "host"}` with both strings, `question` a string, and `reuse` exactly `none` or `goals`
+(trimmed, case aside).
 
 Prints `complete`, exit 0; or each thing missing, one per line, exit 1. Standard library only.
 """
@@ -170,17 +172,41 @@ def procedure_blocks(procedure: str) -> dict[str, set[str]]:
     return blocks
 
 
+#: the blocks the run states once, in the first Analysis it carries out itself: a link-back copy's
+#: describe its source (ANALYZE.md, "What Each Stage Records")
+RUN_OWN = tuple(record_key(b) for b in ("dataset", "experimental_design"))
+
+
+def is_copy(artifact: dict) -> bool:
+    """A link-back copy of a reused import or stage (ANALYZE-MODE.md, "Reuse"): it carries a
+    `download` Content, not groundable, at an artifact's data-server location (RECORD.md,
+    "Pointers")."""
+    return any(o.get("type") == "Content" and o.get("name") == "download" and o.get("groundable") is False
+               and re.search(r"/v1/communities/[^/]+/artifacts/[^/]+/?$", str(o.get("location") or ""))
+               for o in artifact.get("objects", []))
+
+
 def block_faults(artifacts: list[dict], blocks: dict[str, list[str]]) -> list[str]:
     """Each block of "What Each Stage Records" no Analysis of the run holds, and each key missing
-    from a block one holds."""
+    from a block one holds; `dataset` and `experimental_design` only as an Analysis the run carried
+    out itself holds them, never a link-back copy."""
     held: dict[str, set[str]] = {}
+    copied: set[str] = set()
     for a in artifacts:
         if a.get("artifact", {}).get("type") != "Analysis":
             continue
         for block, keys in procedure_blocks(a["artifact"].get("procedure") or "").items():
+            if block in RUN_OWN and is_copy(a):
+                copied.add(block)
+                continue
             held.setdefault(block, set()).update(keys)
     faults = []
     for block, keys in blocks.items():
+        if block not in held and block in copied:
+            faults.append(f'{block}: only a link-back copy holds this block, and it describes its source; '
+                          'the run states it in the first Analysis it carries out itself (ANALYZE.md, '
+                          '"What Each Stage Records")')
+            continue
         if block not in held:
             faults.append(f'{block}: no Analysis\'s procedure holds this block of ANALYZE.md, '
                           '"What Each Stage Records", as written')
@@ -199,7 +225,7 @@ def by_topic(artifacts: list[dict], wanted: str, short: str | None) -> dict | No
     return max(hits, key=lambda h: h[0])[1] if hits else None
 
 
-REUSE = ("none", "communities", "goals")
+REUSE = ("none", "goals")
 
 
 def canon(value) -> str | None:

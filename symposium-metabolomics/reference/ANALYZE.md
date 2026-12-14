@@ -1880,7 +1880,7 @@ Report counts, structure, mass differences, class membership and statistics only
 
 # 14\. What Each Stage Records
 
-Every stage's Analysis holds, in its `procedure`, its block below as written: the YAML block, with the keys it lists. Prose may sit around the block, but does not stand in for it. What each stage is published as, and under which names, is [RECORD.md](RECORD.md). A block is one stage. `dataset` and `experimental_design` are stated once, in the first Analysis of the run, and the goal carries the question.
+Every stage's Analysis holds, in its `procedure`, its block below as written: the YAML block, with the keys it lists. Prose may sit around the block, but does not stand in for it. What each stage is published as, and under which names, is [RECORD.md](RECORD.md). A block is one stage. `dataset` and `experimental_design` are stated once, in the first Analysis the run itself carries out, and the goal carries the question; a link-back copy of a reused stage ([ANALYZE-MODE.md](ANALYZE-MODE.md), "Reuse") holds its source's blocks, which describe its source.
 
 Record each field as it is decided, in the working file, so a run that stops loses none. Where a field does not apply, say so and why; an absent field reads as one nobody considered.
 

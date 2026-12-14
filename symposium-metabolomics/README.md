@@ -127,7 +127,7 @@ alternatives would change:
 
 | Stop | What you are asked | A typical answer |
 |---|---|---|
-| Reuse | "Reuse existing data?"; with yes, whole communities or specific analyses, then, where they hold work on this task, which stages to reuse and which to redo | *No.* |
+| Reuse | "Reuse existing data?"; with yes, the earlier analyses to reuse, then, where they hold work on this task, which stages to reuse and which to redo | *No.* |
 | Design and data | how the comparison is defined, which samples are in scope, whether the table is raw, which files to use | *1. Approved. 2. Crohn's only. 3. Yes, it is raw.* |
 | Processing | merges, blank filter, prevalence filter, normalization, how zeros are handled | *Go with your recommendations; no internal-standard normalization.* |
 | Review | features removed that may deserve adding back; which technical follow-ups to run | *Add back those removed by the prevalence filter only. Run the first two follow-ups.* |
@@ -180,7 +180,9 @@ It closes the same way, with its two report files' paths as the last two lines:
   makes, serve the interpretation alone.
 - **A second question on the same data:** ask analyze for it, and answer yes to reusing existing
   data, choosing the first analysis. It shows you which stages it will reuse and which it will run
-  again for the new comparison, and publishes only what is new.
+  again for the new comparison. Each reused stage is published again as a link-back copy of the
+  first analysis's, so the new analysis's record is whole on its own; only the stages run again
+  are computed.
 - **A second interpretation of the same analysis:** ask a different question, under a short name
   of its own. It reads nothing of the first interpretation but, where you choose to reuse it, its
   literature; asking the same

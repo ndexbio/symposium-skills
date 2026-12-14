@@ -117,7 +117,7 @@ goal each thing found comes from.
 `analyze.output` — the library the analysis publishes to. Its levels follow analyze's answer to
 "Reuse existing data?" ([reference/ANALYZE-MODE.md](reference/ANALYZE-MODE.md)): no reuse,
 **Open Read** and **Bounded Publish**; reuse of chosen analyses, **Open Read** and **Captured
-Publish**; reuse of whole communities, **Unbounded Read** and **Unbounded Publish**.
+Publish**.
 
 ```json
 {"call_site": "analyze.output", "purpose": "the library community the analysis publishes to",
@@ -125,10 +125,9 @@ Publish**; reuse of whole communities, **Unbounded Read** and **Unbounded Publis
  "new_community": true, "goals_per_community": "none"}
 ```
 
-`analyze.reuse` — the work analyze may reuse, only after "yes" to reuse. For chosen analyses it
-runs at **Open Read**, with the request below; for whole communities, at **Unbounded Read**, with
-`goals_per_community` `"none"` and no `goal_filter`. Any community this machine reads may be
-chosen, the library included, and any goal in it but the run's own:
+`analyze.reuse` — the analyses whose work analyze may reuse, only after "yes" to reuse. It runs
+at **Open Read**, with the request below. Any community this machine reads may be chosen, the
+library included, and any goal in it but the run's own:
 
 ```json
 {"call_site": "analyze.reuse", "purpose": "the analyses whose work this run may reuse",
@@ -229,7 +228,7 @@ interpret run also publishes through Symposium's `publishing` commands. What is 
   types, which [scripts/check_stages.py](scripts/check_stages.py) checks before the analyze draft:
   `mode`, exactly `"analyze"`, `"interpret"` or `"query"`; for analyze, `task`, an object
   `{"id": "<task ID>", "host": "<host>"}`; `question`, the question as a string, verbatim; and for
-  analyze, `reuse`, exactly `"none"`, `"communities"` or `"goals"` — what `analyze.reuse` captured
+  analyze, `reuse`, exactly `"none"` or `"goals"` — what `analyze.reuse` captured
   stays in its response file, `goal_chooser.analyze.reuse.response.json`, and nowhere else. It also
   holds every intake answer, with each file the user supplied named by its full path, and every decision the user made, each with what it
   decides; for analyze, the reuse table as approved; for interpret, its `analysis_sources`, its answer to

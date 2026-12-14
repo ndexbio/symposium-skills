@@ -201,13 +201,13 @@ CASES = [
 
 def case_each_reuse_answer_passes_in_canonical_form():
     outs = [run_check(artifacts(), run_json={**RUN_JSON, "reuse": r})
-            for r in ("none", " None ", "communities", "GOALS")]
+            for r in ("none", " None ", "GOALS")]
     return all(c == 0 for c, _ in outs), outs
 
 
-def case_a_reuse_that_is_not_one_of_the_three_is_named():
+def case_a_reuse_that_is_not_none_or_goals_is_named():
     outs = []
-    for bad in ({"choice": "none", "note": "declined"}, "no", False, None):
+    for bad in ({"choice": "none", "note": "declined"}, "no", "communities", False, None):
         rj = {**RUN_JSON, "reuse": bad} if bad is not None else {k: v for k, v in RUN_JSON.items() if k != "reuse"}
         outs.append(run_check(artifacts(), run_json=rj))
     return all(c == 1 and out.strip().startswith("run.json reuse:") and out.count("\n") == 1
@@ -281,6 +281,39 @@ def case_link_back_copies_of_reused_stages_are_checked_as_any_other():
             and "data_merges: the stage's output" in out), (whole, out)
 
 
+LINK_BACK = {"name": "download", "type": "Content", "groundable": False,
+             "location": "http://127.0.0.1:8790/v1/communities/lib/artifacts/qa_member_analyst_earlier_analysis_qc_v1"}
+
+
+def copied_first_stage(arts):
+    """The first stage's Analysis made a link-back copy of an earlier run's, holding that run's
+    blocks; returns the next stage's Analysis, which the run carries out itself."""
+    stages = iter(STAGES)
+    first = arts[f"analysis_{next(stages)}"]
+    first.setdefault("objects", []).append(dict(LINK_BACK))
+    return arts[f"analysis_{next(stages)}"]["artifact"]
+
+
+def case_the_design_held_only_by_a_copy_is_named():
+    """A reusing run whose only `dataset` and `experimental_design` are in a link-back copy has not
+    stated its own: both are named, and nothing else."""
+    arts = artifacts()
+    copied_first_stage(arts)
+    code, out = run_check(arts)
+    lines = out.strip().splitlines()
+    return (code == 1 and len(lines) == 2 and all("only a link-back copy holds this block" in ln for ln in lines)
+            and {ln.split(":")[0] for ln in lines} == set(check_stages.RUN_OWN)), out
+
+
+def case_the_runs_own_design_beside_a_copy_passes():
+    """The run states `dataset` and `experimental_design` in the first Analysis it carries out
+    itself, beside a copy holding the earlier run's: complete."""
+    arts = artifacts()
+    own = copied_first_stage(arts)
+    own["procedure"] += "\n\n" + record_text({b: BLOCKS[b] for b in check_stages.RUN_OWN})
+    return run_check(arts) == (0, "complete\n"), run_check(arts)
+
+
 def case_a_missing_goal_short_name_is_named():
     code, out = run_check(artifacts(), publishing={})
     return code == 1 and "publishing.json: no goal_short_name_default" in out, out
@@ -300,6 +333,8 @@ def case_another_goals_artifacts_are_not_the_runs():
 CASES += [
     ("a pointer to a stage's table is not taken for the stage's output", case_a_pointer_to_a_stage_table_is_not_the_stage),
     ("link-back copies of reused stages are checked as any other", case_link_back_copies_of_reused_stages_are_checked_as_any_other),
+    ("the design held only by a link-back copy is named", case_the_design_held_only_by_a_copy_is_named),
+    ("the run's own design beside a copy's passes", case_the_runs_own_design_beside_a_copy_passes),
     ("a missing goal short name is named", case_a_missing_goal_short_name_is_named),
     ("another goal's artifact is not taken for the run's", case_another_goals_artifacts_are_not_the_runs),
     ("the group-by-batch table is required where run order and batch exist",
@@ -311,7 +346,7 @@ CASES += [
 
 CASES += [
     ("each reuse answer passes, trimmed and case aside", case_each_reuse_answer_passes_in_canonical_form),
-    ("a reuse that is not none, communities or goals is named", case_a_reuse_that_is_not_one_of_the_three_is_named),
+    ("a reuse that is not none or goals is named", case_a_reuse_that_is_not_none_or_goals_is_named),
     ("a wrong mode, task or question in run.json is named", case_the_other_run_json_fields_are_named),
     ("a missing run.json is named", case_a_missing_run_json_is_named),
 ]

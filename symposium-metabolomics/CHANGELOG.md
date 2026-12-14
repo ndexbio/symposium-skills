@@ -21,11 +21,11 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   `interpret.analyses` and `analyze.reuse` iterate over it in batches; the literature cache is
   looked up by DOI.
 - **Analyze asks "Reuse existing data?"** before anything is read: no, and it imports and computes
-  everything for its own goal (Open Read, Bounded Publish); yes, then whole communities or
-  specific analyses, captured at the new call site `analyze.reuse` (Unbounded Read with Unbounded
-  Publish, or Open Read with Captured Publish). The reuse table is built only from what
-  `analyze.reuse` captured, never from a scan of the library; work from another community enters
-  through pointers. Recorded in `run.json` as `reuse`.
+  everything for its own goal (Open Read, Bounded Publish); yes, and the analyses to reuse, one
+  or more goals in one or more communities, are captured at the new call site `analyze.reuse`
+  (Open Read, Captured Publish). A request that already names them is not asked again. The reuse
+  table is built only from what `analyze.reuse` captured, never from a scan of the library.
+  Recorded in `run.json` as `reuse`.
 - **Interpret asks "When publishing, reuse literature already published in Symposium?"**: no, and
   `interpret.literature` is skipped and every paper is published fresh; yes, and the literature
   cache is captured as before. It replaces the cache's own explanation at intake.
@@ -74,7 +74,12 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   source. An analysis's graph therefore holds every stage it rests on, and an interpretation reads
   a reused stage, its tables and its procedure, as any other; a large copied table moves to a file
   as any `data_*` table. `check_stages.py` checks every stage and input, copies included; its
-  `--reused` is gone. The rehearsal's `--reuse <community>/<goal>` runs the whole rehearsal with
+  `--reused` is gone. The reuse table shows each reused stage's decisions, which its approval
+  approves; a stage the user would decide otherwise is redone, with each stage that takes its
+  outputs; a stage and what it rests on come from one goal, which the table names; where the
+  chosen analyses hold nothing on the task, the run says so and computes everything. `dataset` and
+  `experimental_design` are stated in the first Analysis the run carries out itself, a copy's
+  describing its source, and `check_stages.py` reads them only there. The rehearsal's `--reuse <community>/<goal>` runs the whole rehearsal with
   analyze reusing that analysis; its checks add A6's reuse form and A8, that each reused import
   and stage is a link-back copy of its source, word for word.
 - **Batch is read from the run-order file's plate or batch columns**, by their distinct values,
@@ -132,8 +137,8 @@ Needs Symposium Skill 0.4.3, with `goal-chooser graph` and its goal isolation le
   by tier (validity G1; final result I6, I3, I5; the rest interim); the record's normalization is
   read from the processing stage's decision record; the judge reads an implied conclusion as reached.
 - **`run.json`'s fields are fixed by name and type** (SKILL.md, "The run, and its working file"):
-  `mode`, `task` as `{"id", "host"}`, `question`, and for analyze `reuse`, exactly `"none"`,
-  `"communities"` or `"goals"`, what `analyze.reuse` captured staying in its response file.
+  `mode`, `task` as `{"id", "host"}`, `question`, and for analyze `reuse`, exactly `"none"` or
+  `"goals"`, what `analyze.reuse` captured staying in its response file.
   `scripts/check_stages.py` checks them before the analyze draft.
 - **The rehearsal judges what a run produced, not how it was worded or run.** What a session read
   through `goal-chooser graph` is taken from the records `graph` leaves in the run's folder, not

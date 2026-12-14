@@ -30,18 +30,21 @@ Record them in the working file.
 Right after the library is captured, before anything is read or fetched, ask **"Reuse existing
 data?"** The answer sets the levels `analyze.output` runs at ([SKILL.md](../SKILL.md), "Finding
 this skill's work in a community"), and is recorded in `run.json` as `reuse`, exactly the string
-`"none"`, `"communities"` or `"goals"` ([SKILL.md](../SKILL.md), "The run, and its working file"); what
-`analyze.reuse` captured stays in its response file:
+`"none"` or `"goals"` ([SKILL.md](../SKILL.md), "The run, and its working file"); what
+`analyze.reuse` captured stays in its response file. Where the user's request already says to
+reuse, and names the analyses, that is the answer: it is not asked again (ask nothing twice: [SKILL.md](../SKILL.md),
+"The run, and its working file"), and the analyses it names go in the capture's `user_provided`.
 
 - **No:** nothing published is reused; the run imports and computes everything for its own goal.
-- **Yes:** ask **"Reuse whole communities, or specific analyses within communities?"**, then
-  capture them at `analyze.reuse`: for whole communities, with `goals_per_community` `"none"`; for
-  specific analyses, with the request [SKILL.md](../SKILL.md) states. What may be reused is the set
-  `/symposium goal-chooser graph --skill symposium-metabolomics --call-site analyze.reuse` gives:
-  the chosen analyses' graphs, or everything in the communities taken whole.
+- **Yes:** capture the analyses to reuse at `analyze.reuse`, with the request
+  [SKILL.md](../SKILL.md) states: one or more analysis goals, in one or more communities. What may
+  be reused is the set `/symposium goal-chooser graph --skill symposium-metabolomics --call-site
+  analyze.reuse` gives: the chosen analyses' graphs.
 
 With reuse, analyze reads that set before it fetches or computes anything, by iterating over it,
-as Symposium sets out for reading an input set, and reuses what holds:
+as Symposium sets out for reading an input set, and reuses what holds. Where the set holds no
+analysis of this task, say so: nothing can be reused, there is no reuse table, and the run imports
+and computes everything; `reuse` stays `"goals"`.
 
 | Thing | The same when | Then |
 |---|---|---|
@@ -68,16 +71,21 @@ stages that do not turn on the question — quality control, internal standards,
 batch correction, detection rate, the molecular network, compound classes — are reused where
 their decisions still hold. The stages that do — group-aware filtering, the statistics for this
 comparison, covariates, sensitivity — are run for this question, taking the reused outputs as
-inputs. The user approves or changes the table before any work starts.
+inputs. For each stage it reuses, the table shows the decisions that stage's procedure records
+(its block of [ANALYZE.md, "What Each Stage Records"](ANALYZE.md#14-what-each-stage-records)),
+such as the batch correction chosen; approving the table approves those decisions, and they are
+not asked again. A stage whose decisions the user would make otherwise is redone, and so is each
+stage that takes its outputs as inputs. A stage and what it rests on are reused from one goal:
+where several chosen goals hold a stage, the table names the goal it comes from. The user approves
+or changes the table before any work starts.
 
 **What this cannot catch.** With reuse, two members publishing at one moment can each leave an
-artifact for one thing. Where you find such a pair, cite the earlier, and name the pair in the
+artifact for one thing. Where you find such a pair, copy the earlier, and name the pair in the
 report.
 
 ## Where analyze stops and asks
 
-1. **"Reuse existing data?"**, and with yes, whole communities or specific analyses, captured at
-   `analyze.reuse`; then **the reuse table**, where that set holds an analysis of this task.
+1. **"Reuse existing data?"**, and with yes, the analyses to reuse, captured at `analyze.reuse`; then **the reuse table**, where that set holds an analysis of this task.
 2. **Each decision the analysis turns on**, gathered into as few stops as the analysis allows,
    each with a recommendation, the alternatives and what each would change.
 3. **The removed-feature review and the technical follow-ups**

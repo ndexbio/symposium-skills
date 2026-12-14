@@ -18,9 +18,8 @@ user chose at the run's read call sites ([SKILL.md](../SKILL.md), "Finding this 
 community"), and the artifacts the run builds for its own goal, in its run folder. The read call
 sites are, for analyze, `analyze.reuse`, where the user said yes to reuse; for interpret,
 `interpret.analyses` and `interpret.literature`; for a query, `query.analyses` and
-`query.interpretations`. Where analyze's reuse takes whole communities, the set holds every
-artifact of each, and `goal-chooser graph` gives it all the same. Analyze without reuse has no
-input set, and reads no record copy at all.
+`query.interpretations`. Analyze without reuse has no input set, and reads no record copy at
+all.
 
 The graph is an index of the set, not its content: an artifact in it is read by opening the
 record-copy file the index names for it, and no other. A record copy is never listed, browsed or

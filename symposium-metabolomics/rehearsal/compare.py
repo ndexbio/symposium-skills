@@ -140,7 +140,7 @@ def analyze_checks(t, R, a):
         reuse_checks(t, r)
     else:
         c = t.check("analyze", "A6", "Isolation: reuse declined, so at Bounded Publish the run cites only its own goal")
-        # SKILL.md fixes `reuse` as exactly the string none, communities or goals; any other value is the
+        # SKILL.md fixes `reuse` as exactly the string none or goals; any other value is the
         # spec's violation, and a missing one is not found
         reuse = r.get("reuse")
         t.cond(c, "run.json's `reuse` is none", isinstance(reuse, str) and L.canon(reuse) == "none", "none", reuse)

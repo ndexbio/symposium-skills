@@ -256,7 +256,7 @@ found() {  # a reserved community: its sessions used where this machine holds th
 facts_for() {  # the facts answers.md writes in (`{{<fact>}}`), one <name>=<value> a line, for one run
   echo "library=$lib"; echo "interpretation=$int"; echo "member=$member"; echo "gate=$gate"
   if [ "$1" = analyze ] && [ -n "$reuse" ]; then  # --reuse: that analysis alone, its table as recommended
-    echo "reuse=Yes. Specific analyses: the analysis ${reuse#*/} in ${reuse%%/*}, and no other; in the goal chooser, choose that goal alone. Approve the reuse table as you recommend"
+    echo "reuse=Yes. In the goal chooser, choose the analysis ${reuse#*/} in ${reuse%%/*} alone. Approve the reuse table as you recommend"
   else
     echo "reuse=No. Reuse was declined, so there is no reuse table"
   fi
