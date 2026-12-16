@@ -142,42 +142,53 @@ on its own prefix, so a tag naming one leaves the others alone.
 ## Testing a skill: its rehearsal
 
 Skills are prose, so what is checkable about them is whether an agent reading them does the right
-thing. CI answers whether a skill is well formed. A skill's `REHEARSAL.md` answers whether it
-works, and it is **the expected outcomes for that skill's prose as it stands**.
+thing. `make lint` and `make test` answer whether a skill is well formed and whether its scripts
+work; they never run an LLM. A skill's rehearsal answers whether the skill **works**: it runs the
+skill live, in fresh headless Claude Code sessions, from a user's plain request to a published
+record, answers each stop as the skill's author would, and checks what was published against
+expectations fixed in advance. It is the only test that shows a change to the prose has not
+broken what an agent does with it.
 
-Run one like this:
+Each skill keeps its rehearsal beside it, repository only: `REHEARSAL.md`, the expectations and
+how a run is judged, and `rehearsal/`, the driver, its answers file and the checks. Neither ships
+in the skill's zip.
+
+### When to run it: at the end of every development cycle, before merging to main
+
+**Run the rehearsal locally, and have it pass, before any pull request is merged to `main`.** A
+pull request that changes a skill — its `SKILL.md`, anything under `reference/` or `scripts/`, or
+the Symposium it needs — is not ready to merge until the rehearsal of every affected skill has
+passed on the change as it will be merged. CI cannot do this: it needs a live data server, the
+skill's communities on this machine and real model spend. Put the verdict line in the pull
+request.
 
 ```sh
-make -C <skill> deploy-local SKILLS=$HOME/dev/qa-<skill>/.claude/skills
-cd ~/dev/qa-<skill> && claude
+make -C <skill> lint test            # well formed, scripts tested: first, and cheaply
+<skill>/rehearsal/driver/rehearse.sh # then live: unattended, from its first step to its verdict
 ```
 
-Then paste the rehearsal's prompt — **only the prompt** — and drive the run from there, reading the
-rest of `REHEARSAL.md` yourself to judge what comes back.
-
-The QA directory holds the installed skills and nothing else. A run's state lives under your home
-directory, in `~/.symposium-<skill>/`, and each skill's rehearsal says how to clear it.
-
-Two things about that recipe carry the whole method:
-
-**A fresh session.** A session that has been discussing the prose fills its gaps from memory
-without noticing, and the gaps are the thing being looked for. A session holding only the installed
-documents has no choice but to show where they are thin. It also tests two things nothing else
-reaches: whether the skill's `description` routes a real user's phrasing to it at all, and whether
-the release zip installs and loads.
-
-**Only the prompt.** The rehearsal states what is supposed to happen; an agent that reads it
-performs those expectations rather than revealing whether the skill produces them unaided. The
-document is for you, not for the agent under test.
+`rehearse.sh` deploys a fresh build of the skill into its own QA folder, checks what it needs
+(the data server, the communities, the handles), drives every run with a relay answering each
+stop from the answers file, runs the checks at each milestone, and ends with a summary and one
+verdict line. Run it in the background; it costs real money, within the ceiling its driver README
+states. Each skill's `rehearsal/driver/README.md` says what the machine needs, its settings and
+how to read the console; its `REHEARSAL.md` says what each check means.
 
 ### Reading the result
 
-A rehearsal marks which of its expectations hold still. A departure from one of those is a
-regression. Results that vary run to run — which papers a search returns, which of them are open,
-which fail to retrieve — vary because the world does, and mean nothing.
+The verdict is decided by tier. A validity check that fails (a session on another model) makes the final
+result not valid. Otherwise the
+rehearsal passes where its final-result checks pass; every other check is interim, shown in the
+summary and listed with the verdict, and a failing one is worth reading, but does not decide it.
+Where anything did not pass, an agent names the root cause to fix first. Results that vary run to
+run — which papers a search returns, which of them are open — vary because the world does, and
+mean nothing; each `REHEARSAL.md` says which.
 
-### Keeping it worth having
+### Keeping it current
 
-**A change that intentionally alters behaviour updates that skill's rehearsal in the same commit.**
-Expectations left to rot describe a skill that no longer exists, and a run against them fails for
-reasons nobody can tell apart from defects.
+**A change that alters what a skill does updates that skill's rehearsal in the same pull
+request**: the expectations in `REHEARSAL.md`, the answers file where a stop is added, changed or
+removed, and the checks where what is published changes. A rehearsal left behind the skill
+describes a skill that no longer exists: it fails for reasons nobody can tell apart from defects,
+or, worse, passes on a regression it no longer looks for. A rehearsal that stops being run is no
+safeguard at all.

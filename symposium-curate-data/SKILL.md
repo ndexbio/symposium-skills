@@ -54,7 +54,10 @@ through Symposium's `publishing` commands. What is this skill's own:
   retention.
 - **`run.json` holds**, beyond the fields `RUNS.md` sets out: the hypothesis, word for word; the
   facets; the scale; every source with everything known about it; the decisions and publications
-  recorded against each; and the handle of the member who publishes. Its `status` is one of
+  recorded against each; the handle of the member who publishes; and `reuse`, the answer to
+  "Reuse existing data?": exactly the string `"none"` or `"goals"`. The communities and goals
+  `curate_data.reuse` captured stay in its response file,
+  `goal_chooser.curate_data.reuse.response.json`, and nowhere else. Its `status` is one of
   `intake`, `search`, `review`, `publishing`, `closed`.
 - **`publishing.json`** is written by Symposium's `publishing` commands; read it with
   `/symposium publishing status --skill symposium-curate-data`.
@@ -74,7 +77,7 @@ the run's folder, named for the artifact, and you record it.
 
 ## Before you start
 
-**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.2`
+**Minimum Symposium skill version (`min_symposium_skill_ver`):** `0.4.3`
 
 **Symposium is a skill, found by invoking it.** Run `/symposium --help --check-min-version
 <min_symposium_skill_ver>` first, with the value on the line above. Symposium is installed as a
@@ -88,8 +91,9 @@ begins `Version success` or `Version mismatch`, the two outcomes it gives. On `V
 give the user the statement as a warning and go on. On `Version success`, or where the output
 carries neither statement, go on.
 
-**The Symposium in place has to have the `run`, `goal-chooser` and `publishing` commands, and
-document goals and their graphs.** `/symposium --help` lists its commands, and its own routing of
+**The Symposium in place has to have the `run`, `goal-chooser` (with `graph`) and `publishing`
+commands, with `publishing start --size-classes`, and document goals, their graphs, the goal
+isolation levels and sizing what a run publishes.** `/symposium --help` lists its commands, and its own routing of
 what to read says what it documents. Where either is missing, tell the user to update it from the
 same releases page before going on.
 
@@ -109,12 +113,11 @@ before you search or write anything.
 ## Where the corpus is published
 
 Everything this run produces goes into a **Symposium community record** — append-only, and
-decided by a gate. So settle where, before searching anything, at this skill's one goal-chooser
-call site.
+decided by a gate. So settle where, before searching anything, at the goal-chooser call site
+`curate_data.output`; then whether to reuse data already published, at `curate_data.reuse`.
 
-**The goal chooser is the only way the run finds its community:** before a community is
-captured, read nothing in it. The call site runs in the run's folder, so `run start` has
-succeeded first. It runs `goal-chooser capture` also where the user's prompt already names the
+**The goal chooser is the only way the run finds its community and what it reuses.** Each call
+site runs in the run's folder, so `run start` has succeeded first. It runs `goal-chooser capture` also where the user's prompt already names the
 community; only the dialog that follows capture writes a response. Write the request below, with
 `user_provided` holding what the user's prompt names, to
 `goal_chooser.curate_data.output.request.json` in the run's folder; run `/symposium goal-chooser
@@ -139,12 +142,46 @@ somewhere it may not go.
 
 **In an existing community**, the member who publishes is the session the call site captured.
 
+**Then ask: "Reuse existing data?"**, every run, right after `curate_data.output` is captured
+and before anything is read. Record the answer in `run.json` as `reuse`. The answer sets the
+goal isolation levels the run works at, Symposium's levels, named here and nowhere restated:
+
+- **No:** `curate_data.output` runs at **Open Read** and **Bounded Publish**. The run reads only
+  its own goal's artifacts, and publishes every source it uses for its own goal; duplicates are
+  removed within the run only.
+- **Yes:** capture what may be reused at `curate_data.reuse`, as at the first call site: write
+  the request below to `goal_chooser.curate_data.reuse.request.json`, run `goal-chooser capture`,
+  hold the dialog, and write the response. The user chooses at least one goal; a community alone
+  is not a choice. Any community this machine reads may be chosen, the output community
+  included. `curate_data.reuse` runs at **Open Read**, and `curate_data.output` at **Open Read**
+  and **Captured Publish**.
+
+`curate_data.reuse` — the curations whose sources this run may reuse:
+
+```json
+{"call_site": "curate_data.reuse", "purpose": "the curations whose sources this run may reuse",
+ "skill": "symposium-curate-data", "goal_filter": {"mode": "curate_data"}, "access": "read",
+ "communities": "one_or_more", "new_community": false, "goals_per_community": "one_or_more"}
+```
+
+**What may be reused** is the set `/symposium goal-chooser graph --skill symposium-curate-data
+--call-site curate_data.reuse` gives. Before a source is searched for, look for it there by DOI,
+then PMID, then title; where it is held, reuse it instead of publishing it again. **Only the
+publication is reused:** a reused `ScientificPublication` still gets this run's own passages,
+tables and Argument, published for this run's goal and citing it, so the goal's graph holds the
+evidence for every source. A publication held in the output community is cited directly; one held
+in another community enters through a link-back copy in the output community, as Captured Publish
+sets out.
+
 **Then start publishing, before searching**, as "The flow at a call site" of Symposium's
 `publishing` commands sets out: settle the gate with the user, then run `/symposium publishing
 start --skill symposium-curate-data --community <community> --goal-name-property short_name
-(--gate-handle <h> | --no-gate)`. Where it refuses because the short name is taken, ask the user
-for another and run it again with `--goal-short-name <n>`. This checks the short name and the
-gate; nothing is published until the review table, as
+(--gate-handle <h> | --no-gate)`, adding `--size-classes <skill>/reference/size_classes.json`,
+`<skill>` being the folder this SKILL.md is in. Where it refuses because the short name is taken,
+ask the user for another and run it again with `--goal-short-name <n>`. This checks the short name
+and the gate, and has every artifact sized when published
+([reference/size_classes.json](reference/size_classes.json), under Symposium's
+`reference/SIZING.md`); nothing is published until the review table, as
 [`CURATING.md`](reference/CURATING.md#the-review-display) sets it out, is approved.
 
 ## What the run publishes, and under which names
@@ -153,10 +190,14 @@ gate; nothing is published until the review table, as
 its role, its name, and the properties, tables, columns and values always in it. Where it and
 another document of this skill disagree on a name, it is right.
 
-**A run reads only its own community.** It never opens another community's record, its record copy, its member folders or its files, for any purpose. How each artifact is built comes from `RECORD.md` and Symposium's documents, never from another run's artifacts.
+**How each artifact is built** comes from `RECORD.md` and Symposium's documents, never from
+another run's artifacts.
 
 **The goal anchors the corpus.** Each run opens one `ResearchGoal`, publishing role `principal`,
-topic `goal`, its text the hypothesis word for word, carrying these properties:
+topic `goal`, its `text` the hypothesis word for word and nothing else. What Symposium's
+`ResearchGoal` and the principal's charter ask a goal to state, its scope, what would count as
+success and that a bounded negative is a complete result, it states in its `description`. It
+carries these properties:
 
 | Property | Value |
 |---|---|
@@ -171,11 +212,12 @@ its passages and tables, its Argument, and the corpus index.
 artifacts, with the goal short name as `<short name>` and the topics `RECORD.md` fixes; `_v2` is a
 correction that supersedes `_v1`.
 
-**A source the community already holds is cited by address**, and not published again.
+**A source held in the reuse goals' graphs is cited by address**, where the run reuses, and not
+published again.
 
 **The corpus index is the last artifact.** One `Data` artifact, publishing role `importer`, topic
 `corpus_index`, whose `inputs` name every source of the corpus by address — those this run
-published and those it reused — with the tables `sources` and `coverage` that `RECORD.md` sets
+published, and, with reuse, those it reused — with the tables `sources` and `coverage` that `RECORD.md` sets
 out. A goal's graph is what serves the goal and what those artifacts cite, so through the index
 the goal's graph is exactly the corpus, reused sources included.
 
@@ -244,8 +286,11 @@ across all four become the origins.
 → **[reference/TRAVERSING.md](reference/TRAVERSING.md)**
 
 Backward, forward and sideways from the origins, with the origin threshold as the hop's
-definition. Read each origin's references and citers from a citation index, as `TRAVERSING.md`,
-"Running the hop", sets out; every work beyond the origins comes from that hop.
+definition. Every work beyond the origins comes from that hop.
+
+**Read `TRAVERSING.md` in full before the first citation call.** How each direction is read from
+a citation index, how co-citations are counted and how the origin threshold scores a candidate are
+set there, and a hop run without it is not the hop.
 
 ## Step 5 — Settle access
 
@@ -301,8 +346,9 @@ Where you cannot say one of them, you have read too little: go back and find wha
 topic. None of it is restated here, and where this skill and the community's own documents
 disagree, **the community's documents are right.**
 
-**4. Sync and read the record first.** It is append-only, so anything it already holds is cited by
-address rather than published again.
+**4. Sync; on resuming, read only this goal's own artifacts.** What this run already published
+is carried on, not published again. With reuse, look each source up in the reuse goals' graphs
+first.
 
 **5. Build, for each source:** the `ScientificPublication`, the passages and tables that carry
 every result bearing on the hypothesis, and the Argument extracted from it, each named and carrying
@@ -414,11 +460,13 @@ cannot withdraw what it has accepted.
 
 ## Where this stops and asks
 
-Three places:
+Four places:
 
 1. **The community**, at the goal-chooser call site, before anything is searched.
-2. **The scale**, in step 2, before anything is searched.
-3. **The review table**, in step 6, as
+2. **"Reuse existing data?"**, right after, and where the answer is yes, the curations to reuse
+   from, at `curate_data.reuse`.
+3. **The scale**, in step 2, before anything is searched.
+4. **The review table**, in step 6, as
    [`CURATING.md`](reference/CURATING.md#the-review-display) sets it out, before any of the
    corpus becomes artifacts.
 

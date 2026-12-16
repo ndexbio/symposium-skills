@@ -12,6 +12,24 @@ charter, the procedure for extracting a paper's argument, and the policies on em
 import fidelity ([SKILL.md](../SKILL.md), step 7). Which type each curation structure becomes,
 its name, and what is always in it, is this document's.
 
+## What a run reads while it builds the record
+
+A run's data is the sources it retrieves, the artifacts it builds for its own goal, in its run
+folder, and, where the user said yes to reuse, its input set: the composite graph `goal-chooser
+graph` gives for every goal the user chose at `curate_data.reuse` ([SKILL.md](../SKILL.md)).
+Without reuse it has no input set, and reads no record copy at all.
+
+The graph is an index of the set, not its content: an artifact in it is read by opening the
+record-copy file the index names for it, and no other. A record copy is never listed, browsed or
+searched as a folder, and no file in it that the index does not name is opened, for any purpose:
+not a goal of an earlier run in the same community, not a goal the user did not choose, not an
+artifact that came up earlier in the conversation for another purpose, and not an example of an
+artifact's form. Opening such a file is reading it, whatever is done with it after. Symposium's
+`reference/GOAL_ISOLATION.md` ("The run's data", "At every level") and `reference/GOAL_GRAPH.md`
+("A run's input set") fix this; this skill restates none of their rules. For what a well-formed
+artifact looks like, read Symposium's examples of correct and refused artifacts (its SKILL.md
+routes "See what correct and refused artifacts look like" to them).
+
 ## Names
 
 ```
@@ -30,11 +48,17 @@ its name, and what is always in it, is this document's.
 Within an artifact, a table held in a property is reached through a Content named
 `<property>_csv`.
 
+How each artifact is sized when published is [size_classes.json](size_classes.json), under the
+rules of Symposium's `reference/SIZING.md`. Everything this skill publishes is content a Ground
+cites, or an extracted Argument, so nothing is moved to a file: an artifact over the size the
+community's embedding policy asks review at is refused when published, to be narrowed to the
+passages or the rows that bear on the hypothesis.
+
 ## The artifacts
 
 | Artifact | Type | Role | Topic | Always there |
 |---|---|---|---|---|
-| Goal | `ResearchGoal` | `principal` | `goal` | its text, the hypothesis word for word; `skill: symposium-curate-data`, `mode: curate_data`, `short_name` (the goal short name) |
+| Goal | `ResearchGoal` | `principal` | `goal` | `text`, the hypothesis word for word and nothing else; `description`, the scope, what would count as success and that a bounded negative is a complete result; `skill: symposium-curate-data`, `mode: curate_data`, `short_name` (the goal short name) |
 | Source | `ScientificPublication`, as the importer's charter sets out | `importer` | `pub_<key>` | `identifier`, `source_kind`, `licence`, `retraction_status`, `access`; a `download` Content carrying its canonical location; where retrieved, a Content for the copy read, carrying that copy's location and `sha256`, or, for a file the user supplied, its name and `sha256` in `import_method` |
 | Passages | `Data` with a groundable `text_span`, as the extraction procedure sets out | `importer` | `passages_<key>` | its publication by address, `@<name>`, in `import_method` |
 | Table | `Data` with a groundable `csv`, as the import-fidelity policy sets out | `importer` | `table_<key>` | its publication by address, `@<name>`, in `import_method` |
@@ -59,8 +83,8 @@ A source with more than one table bearing on the hypothesis takes a word after i
 ## The corpus index
 
 The run's last artifact. Its `inputs` name every source of the corpus by address — those this run
-published and those it reused — so the goal's graph holds every source, and the goal's graph is
-the corpus.
+published, and, where the run reuses, those it reused — so the goal's graph holds every source,
+and the goal's graph is the corpus.
 
 **Table `sources`**, one row per input, in this column order. "As on the source" is the source's
 own property where this run published it, and what curation found for a source it reused:
@@ -76,6 +100,7 @@ own property where this run published it, and what curation found for a source i
 | `retraction_status` | as on the source |
 | `access` | as on the source |
 | `status` | its row's status in the approved review table |
+| `reached_by` | how curation reached it: `origin`, or the link its review-table row's Note names, as the hop's direction and the origins it came from by address, joined by `;`: `backward @<name>`, `forward @<name>`, `sideways @<name>;@<name>`; a hub, `backward` from each origin citing it |
 
 **Table `coverage`**, one row per clause (`cause`, `effect`, `rationale`):
 

@@ -1,0 +1,33 @@
+{
+  "about": "The files every analysis of this dataset rests on, each by its content (sha256): the user's files in rehearsal/inputs/ and the GNPS2 task's downloads. A2 checks each is imported with this content. The network can be built from the pairs list and the feature table, so the GraphML files are not listed; nor is a file that holds no data.",
+  "inputs": [
+    {
+      "file_name": "11546_20230209-165600_metadata.txt",
+      "sha256": "a71106924a682600a618f45618e8071562ff667c3d89d259450f7973bf9b0cef"
+    },
+    {
+      "file_name": "CMI_IBD_fecal_metadata_ms_positive.xlsx",
+      "sha256": "54a80c6cc9a9003886289762aba385671a7d41cf9a1a6399f2bbb3a39a966046"
+    },
+    {
+      "file_name": "aligned_features.csv",
+      "sha256": "e3a2ae25a417f133381b137e38c3a505ff9bde8eb4065193915dbc4f9adaba17"
+    },
+    {
+      "file_name": "aligned_features_filled.mgf",
+      "sha256": "b2af26827fd5d66370da68d2bf155b2b76d7aefb91b134464b9098da69444cbe"
+    },
+    {
+      "file_name": "eb_curated_annotations_MSV000082221.tsv",
+      "sha256": "73292ef5c919682222db124d14c05b24eb8746ef9cf4fb3f2e8abd3ff4c9bfb4"
+    },
+    {
+      "file_name": "filtered_pairs.tsv",
+      "sha256": "d4fb172699b0a3899b549279c4039e80f85b317d638b49ab83ba6ddd06848ad4"
+    },
+    {
+      "file_name": "gnps_metadata_MSV000082221.tsv",
+      "sha256": "78f1675a6597f2986c0069edc94b4934f0ecdb570aafb724c698827b8b0db82e"
+    }
+  ]
+}

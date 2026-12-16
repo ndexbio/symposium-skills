@@ -16,7 +16,8 @@ technical report. It stays technical: no biology.
 **Interpret** takes one or more analyses that libraries hold. It evaluates every pattern in
 them, stops for you to choose which to pursue, then follows each through the molecular network,
 the literature and further analyses you approve, and challenges what it finds. It reads only the
-analyses you choose and the literature of the communities you name as its literature cache —
+analyses you choose and, where you choose to reuse published literature, the literature of the
+communities you name as its literature cache —
 never another interpretation's findings, so no earlier interpretation steers it. It leaves in an **interpretation
 community** each finding as an Argument anyone can check or contest, and two reports, a short
 main one and a full one.
@@ -41,22 +42,20 @@ to stop. It never runs a mode again over an existing goal.
 | What | Needed for | How to check |
 |---|---|---|
 | The **Symposium skill**, installed alongside this one, in a release that says how a skill built on it keeps a run and how goals and their graphs are read | every mode | `ls ~/.claude/skills/symposium/reference/RUNS.md ~/.claude/skills/symposium/reference/GOAL_GRAPH.md` (or the same paths under your agent's skills directory). Releases: [ndexbio/symposium](https://github.com/ndexbio/symposium/releases) |
-| **Python 3.9 or later** with **numpy**, **pandas**, **scipy 1.10 or later**, a plotting library and a PDF library | analyze and interpret | `python3 -c "import numpy, pandas, scipy, matplotlib, reportlab; print(scipy.__version__)"` |
-| statsmodels, scikit-learn, openpyxl, networkx | most studies' models, and spreadsheet inputs | `python3 -c "import statsmodels, sklearn, openpyxl, networkx"` |
+| **Python 3.12 or later** with its **venv** module, and access to **PyPI** the first time the skill runs | analyze and interpret | `python3 -c "import sys, venv; print(sys.version_info >= (3, 12))"` prints `True` |
 | **Network access to gnps2.org** | analyze | `curl -s -o /dev/null -w "%{http_code}\n" https://gnps2.org/` prints `200` |
 | A reachable **Symposium data server** | every mode | the Symposium skill reports the sessions this machine holds |
 | A **library community** | analyze, to publish to it; interpret and query, to read it | you hold a member's session in it |
 | An **interpretation community** you can publish to | interpret; query reads it | you hold a member's session in it, or can found one |
 | The **GNPS2 connector**, optional | chromatograms and per-feature spectra | the skill says in its first message whether it is connected |
 
-Install the Python libraries with:
+Analysis scripts run under a memory guard, `scripts/run_limited.py`. It stops a script when the
+machine's free memory falls below 10%, or when the script and its workers use more than half the
+RAM, and the skill then tells you what it stopped and why.
 
-```sh
-python3 -m pip install -r requirements.txt
-```
-
-`requirements.txt` lists them; `requirements.lock.txt` pins the versions the rehearsal's QA folder
-uses.
+The skill prepares its own Python environment, under `~/.symposium-metabolomics/runtime/`, the
+first time it runs, from the `requirements.lock.txt` it ships with; it takes a few minutes once.
+`requirements.txt` lists the libraries, and `requirements.lock.txt` pins their versions.
 
 Where there is no data server or community yet, the Symposium skill takes you through standing
 one up, founding a community and joining it.
@@ -122,20 +121,20 @@ alternatives would change:
 
 | Stop | What you are asked | A typical answer |
 |---|---|---|
-| Reuse | only where the library already holds work on this task: which stages to reuse and which to redo | *Approved.* |
+| Reuse | "Reuse existing data?"; with yes, the earlier analyses to reuse, then, where they hold work on this task, which stages to reuse and which to redo | *No.* |
 | Design and data | how the comparison is defined, which samples are in scope, whether the table is raw, which files to use | *1. Approved. 2. Crohn's only. 3. Yes, it is raw.* |
 | Processing | merges, blank filter, prevalence filter, normalization, how zeros are handled | *Go with your recommendations; no internal-standard normalization.* |
 | Review | features removed that may deserve adding back; which technical follow-ups to run | *Add back those removed by the prevalence filter only. Run the first two follow-ups.* |
-| Draft report | the technical report, shown in full; ask for any change | *Approved.* |
+| Draft report | the technical report's draft file, by its path; ask for any change | *Approved.* |
 | What leaves this machine | your question as it will be published, and each file of yours that will be stored with the community | *Yes, publish.* |
 
 When you approve, it publishes to the library and closes:
 
 ```
-Skill  # Technical report: surgery and the stool metabolome (MSV000082221)
-       …the report, in full…
+Skill  The run's folder freed about 818 MB.
 
-       Interpretation of this analysis is available when you ask for it.
+       Interpretation of these results is available on request.
+
        Report file: /Users/you/.symposium-metabolomics/runs/ibd_surgery_metabolome_20261117T170000Z/ibd_surgery_metabolome_analysis_20261117T181502Z_ibd_library.pdf
 ```
 
@@ -149,13 +148,13 @@ Skill  Starting interpret: the surgery analysis in ibd_library, publishing into 
 
 | Stop | What you are asked | A typical answer |
 |---|---|---|
-| Intake | the analyses (another community?); the literature communities, starting as `ibd_surgery`, whose papers it looks in first; the question; the defaults: audience, evidence thresholds, feature scope, report length, the three molecular-network questions | *No other community. Keep the literature default. Approved for all.* |
+| Intake | the analyses (another community?); whether to reuse literature already published, and with yes, the literature communities, starting as `ibd_surgery`, whose papers it looks in first; the question; the defaults: audience, evidence thresholds, feature scope, report length, the three molecular-network questions | *No other community. No. Approved for all.* |
 | Pattern checkpoint | every pattern it found, each evaluated, and which to pursue | *Go with your recommendations, and pursue the detection pattern too.* |
 | Further analyses | each group of analyses a hypothesis calls for, with what each outcome would mean | *Yes to the plate-adjusted model and the anatomy model.* |
-| Draft reports | the main report, shown in full, and the full report; ask for any change | *Approved.* |
+| Draft reports | the main and the full report's draft files, by their paths; ask for any change | *Approved.* |
 | What leaves this machine | your request as it will be published | *Yes, publish.* |
 
-It closes the same way, with the main report in full and two last lines:
+It closes the same way, with its two report files' paths as the last two lines:
 
 ```
        Full report file: /Users/you/.symposium-metabolomics/runs/ibd_surgery_metabolome_interpretation_20261118T080000Z/ibd_surgery_metabolome_interpretation_full_20261118T093011Z_ibd_surgery.pdf
@@ -173,11 +172,14 @@ It closes the same way, with the main report in full and two last lines:
   publish to an interpretation community, which may be the library itself. Nothing the
   interpretation publishes belongs to the analysis: the papers it finds, and everything else it
   makes, serve the interpretation alone.
-- **A second question on the same data:** ask analyze for it. It shows you which stages it will
-  reuse from the library and which it will run again for the new comparison, and publishes only
-  what is new.
+- **A second question on the same data:** ask analyze for it, and answer yes to reusing existing
+  data, choosing the first analysis. It shows you which stages it will reuse and which it will run
+  again for the new comparison. Each reused stage is published again as a link-back copy of the
+  first analysis's, so the new analysis's record is whole on its own; only the stages run again
+  are computed.
 - **A second interpretation of the same analysis:** ask a different question, under a short name
-  of its own. It reads nothing of the first interpretation but its literature; asking the same
+  of its own. It reads nothing of the first interpretation but, where you choose to reuse it, its
+  literature; asking the same
   question again is stopped as a similar run, with the offer to query the first instead.
 - **Several analyses at once:** name them, or pick them from each community's list. Each is
   interpreted on its own data first, and claims across them are made only on compounds and
@@ -222,7 +224,7 @@ QC:MXP. It scores every QC with a model that never saw it, so the numbers it rep
 held-out.
 
 ```sh
-python3 scripts/qcrsc.py selftest
+python3 -I scripts/run_limited.py scripts/qcrsc.py selftest
 ```
 
 ## Authors

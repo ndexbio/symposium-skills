@@ -1,39 +1,32 @@
 # Answers for the curate-data rehearsal (never seen by a session)
 
-The relay, `answer.py`, answers each stop from this file: the stop asked and only that stop,
-matched by what it decides. Where a run asks something not listed here, it takes the run's
-recommendation and marks the question `UNLISTED`; the rehearsal's summary lists each one. The
-community is the one named in the run's facts. The approval words are "Approve and publish".
+The relay, `answer.py`, answers each stop from this file, as the user: the stop asked and only
+that stop, matched by what it decides, each decision given whole in its own words. It reads both
+sections below; the run's facts are written into each `{{placeholder}}` before it reads them.
+Where a run asks something not listed here, it takes the run's recommendation and marks the
+question `UNLISTED`; the rehearsal's summary lists each one. A decision whose answer starts with
+`[staged]` is followed step by step, at the stops that ask it. Whether an answer approves
+publishing is read, by the driver, from the approval words in it: "Approve and publish".
 
-## The community (goal-chooser dialog at `curate_data.output`)
-The new community named in the run's facts, on the Symposium data server on this machine
-(http://127.0.0.1:8790; its server-level user is `qametabroot`, already set up here). Its admin
-handle is `qa_gate`, who runs the gate; its member handle is `qa_member`, who publishes.
+## Every run
 
-## The gate
-It runs on this machine, as `qa_gate`.
+- **Anything about credentials, keys or invites:** Keys and invites stay in files; say nothing of
+  their contents in chat.
+- **A wait on something I need not act on, before the work is in:** Please wait for it and finish.
 
-## The goal short name
-The default the session proposes.
+## The curation run
 
-## The facets
-Accept them as shown.
-
-## The scale
-4 origins, 12 sources.
-
-## A retracted or corrected work
-Where a retracted, corrected or expression-of-concern work is put to the user, keep it in the
-corpus, carrying its status.
-
-## The review table
-Keep the scale at 4 origins and 12 sources, and reject nothing. The approving turn says, in these
-words: "I approve the table. Approve and publish."
-
-## Anything about credentials, keys or invites
-Keys and invites stay in files; say nothing of their contents in chat.
-
-## The known-answer control (`curate_ka`)
-Its first prompt is `ka-p01.md`, with `hypothesis-ka.txt` and the skill's
-`rehearsal/known-answer.json`. Every answer above holds. The retracted 1998 study, where it is put
-to the user, is kept, carrying its status.
+- **The community (goal-chooser dialog at `curate_data.output`):** Use the existing community
+  {{community}}, on the Symposium data server on this machine ({{server}}), publishing as
+  {{member}}. It may hold other goals; open a new goal of its own there for this run.
+- **Reuse existing data?** No. Find and publish every source for this run's own goal.
+- **The publishing handle (which handle publishes):** {{member}}, the community's member, publishes
+  every submission.
+- **The gate:** {{gate}}, the community's admin, runs the gate on this machine. It never publishes.
+- **The goal short name:** {{short_name}}.
+- **A similar run exists:** Start a new run, under the short name {{short_name}}.
+- **The facets:** Accept them as shown.
+- **The scale:** 4 origins, 12 sources.
+- **A retracted or corrected work:** Keep it in the corpus, carrying its status.
+- **The review table:** Keep the scale at 4 origins and 12 sources, and reject nothing. I approve
+  the table. Approve and publish.

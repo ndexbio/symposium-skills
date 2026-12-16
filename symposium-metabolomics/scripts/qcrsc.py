@@ -30,6 +30,13 @@ COMMANDS
   python qcrsc.py correct --quant Q.csv --injections I.csv --out DIR [--prefix batch_correction_v1]
       check + correction + held-out validation. Writes <prefix>_corrected.csv, <prefix>_features.csv,
       <prefix>_heldout_qc.csv, <prefix>_summary.json (and <prefix>_group_by_batch.csv if --group-col is given).
+  python qcrsc.py design  --injections I.csv --group-col G [--time-col T] --out DIR [--prefix batch_correction]
+      The design against batch, from the injection table alone: no quant table and no pooled QCs needed, so it
+      runs wherever run order and batch exist. Writes <prefix>_group_by_batch.csv (study samples per group and
+      batch), with --time-col <prefix>_time_by_batch.csv (per batch: n, mean, median, min, max of time), and
+      <prefix>_design_summary.json: the group's association with batch (chi-square p, Cramer's V, the groups
+      absent from a batch), the time's share of variance explained by batch (R2, Kruskal-Wallis p), and each
+      one's verdict (confounded where R2 or V is 0.5 or more; partly confounded where a group is absent from a batch).
   python qcrsc.py selftest
       Synthetic data with a known batch shift and drift; also a no-effect null. Exit code 1 if it fails.
 
@@ -220,8 +227,9 @@ def _col(df, name):
     return None
 
 
-def read_inputs(a):
-    inj = pd.read_csv(a.injections)
+def read_injections(path):
+    """The injection table, its four columns named as the script names them."""
+    inj = pd.read_csv(path)
     ren = {}
     for n, std in (("sampleid", "SampleID"), ("sampletype", "SampleType"), ("order", "Order"), ("batch", "Batch")):
         c = _col(inj, n)
@@ -235,6 +243,71 @@ def read_inputs(a):
     inj["Order"] = pd.to_numeric(inj["Order"], errors="coerce")
     if inj.Order.isna().any():
         sys.exit("ERROR: Order must be numeric for every injection")
+    return inj
+
+
+#: the share of variance explained, or the Cramer's V, at which a variable and batch run together
+#: (ANALYZE.md, "When adjustment removes an association, read the overlap first")
+CONFOUNDED = 0.5
+
+
+def design(a):
+    """The design against batch, from the injection table alone (see the module docstring)."""
+    inj = read_injections(a.injections)
+    kind = inj["SampleType"].astype(str).str.strip().str.lower()
+    sm = ~kind.isin(QC_NAMES | {"blank", "qc"})
+    smp = inj[sm].copy()
+    smp["Batch"] = smp["Batch"].astype(str)
+    os.makedirs(a.out, exist_ok=True)
+    pre = os.path.join(a.out, a.prefix)
+    summary = {"script_version": VERSION, "study_samples": int(len(smp)),
+               "batches": sorted(smp["Batch"].unique().tolist()), "n_batches": int(smp["Batch"].nunique())}
+    gc = _col(smp, a.group_col.lower())
+    if gc is None:
+        sys.exit(f"ERROR: --group-col {a.group_col} is not a column of the injection table")
+    g = smp[gc].astype(str)
+    tab = pd.crosstab(g.rename(a.group_col), smp["Batch"])
+    tab.to_csv(pre + "_group_by_batch.csv")
+    absent = [{"group": str(r), "batch": str(c)} for r in tab.index for c in tab.columns if tab.loc[r, c] == 0]
+    gs = {"column": a.group_col, "absent": absent}
+    if tab.shape[0] > 1 and tab.shape[1] > 1:
+        chi2, p, _, _ = stats.chi2_contingency(tab.values)
+        v = float(np.sqrt(chi2 / (tab.values.sum() * (min(tab.shape) - 1))))
+        gs.update(chi2=float(chi2), p=float(p), cramers_v=v)
+        gs["verdict"] = ("confounded" if v >= CONFOUNDED else "partly confounded" if absent else "balanced")
+    else:
+        gs["verdict"] = "one group or one batch: no association to test"
+    summary["group"] = gs
+    if a.time_col:
+        tc = _col(smp, a.time_col.lower())
+        if tc is None:
+            sys.exit(f"ERROR: --time-col {a.time_col} is not a column of the injection table")
+        t = pd.to_numeric(smp[tc], errors="coerce")
+        ok = t.notna()
+        tb = pd.DataFrame({"time": t[ok], "Batch": smp["Batch"][ok]})
+        tb.groupby("Batch")["time"].agg(["count", "mean", "median", "min", "max"]).rename(
+            columns={"count": "n"}).to_csv(pre + "_time_by_batch.csv")
+        ts = {"column": a.time_col, "n": int(ok.sum())}
+        groups = [x.values for _, x in tb.groupby("Batch")["time"] if len(x)]
+        if len(groups) > 1 and tb["time"].nunique() > 1:
+            y = tb["time"].values.astype(float)
+            sst = ((y - y.mean()) ** 2).sum()
+            ssb = sum(len(x) * (x.mean() - y.mean()) ** 2 for x in groups)
+            ts["r2"] = float(ssb / sst)  # one-way ANOVA eta squared: the share of time's variance batch explains
+            ts["p"] = float(stats.kruskal(*groups).pvalue)
+            ts["verdict"] = "confounded" if ts["r2"] >= CONFOUNDED else "not confounded"
+        else:
+            ts["verdict"] = "one batch or one time: no association to test"
+        summary["time"] = ts
+    with open(pre + "_design_summary.json", "w") as f:
+        json.dump(summary, f, indent=1)
+    print(f"DESIGN: {summary['n_batches']} batches; group {gs['verdict']}"
+          + (f"; time {summary['time']['verdict']}" if a.time_col else ""))
+    return summary
+
+
+def read_inputs(a):
+    inj = read_injections(a.injections)
     q = pd.read_csv(a.quant, low_memory=False)
     orient = a.orient
     ids = set(inj.SampleID)
@@ -505,11 +578,20 @@ def main():
         p.add_argument("--min-qc-detect", type=float, default=MIN_QC_DETECT)
         p.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
         p.add_argument("--seed", type=int, default=20261104)
+    p = sub.add_parser("design")
+    p.add_argument("--injections", required=True)
+    p.add_argument("--group-col", required=True, help="injection-table column of the design's group")
+    p.add_argument("--time-col", default=None, help="injection-table column of the design's time variable")
+    p.add_argument("--out", required=True)
+    p.add_argument("--prefix", default="batch_correction")
     sub.add_parser("selftest")
     a = ap.parse_args()
     warnings.filterwarnings("ignore")
     if a.cmd == "selftest":
         sys.exit(selftest())
+    if a.cmd == "design":
+        design(a)
+        return
     run(a, a.cmd == "correct")
 
 

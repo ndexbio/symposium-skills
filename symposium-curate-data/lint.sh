@@ -17,7 +17,7 @@ bad() { say "FAIL: $*"; fail=1; }
 # in this folder stay out of the zip.
 ships() {
 	case "$1" in
-	SKILL.md | reference/*.md) return 0 ;;
+	SKILL.md | reference/*.md | reference/*.json) return 0 ;;
 	*) return 1 ;;
 	esac
 }

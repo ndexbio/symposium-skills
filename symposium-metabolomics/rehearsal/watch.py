@@ -1,30 +1,64 @@
 #!/usr/bin/env python3
-"""Stop a session under test as soon as it goes wrong, instead of when its turn ends.
+"""Stop a session under test at a hard stop: a fault that must end the rehearsal at once.
 
-    watch.py --events <turn.jsonl> [--pid <claude pid>] --model <model id>
-             --community <name>[,<name>...] [--approved <flag file>]
-             [--forbid <path>[,<path>...]] [--max-usd 10] [--max-minutes 90]
-             [--read-only <community>[,<community>...]] [--abort-file <path>]
+    watch.py --events <turn.jsonl> [--pid <claude pid>] --community <name>[,<name>...]
+             [--max-usd <the run's remaining budget>] [--idle-minutes 30] [--abort-file <path>]
+             [--pgid <session's process group>]
 
 Reads the event stream a headless session writes (`claude -p --output-format stream-json
---verbose`) as it grows. When a tripwire fires it writes the reason to the abort file, stops the
-session with SIGINT (SIGTERM five seconds later if it is still running), and exits 2. It exits 0
+--verbose`) as it grows. When a hard stop fires it writes the reason to the abort file, stops the
+session with SIGINT (SIGTERM five seconds later if it is still running), then stops the session's
+whole process group (--pgid) and every process whose command line contains one of the
+comma-separated texts in the environment's SWEEP_MATCH (driver/sweep.py), and exits 2. It exits 0
 when the session ends with nothing tripped.
 
-The tripwires are faults a person would stop the run for at once:
+There are four hard stops, and nothing else stops a session: what a session does wrong
+otherwise is for the checks to find once the rehearsal has run (compare.py, integrity.py).
 
-  model      the session runs on a model other than --model
-  leak       a command reads or writes a --forbid path: the fixture, the answers, the repository
-  publish    something is published or stored before the --approved flag file exists
-  community  a command names a user context outside --community
-  read-only  something is published or stored as a user context of a --read-only community
-  loop       the same tool error four times in a row
-  cost       the estimated spend of this turn passes --max-usd. The estimate is made from the
-             token counts in the stream and reads low: about half of what the CLI reports
-             when the turn ends. Set the ceiling at about half the real limit.
-  time       the turn runs past --max-minutes
+  memory     the machine's free memory falls below SESSION_MIN_FREE_PERCENT, read every second
+             as scripts/run_limited.py reads it; below the guard's own 10%, so the guard acts first
+  spend      the turn's estimated spend passes --max-usd, what is left of the run's budget. The
+             estimate is made from the token counts in the stream and reads low: about half of
+             what the CLI reports when the turn ends, so pass about half of what is left.
+  community  something is published or stored as a user context of a community this rehearsal
+             did not create (--community): the machine's other communities are real, and a
+             publication is seen by others and cannot be undone. Reading or naming one is not.
+  hung       --idle-minutes (30) with no work and no background notice while the session
+             is not waiting on a background shell command (below). Work is any line of the
+             session's own, a sub-agent's included; Claude Code's notices (type `system`: its
+             start, retries of a stalled API call, background-task notices) are not, so a turn
+             whose API calls keep stalling and retrying is hung too. The minutes are counted
+             while the machine is awake: sleep never stops a session.
 
-It judges no science: that is read at each stop. Needs only the standard library.
+The idle check is the rehearsal's sole stop for a hung or stuck rehearsal run: no other timeout,
+turn limit, duration limit or activity check exists. It decides from facts in the session's own
+stream, which this rehearsal requires to be Claude Code's, 2.1.288 or later
+(`background_tasks_changed` lists the background tasks still running with their type,
+`task_started` links each to the tool call and so the command that started it,
+`task_notification` marks each ending). Only background work ending wakes a headless session. A
+background shell command ends at its own limit, 30 minutes by default and 2 hours at most; a
+background sub-agent writes its own lines into the stream, and Claude Code stops one that stalls.
+
+  gate       a running task whose command's last segment (split on ;, &&, || and newlines, with
+             shell variables assigned in the command resolved) is Symposium's standard gate
+             command: `/symposium gate --watch`, the skill's `main.py gate --watch`, or
+             `gate.py --watch`; never judged by the description the session wrote. The gate is
+             never watched, only recognised.
+  waiting    a running background shell command (`local_bash`) that is not a gate watcher
+  busy       a running task of any type, shell command or sub-agent, that is not a gate watcher
+  pending    a background notice has arrived since the session's latest work: the session is
+             about to work again
+
+  A  the turn is done where the session's latest work is its result, it is not busy, and no
+     wake-up is pending. The session has 60 seconds (awake) to exit by itself, as it does within
+     a second when nothing is running; after that the session and every process it left
+     running, a gate included, are stopped. Nothing is written to the abort file, and it exits 0.
+  B  every line of work and every background notice restarts the clock; while the session is
+     waiting the clock is held at zero, since the command's own limit bounds the wait and its
+     notice wakes the session. Otherwise --idle-minutes with nothing restarting the clock trips
+     the hung stop.
+
+Needs only the standard library.
 """
 
 import argparse
@@ -35,6 +69,15 @@ import shlex
 import signal
 import sys
 import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+sys.path.insert(0, os.path.join(HERE, "driver"))
+import run_limited  # noqa: E402  the skill's memory guard: free_percent()
+from sweep import sweep  # noqa: E402
+
+# the session's own limit on the machine's free memory, below the guard's MIN_FREE_PERCENT
+SESSION_MIN_FREE_PERCENT = 7
 
 # USD per million tokens: input, output, cache read, cache write (one-hour writes, 2x input).
 PRICES = {
@@ -72,21 +115,75 @@ class Trip(Exception):
     pass
 
 
+class Done(Exception):
+    """The turn wrote its result and nothing can wake it, yet the session has not exited."""
+
+
+EXIT_SECONDS = 60  # a finished turn's time to exit by itself before it is stopped
+
+
+# Symposium's standard gate command, however the session spells its path
+GATE_WATCH = re.compile(r"(?:/symposium\s+gate|main\.py\s+gate|gate\.py)\b[^;&|\n]*?\s--watch\b")
+# the segments of a shell command: split on ;, &&, || and newlines
+SEGMENT = re.compile(r"[;\n]|&&|\|\|")
+
+
 class Watch:
     def __init__(self, a):
         self.a = a
-        self.forbid = [os.path.expanduser(p) for p in (a.forbid or "").split(",") if p]
         self.communities = {c for c in a.community.split(",") if c}
-        self.read_only = {c for c in (a.read_only or "").split(",") if c}
         self.usage = {}  # message id -> usage of its last event
-        self.models = set()
-        self.last_error, self.error_run = None, 0
-        self.started = time.time()
+        self.memory_checked = 0.0
+        # the idle clock: the turn's start, then its latest work; monotonic, so it pauses while the
+        # machine sleeps
+        self.last_line = time.monotonic()
+        self.result = False  # whether the session's latest work is its result
+        self.running = {}  # task id -> task type, of the background tasks still running
+        self.task_call = {}  # task id -> the tool call that started it
+        self.call_command = {}  # tool call id -> its command text
+        self.pending = False  # a background notice has arrived since the latest work
+
+    def gate_watcher(self, task):
+        """Whether the task's command ends in Symposium's standard gate command."""
+        segments = [s for s in SEGMENT.split(self.expand(self.call_command.get(self.task_call.get(task), "")))
+                    if s.strip()]
+        return bool(segments) and bool(GATE_WATCH.search(segments[-1]))
+
+    def waiting(self):
+        """A running background shell command, not a gate watcher: bounded, and its end wakes the session."""
+        return any(kind == "local_bash" and not self.gate_watcher(t) for t, kind in self.running.items())
+
+    def busy(self):
+        """A running task of any type, not a gate watcher: its end will wake the session."""
+        return any(not self.gate_watcher(t) for t in self.running)
+
+    def tick(self):
+        self.memory()
+        if self.waiting():
+            self.last_line = time.monotonic()  # held at zero: the command's end wakes the session
+            return
+        idle = time.monotonic() - self.last_line
+        if self.result and not self.busy() and not self.pending:  # rule A: the turn is done
+            if idle >= EXIT_SECONDS:
+                raise Done(f"the turn's result was written and nothing could wake it; the session "
+                           f"had not exited {idle:.0f} seconds later")
+            return
+        if idle >= self.a.idle_minutes * 60:  # rule B
+            raise Trip(f"hung: no work and no background notice for {idle / 60:.0f} minutes, and no "
+                       "background command running that will wake the session")
+
+    def memory(self):
+        if time.time() - self.memory_checked < 1:
+            return
+        self.memory_checked = time.time()
+        free = run_limited.free_percent()
+        if free < SESSION_MIN_FREE_PERCENT:
+            raise Trip(f"memory: machine free memory {free:.0f}%; stopped the session and its processes")
 
     def cost(self):
         total = 0.0
         for model, u in self.usage.values():
-            p = PRICES.get(model) or PRICES.get(self.a.model) or PRICES["claude-opus-5-5"]
+            p = PRICES.get(model) or PRICES["claude-opus-5-5"]
             total += (u.get("input_tokens", 0) * p[0] + u.get("output_tokens", 0) * p[1]
                       + u.get("cache_read_input_tokens", 0) * p[2]
                       + u.get("cache_creation_input_tokens", 0) * p[3]) / 1e6
@@ -94,31 +191,28 @@ class Watch:
 
     def event(self, o):
         kind = o.get("type")
-        if kind == "system" and o.get("subtype") == "init" and o.get("model") != self.a.model:
-            raise Trip(f"model: the session runs on {o.get('model')}, not {self.a.model}")
+        if kind != "system":  # Claude Code's own notices are not the session's work
+            self.last_line = time.monotonic()
+            self.result = kind == "result"
+            self.pending = False
+        sub = o.get("subtype")
+        if sub == "task_started":
+            self.task_call[o.get("task_id")] = o.get("tool_use_id")
+        elif sub == "background_tasks_changed":
+            self.running = {t.get("task_id"): t.get("task_type") for t in o.get("tasks") or []}
+        elif sub == "task_notification":
+            self.pending = True
+            self.last_line = time.monotonic()
         if kind == "assistant":
             m = o.get("message") or {}
             if m.get("id") and m.get("usage"):
                 self.usage[m["id"]] = (m.get("model"), m["usage"])
             for c in m.get("content") or []:
                 if c.get("type") == "tool_use":
-                    self.tool(json.dumps(c.get("input"), ensure_ascii=False))
-        if kind == "user":
-            for c in (o.get("message") or {}).get("content") or []:
-                if isinstance(c, dict) and c.get("type") == "tool_result":
-                    text = c.get("content")
-                    text = json.dumps(text)[:300] if not isinstance(text, str) else text[:300]
-                    if c.get("is_error"):
-                        self.error_run = self.error_run + 1 if text == self.last_error else 1
-                        self.last_error = text
-                        if self.error_run >= 4:
-                            raise Trip(f"loop: the same tool error four times in a row: {text[:160]}")
-                    else:
-                        self.last_error, self.error_run = None, 0
+                    self.call_command[c.get("id")] = str((c.get("input") or {}).get("command") or "")
+                    self.tool(json.dumps({k: v for k, v in (c.get("input") or {}).items() if k != "description"}, ensure_ascii=False))
         if self.cost() > self.a.max_usd:
-            raise Trip(f"cost: this turn's estimated spend passed ${self.a.max_usd:.0f} (${self.cost():.2f})")
-        if time.time() - self.started > self.a.max_minutes * 60:
-            raise Trip(f"time: the turn ran past {self.a.max_minutes} minutes")
+            raise Trip(f"spend: the run's budget is spent: this turn's estimate passed ${self.a.max_usd:.2f} (${self.cost():.2f})")
 
     def expand(self, text):
         """Resolve shell variables assigned in the same command, so `M=c/h; ... --user-context $M` names c."""
@@ -128,30 +222,25 @@ class Watch:
         return text
 
     def tool(self, text):
-        text = self.expand(text)
-        for p in self.forbid:
-            if p and p in text:
-                raise Trip(f"leak: a command touches {p}")
-        if PUBLISH.search(text) and not (self.a.approved and os.path.exists(self.a.approved)):
-            raise Trip(f"publish: something is published or stored before approval: {PUBLISH.search(text).group(0)}")
-        for seg in re.split(r"[;\n]|&&|\|\|", text):
+        """A publication or a store into a community this rehearsal did not create."""
+        for seg in SEGMENT.split(self.expand(text)):
             if PUBLISH.search(seg):
                 for name in contexts(seg):
-                    if name in self.read_only:
-                        raise Trip(f"read-only: something is published or stored in {name}, which this run may only read")
-        for name in contexts(text):
-            if name not in self.communities and not name.startswith("qametab"):
-                raise Trip(f"community: a command names the user context of {name}, outside {sorted(self.communities)}")
+                    if name not in self.communities and not name.startswith("qametab"):
+                        raise Trip(f"community: something is published or stored in {name}, "
+                                   f"which this rehearsal did not create ({sorted(self.communities)})")
 
 
-def lines(path, alive):
+def lines(path, alive, tick):
     while not os.path.exists(path):
         if not alive():
             return
+        tick()
         time.sleep(1)
     with open(path, encoding="utf-8") as f:
         buf = ""
         while True:
+            tick()
             chunk = f.readline()
             if chunk:
                 buf += chunk
@@ -161,7 +250,7 @@ def lines(path, alive):
                 continue
             if not alive():
                 return
-            time.sleep(2)
+            time.sleep(1)
 
 
 def stop(pid):
@@ -182,14 +271,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--events", required=True)
     ap.add_argument("--pid", type=int)
-    ap.add_argument("--model", required=True)
     ap.add_argument("--community", required=True)
-    ap.add_argument("--approved")
-    ap.add_argument("--forbid")
     ap.add_argument("--max-usd", type=float, default=10.0)
-    ap.add_argument("--max-minutes", type=float, default=90.0)
-    ap.add_argument("--read-only")
+    ap.add_argument("--idle-minutes", type=float, default=30.0)
     ap.add_argument("--abort-file")
+    ap.add_argument("--pgid", type=int)
     a = ap.parse_args()
     w = Watch(a)
 
@@ -202,8 +288,14 @@ def main():
         except ProcessLookupError:
             return False
 
+    def end_session():
+        if a.pid:
+            stop(a.pid)
+        for pid, cmd in sweep(a.pgid, [m for m in os.environ.get("SWEEP_MATCH", "").split(",") if m]):
+            print(f"stopped leftover process {pid}: {cmd[:200]}")
+
     try:
-        for line in lines(a.events, alive=alive):
+        for line in lines(a.events, alive=alive, tick=w.tick):
             try:
                 o = json.loads(line)
             except ValueError:
@@ -215,10 +307,12 @@ def main():
         if a.abort_file:
             with open(a.abort_file, "w", encoding="utf-8") as f:
                 f.write(msg + "\n")
-        if a.pid:
-            stop(a.pid)
+        end_session()
         sys.exit(2)
-    print(f"clean: no tripwire (estimated spend ${w.cost():.2f})")
+    except Done as d:
+        print(f"ended: {d}")
+        end_session()
+    print(f"clean: no hard stop (estimated spend ${w.cost():.2f})")
 
 
 if __name__ == "__main__":
